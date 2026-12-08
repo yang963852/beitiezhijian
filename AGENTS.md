@@ -17,9 +17,19 @@
 
 ## 提交说明
 
-提交标题和正文均使用中文。标题写清**改了什么、改在哪里**。涉及多项改动时，在正文分点说明。提交前用 `git diff --cached` 核对说明与本次暂存内容。
+- **标题** — 同一行先写中文，再写英文，用 ` | ` 分隔。两种语言都要说明改了什么、改在哪里。
+- **正文** — 先写中文，再另起一段写对应的英文。涉及多项改动时，两段按相同顺序分点说明。
+- **提交前** — 用 `git diff --cached` 核对中英文描述与暂存内容。
 
-示例：`补充 Agent 开发规范，明确双环境分工和中文提交要求`。
+提交示例：
+
+```text
+更新 AGENTS.md 的双语提交规范 | Update bilingual commit guidelines in AGENTS.md
+
+规定标题和正文均先写中文、后写英文，并提供完整示例。
+
+Specify Chinese-first titles and bodies with English translations, and provide a full example.
+```
 
 ## 权限边界
 
