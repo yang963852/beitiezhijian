@@ -1,0 +1,83 @@
+/* ==========================================================================
+   碑帖之间 · 全局样式入口
+   Tailwind CSS 指令 + 少量无法用工具类表达的纸纹背景与全局规则。
+   ========================================================================== */
+
+@import "tailwindcss";
+
+/* ── 纸纹背景：SVG 噪声 + 双径向渐变，模拟手工纸张质感 ─────────────────── */
+body {
+  background-color: #f4eddd;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.05'/%3E%3C/svg%3E"),
+    radial-gradient(120% 55% at 50% 0%, #fbf6ea 0%, rgba(251, 246, 234, 0) 58%),
+    radial-gradient(90% 65% at 50% 100%, #efe4cf 0%, rgba(239, 228, 207, 0) 60%);
+  background-size:
+    180px 180px,
+    auto,
+    auto;
+  color: #2a251e;
+  font-family:
+    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Source Han Serif SC", "Noto Serif SC",
+    "Songti SC", serif;
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── 焦点环：朱砂色，3px ────────────────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid #8f2f22;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── 文本选择 ──────────────────────────────────────────────────────────── */
+::selection {
+  background: #f3e4d5;
+  color: #2a251e;
+}
+
+/* ── 导航链接：报头五个入口的统一样式 ────────────────────────── */
+.nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.1rem;
+  border-bottom: 2px solid transparent;
+  color: #756a58;
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", serif;
+  font-size: 0.98rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 160ms cubic-bezier(0.22, 0.61, 0.24, 1),
+    border-color 160ms cubic-bezier(0.22, 0.61, 0.24, 1);
+}
+
+.nav-link:hover {
+  border-bottom-color: #d9ccb4;
+  color: #8f2f22;
+}
+
+.nav-link.active,
+.nav-link[aria-current="page"] {
+  border-bottom-color: #8f2f22;
+  color: #8f2f22;
+}
+
+/* ── 细滚动条 ──────────────────────────────────────────────────────────── */
+.results-list::-webkit-scrollbar,
+.pane-detail::-webkit-scrollbar,
+.locations::-webkit-scrollbar {
+  width: 6px;
+}
+.results-list::-webkit-scrollbar-thumb,
+.pane-detail::-webkit-scrollbar-thumb,
+.locations::-webkit-scrollbar-thumb {
+  background: #d9ccb4;
+  border-radius: 3px;
+}

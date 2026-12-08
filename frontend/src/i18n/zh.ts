@@ -1,0 +1,165 @@
+/** 中文界面文案（默认语言）。
+
+Strings 接口定义所有界面文案的结构，zh.ts 和 en.ts 必须保持一致。
+loadError 是函数类型（接收错误消息返回格式化字符串），其余均为字符串。
+*/
+
+export interface Strings {
+  brand: string;
+  navMap: string;
+  navWorks: string;
+  colophon: string;
+  localeLabel: string;
+  loading: string;
+  empty: string;
+  loadError: (message: string) => string;
+  backHome: string;
+  retry: string;
+  backToWorks: string;
+  notFoundTitle: string;
+  notFoundHint: string;
+
+  placesTitle: string;
+  mapHint: string;
+  searchPlaces: string;
+  kindLabel: string;
+  kindAll: string;
+  provinceLabel: string;
+  provinceAll: string;
+  noPlaces: string;
+
+  worksTitle: string;
+  worksHint: string;
+  dynastyAll: string;
+  dynastyLabel: string;
+  studyBei: string;
+  studyTie: string;
+  searchWorks: string;
+  noWorks: string;
+
+  workTitle: string;
+  backgroundLabel: string;
+  guideLabel: string;
+  scriptLabel: string;
+  objectsLabel: string;
+  survivingLabel: string;
+  attributionLabel: string;
+  claimsLabel: string;
+  sourcesLabel: string;
+  noObjects: string;
+
+  placeObjects: string;
+  historicalNameLabel: string;
+  collectionLabel: string;
+  catalogLabel: string;
+  typeLabel: string;
+  unverifiedLabel: string;
+  explorePlace: string;
+  coordinateLabel: string;
+  eventsLabel: string;
+  dimensionsLabel: string;
+  objectTitle: string;
+  reviewNoteLabel: string;
+  notesLabel: string;
+  relationshipLabel: string;
+  mediaLabel: string;
+
+  navCatalogue: string;
+  navNotes: string;
+
+  catalogueTitle: string;
+  catalogueHint: string;
+  dynastyCountLabel: string;
+  noDynastyWorks: string;
+
+  notesTitle: string;
+  notesHint: string;
+  peopleCountLabel: string;
+  noPeople: string;
+
+  personTitle: string;
+  personDynastyLabel: string;
+  personAliasLabel: string;
+  personWorksLabel: string;
+  personObjectsLabel: string;
+}
+
+export const zhStrings: Strings = {
+  brand: "碑帖之间",
+  navMap: "访碑",
+  navWorks: "碑帖作品",
+  colophon: "碑帖之间 · 访碑",
+  localeLabel: "界面语言",
+  loading: "加载中…",
+  empty: "暂无内容。",
+  loadError: (message) => `数据加载失败：${message}`,
+  backHome: "返回地图",
+  backToWorks: "作品列表",
+  retry: "重新加载",
+  notFoundTitle: "未找到该记录",
+  notFoundHint: "它可能已被移除，或链接有误。",
+
+  placesTitle: "收藏地点",
+  mapHint: "点击地图标记或列表查看馆藏实物。",
+  searchPlaces: "搜索地点",
+  kindLabel: "地点类型",
+  kindAll: "全部类型",
+  provinceLabel: "省份",
+  provinceAll: "全部省份",
+  noPlaces: "没有符合条件的地点。",
+
+  worksTitle: "碑帖作品",
+  worksHint: "按朝代与类别浏览现存碑帖。",
+  dynastyAll: "全部朝代",
+  dynastyLabel: "朝代",
+  studyBei: "碑",
+  studyTie: "帖",
+  searchWorks: "搜索作品",
+  noWorks: "没有符合条件的作品。",
+
+  workTitle: "作品",
+  backgroundLabel: "作品背景",
+  guideLabel: "导读",
+  scriptLabel: "书体",
+  objectsLabel: "传世实物",
+  survivingLabel: "现存",
+  attributionLabel: "撰书者",
+  claimsLabel: "考证",
+  sourcesLabel: "文献来源",
+  noObjects: "暂无实物记录。",
+
+  placeObjects: "馆藏实物",
+  historicalNameLabel: "沿革旧称",
+  collectionLabel: "现藏",
+  catalogLabel: "登录号",
+  typeLabel: "类别",
+  unverifiedLabel: "二手来源",
+  explorePlace: "查看地点",
+  coordinateLabel: "坐标信息",
+  eventsLabel: "流传",
+  dimensionsLabel: "尺寸",
+  objectTitle: "实物",
+  reviewNoteLabel: "编辑按语",
+  notesLabel: "待考",
+  relationshipLabel: "关联实物",
+  mediaLabel: "图像",
+
+  navCatalogue: "编年",
+  navNotes: "笔记",
+
+  catalogueTitle: "编年",
+  catalogueHint: "按时代浏览全部碑帖作品，从先秦到当代。",
+  dynastyCountLabel: "件",
+  noDynastyWorks: "该朝代暂无作品记录。",
+
+  notesTitle: "笔记",
+  notesHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
+  peopleCountLabel: "位书家",
+  noPeople: "没有符合条件的书家。",
+
+  personTitle: "书家",
+  personDynastyLabel: "所属时代",
+  personAliasLabel: "别号",
+  personWorksLabel: "署名的作品",
+  personObjectsLabel: "署名的实物",
+};

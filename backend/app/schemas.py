@@ -1,0 +1,238 @@
+"""Pydantic 响应模型：API 返回给前端的稳定数据结构。
+
+设计要点：
+- 内部列名不泄漏：前端只看到这些模型定义的字段，而非数据库原始列名。
+- from_attributes=True：允许从 ORM 对象直接验证（model_validate），
+  无需手动逐字段赋值。
+- 双语文本字段保留 _zh / _en 后缀，前端根据当前语言选择展示。
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Omittable(BaseModel):
+    """所有响应模型的基类。
+
+    from_attributes=True 使 Pydantic 可以直接从 ORM 对象读取属性，
+    免去手动构造 dict 的样板代码。
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ================================================================ 朝代
+class Dynasty(Omittable):
+    """朝代响应模型。"""
+    id: str
+    zh: str
+    en: str
+    start_year: int
+    end_year: Optional[int] = None
+    sort_order: int
+
+
+class SourceRefList(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    source_id: str
+
+
+# ================================================================ 文献来源
+class Source(Omittable):
+    """文献来源响应模型。"""
+    id: str
+    kind: str
+    title: str
+    publisher: Optional[str] = None
+    url: Optional[str] = None
+    publication_date: Optional[str] = None
+    accessed_at: date
+    locator: Optional[str] = None
+    note: Optional[str] = None
+
+
+# ================================================================ 署名归属
+class Attribution(Omittable):
+    """署名归属响应模型。"""
+    role: str
+    name_zh: str
+    name_en: Optional[str] = None
+    person_id: Optional[str] = None
+    certainty: str
+    note_zh: Optional[str] = None
+    note_en: Optional[str] = None
+
+
+# ================================================================ 考证主张
+class Claim(Omittable):
+    """考证主张响应模型，附带文献来源列表。"""
+    id: str
+    kind: str
+    predicate: str
+    value: str
+    voice: Optional[str] = None
+    person_id: Optional[str] = None
+    stance: str
+    certainty: str
+    locator: str
+    note_zh: Optional[str] = None
+    note_en: Optional[str] = None
+    sources: list[Source] = []
+
+
+# ================================================================ 流传事件
+class ProvenanceEvent(Omittable):
+    """流传事件响应模型，附带文献来源列表。"""
+    id: str
+    type: str
+    date: dict
+    place_id: Optional[str] = None
+    place_wording: Optional[str] = None
+    short_label: Optional[str] = None
+    summary_zh: Optional[str] = None
+    summary_en: Optional[str] = None
+    certainty: str
+    sources: list[Source] = []
+
+
+# ================================================================ 实物关系
+class ObjectRelationship(Omittable):
+    """实物关系响应模型。"""
+    type: str
+    to_object_id: str
+    note_en: Optional[str] = None
+
+
+# ================================================================ 图像媒体
+class Media(Omittable):
+    """图像媒体响应模型。"""
+    id: str
+    asset_path_or_url: str
+    width: Optional[int] = None
+    height: Optional[int] = None
+    creator: Optional[str] = None
+    license: Optional[str] = None
+    credit: Optional[str] = None
+    rights_evidence: Optional[str] = None
+    acquired_at: Optional[str] = None
+
+
+# ================================================================ 地点
+class PlaceSummary(Omittable):
+    """地点摘要（列表项）：用于地图标记和列表浏览。"""
+    id: str
+    name_zh: str
+    name_en: Optional[str] = None
+    kind: str
+    province: Optional[str] = None
+    longitude: Optional[float] = None
+    latitude: Optional[float] = None
+
+
+# ================================================================ 作品
+class WorkSummary(Omittable):
+    """作品摘要（列表项）：含实物统计。"""
+    id: str
+    title_zh: str
+    title_en: Optional[str] = None
+    study_category: str
+    dynasty_id: str
+    dynasty_qualifier: Optional[str] = None
+    composition_date: dict
+    script: Optional[str] = None
+    object_count: int = 0
+    surviving_object_count: int = 0
+
+
+class WorkDetail(WorkSummary):
+    """作品详情：继承 WorkSummary，增加背景、署名、考证、来源等。"""
+    aliases: list[str] = []
+    background_zh: Optional[str] = None
+    background_en: Optional[str] = None
+    guide_zh: Optional[str] = None
+    guide_en: Optional[str] = None
+    review_state: str
+    review_note_zh: Optional[str] = None
+    review_note_en: Optional[str] = None
+    notes_zh: list[str] = []
+    notes_en: list[str] = []
+    attributions: list[Attribution] = []
+    claims: list[Claim] = []
+    sources: list[Source] = []
+
+
+# ================================================================ 实物
+class ObjectSummary(Omittable):
+    """实物摘要（列表项）。"""
+    id: str
+    work_id: str
+    object_type: str
+    title_zh: str
+    title_en: Optional[str] = None
+    production_date: dict
+    catalog_number: Optional[str] = None
+    survival_status: str
+    collection_kind: str
+    collection_place: Optional[PlaceSummary] = None
+
+
+class ObjectDetail(ObjectSummary):
+    """实物详情：继承 ObjectSummary，增加流传、关联、图像、考证、来源等。"""
+    dimensions_raw: Optional[str] = None
+    dimensions_note: Optional[str] = None
+    collection_note_zh: Optional[str] = None
+    collection_note_en: Optional[str] = None
+    provenance_events: list[ProvenanceEvent] = []
+    relationships: list[ObjectRelationship] = []
+    media: list[Media] = []
+    claims: list[Claim] = []
+    review_state: str
+    notes_zh: list[str] = []
+    notes_en: list[str] = []
+    sources: list[Source] = []
+
+
+class PlaceDetail(PlaceSummary):
+    """地点详情：继承 PlaceSummary，增加馆藏实物列表和文献来源。"""
+    historical_name: Optional[str] = None
+    coordinate_meta: Optional[dict] = None
+    notes_zh: list[str] = []
+    notes_en: list[str] = []
+    object_count: int = 0
+    objects: list[ObjectSummary] = []
+    sources: list[Source] = []
+
+
+# ================================================================ 人物
+class PersonSummary(Omittable):
+    """人物摘要（列表项）。"""
+    id: str
+    title_zh: str
+    title_en: Optional[str] = None
+    aliases: list[str] = []
+    dynasty_id: Optional[str] = None
+    state: str
+
+
+class PersonDetail(PersonSummary):
+    """人物详情：继承 PersonSummary，增加简介、署名作品与实物列表。"""
+    zh: Optional[str] = None
+    en: Optional[str] = None
+    works: list[WorkSummary] = []
+    objects: list[ObjectSummary] = []
+
+
+# ================================================================ 统计
+class Stats(BaseModel):
+    """统计响应模型：各表记录总数。"""
+    works: int
+    objects: int
+    places: int
+    sources: int
+    people: int
+    events: int
+    notes: int
+    media: int

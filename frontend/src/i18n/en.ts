@@ -1,0 +1,83 @@
+/** 英文界面文案，与 zh.ts 配对。字段名必须与 zh.ts 完全一致。 */
+
+import type { Strings } from "./zh";
+
+export const enStrings: Strings = {
+  brand: "Between Steles",
+  navMap: "Steles",
+  navWorks: "Works",
+  colophon: "Between Steles · Stele visits",
+  localeLabel: "Interface language",
+  loading: "Loading…",
+  empty: "Nothing here yet.",
+  loadError: (message) => `Data failed to load: ${message}`,
+  backHome: "Back to map",
+  backToWorks: "Works",
+  retry: "Retry",
+  notFoundTitle: "Record not found",
+  notFoundHint: "It may have been removed, or the link is wrong.",
+
+  placesTitle: "Collection places",
+  mapHint: "Click a map marker or a list entry to see the holding.",
+  searchPlaces: "Search places",
+  kindLabel: "Place kind",
+  kindAll: "All kinds",
+  provinceLabel: "Province",
+  provinceAll: "All provinces",
+  noPlaces: "No places match the filters.",
+
+  worksTitle: "Works",
+  worksHint: "Browse surviving steles and models by dynasty and category.",
+  dynastyAll: "All dynasties",
+  dynastyLabel: "Dynasty",
+  studyBei: "Stele",
+  studyTie: "Model",
+  searchWorks: "Search works",
+  noWorks: "No works match the filters.",
+
+  workTitle: "Work",
+  backgroundLabel: "Background",
+  guideLabel: "Guide",
+  scriptLabel: "Script",
+  objectsLabel: "Surviving witnesses",
+  survivingLabel: "Surviving",
+  attributionLabel: "Makers",
+  claimsLabel: "Evidence",
+  sourcesLabel: "Sources",
+  noObjects: "No object records.",
+
+  placeObjects: "Objects held here",
+  historicalNameLabel: "Former name",
+  collectionLabel: "Held at",
+  catalogLabel: "Catalogue no.",
+  typeLabel: "Type",
+  unverifiedLabel: "Secondary source",
+  explorePlace: "Explore place",
+  coordinateLabel: "Coordinates",
+  eventsLabel: "Provenance",
+  dimensionsLabel: "Dimensions",
+  objectTitle: "Object",
+  reviewNoteLabel: "Editor's note",
+  notesLabel: "Open questions",
+  relationshipLabel: "Related object",
+  mediaLabel: "Image",
+
+  navCatalogue: "Timeline",
+  navNotes: "Notes",
+
+  catalogueTitle: "Chronology",
+  catalogueHint: "Browse every work of stele and model by era, from antiquity to the present.",
+  dynastyCountLabel: "works",
+  noDynastyWorks: "No works are recorded for this dynasty yet.",
+
+  notesTitle: "Notes",
+  notesHint:
+    "Browse the calligraphers of every era; open a stele from their works.",
+  peopleCountLabel: "calligraphers",
+  noPeople: "No calligraphers match the filters.",
+
+  personTitle: "Calligrapher",
+  personDynastyLabel: "Period",
+  personAliasLabel: "Also known as",
+  personWorksLabel: "Works credited to them",
+  personObjectsLabel: "Objects credited to them",};

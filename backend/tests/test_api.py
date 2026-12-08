@@ -1,0 +1,152 @@
+"""API 测试：在已导入数据的 PostgreSQL 上运行。
+
+前置条件（见 README）：
+    alembic upgrade head
+    （初始数据已一次性导入；数据库不可达或为空时自动跳过测试，
+    确保裸仓库仍能通过 `pytest -q` 收集。）
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+from fastapi.testclient import TestClient  # FastAPI 测试客户端（基于 httpx）
+from sqlalchemy import func, select
+
+from app.db import SessionLocal    # 数据库会话工厂
+from app.main import app           # FastAPI 应用实例
+from app.models import Work        # Work ORM 模型
+
+# 创建测试客户端，模拟 HTTP 请求
+client = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def database_ready():
+    try:
+        with SessionLocal() as session:
+            count = session.scalar(select(func.count()).select_from(Work.__table__))
+    except Exception:
+        count = 0
+    if not count:
+        pytest.skip("database empty — run the migration tool first")
+
+
+def test_health():
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ok"
+
+
+def test_dynasties_ordered():
+    res = client.get("/api/dynasties")
+    assert res.status_code == 200
+    dynasties = res.json()
+    assert len(dynasties) == 21
+    orders = [d["sort_order"] for d in dynasties]
+    assert orders == sorted(orders)
+    assert dynasties[0]["id"] == "pre-qin"
+
+
+def test_stats():
+    res = client.get("/api/stats")
+    assert res.status_code == 200
+    stats = res.json()
+    assert stats["works"] >= 180
+    assert stats["objects"] >= 200
+    assert stats["sources"] >= 400
+    assert stats["events"] >= 100
+
+
+def test_work_detail_and_sources():
+    res = client.get("/api/works/cao-quan-bei")
+    assert res.status_code == 200
+    work = res.json()
+    assert work["title_zh"] == "曹全碑"
+    assert work["study_category"] == "bei"
+    assert work["object_count"] >= 1
+    assert len(work["sources"]) >= 2
+    # fallback: en title exists for this well-documented work
+    assert work["title_en"]
+
+
+def test_work_not_found():
+    res = client.get("/api/works/does-not-exist")
+    assert res.status_code == 404
+
+
+def test_works_filter_by_dynasty_and_category():
+    res = client.get("/api/works", params={"dynasty": "eastern-han", "category": "bei"})
+    assert res.status_code == 200
+    for w in res.json():
+        assert w["dynasty_id"] == "eastern-han"
+        assert w["study_category"] == "bei"
+
+    only_tie = client.get("/api/works", params={"category": "tie"}).json()
+    assert only_tie
+    assert all(w["study_category"] == "tie" for w in only_tie)
+
+
+def test_works_search():
+    res = client.get("/api/works", params={"q": "曹全"})
+    assert res.status_code == 200
+    hits = res.json()
+    assert any(w["id"] == "cao-quan-bei" for w in hits)
+
+
+def test_object_detail_with_collection_and_events():
+    res = client.get("/api/objects/stele-cao-quan")
+    assert res.status_code == 200
+    obj = res.json()
+    assert obj["work_id"] == "cao-quan-bei"
+    assert obj["survival_status"] == "surviving"
+    assert obj["collection_place"]["id"] == "place-xian-beilin-museum"
+    assert obj["collection_place"]["name_zh"]
+
+
+def test_objects_filter_by_place():
+    res = client.get("/api/objects", params={"place_id": "place-xian-beilin-museum"})
+    assert res.status_code == 200
+    for o in res.json():
+        assert o["collection_place"]["id"] == "place-xian-beilin-museum"
+
+
+def test_place_detail_with_objects():
+    res = client.get("/api/places/place-xian-beilin-museum")
+    assert res.status_code == 200
+    place = res.json()
+    assert place["object_count"] >= 1
+    assert len(place["objects"]) == place["object_count"]
+    assert place["sources"]
+
+
+def test_place_list_map_data():
+    res = client.get("/api/places")
+    assert res.status_code == 200
+    places = res.json()
+    assert len(places) >= 60
+    with_coords = [p for p in places if p["longitude"] is not None]
+    assert len(with_coords) == 39  # matches the migrated corpus
+
+
+def test_place_objects_endpoint():
+    res = client.get("/api/places/place-xian-beilin-museum/objects")
+    assert res.status_code == 200
+    assert res.json()
+
+
+def test_source_detail():
+    res = client.get("/api/sources/src-beilin-caoquan")
+    assert res.status_code == 200
+    src = res.json()
+    assert src["title"]
+    assert src["accessed_at"]
+
+
+def test_person_detail():
+    res = client.get("/api/people/cai-xiang")
+    assert res.status_code == 200
+    person = res.json()
+    assert person["title_zh"] == "蔡襄"
+    assert person["works"]  # attributed works derived via attributions
