@@ -1,256 +1,47 @@
 # 碑帖之间
 
-碑帖（碑与帖）的知识库与访碑地图：作品、实物、收藏地点、文献出处与书家人物，
-前后端分离的全栈实现（React 19 SPA + FastAPI 只读 API + PostgreSQL）。
+访碑 · 编年 · 笔记
 
-## 技术栈总览
+本项目是一个面向书法学习者、研究者和爱好者的个人知识分享平台。「碑帖之间」收录中国历代具有代表性的碑刻、法帖、摹本、拓本、简牍、青铜铭文等实物遗存（统称“碑帖”），帮助用户发现身边或旅途中的碑帖，并了解它们的历史背景、流传故事和相关人物信息。项目坚持真实可信的原则，不以学术研究为目的，而以发现、了解和分享为宗旨。
 
-| 层次 | 采用技术 | 在项目中的职责 |
-| --- | --- | --- |
-| 前端 | React 19.3 + TypeScript 5.9.3 + Vite 7.3 | React 实现访碑地图、编年、笔记三个页面及作品/实物/地点/书家详情；TypeScript 描述页面使用的数据结构；Vite 提供开发服务并构建供浏览器加载的静态文件 |
-| 状态管理 | TanStack Query v5 + React Router 7 | TanStack Query 是服务端状态的唯一入口；筛选与检索状态存于 URL search params，可分享、可刷新；局部 UI 状态留在 hooks |
-| 后端 | Python 3.12 + FastAPI + Pydantic v2 | 提供查询 REST API，Pydantic 校验出入参；以 FastAPI 生成的 OpenAPI 文档与前端约定交换字段 |
-| ORM | SQLAlchemy 2.0 | 访问 PostgreSQL，声明式模型 + Alembic 迁移 |
-| 数据库 | PostgreSQL 16+ | 唯一权威数据源：作品、实物、地点、人物、文献及关联；出处引用通过多态表 `source_refs` 记录 |
-| 迁移 | Alembic | 每次数据库结构变更对应一个版本文件，与代码同处一仓评审 |
-| 地图 | 天地图 JavaScript API 4.0 | 提供底图；前端从项目 API 获取点位叠加到地图；底图加载失败时降级为纯列表浏览 |
-| 契约 | OpenAPI | 后端生成 `openapi.json` 快照，`openapi-typescript` 生成前端 `src/api/schema.ts`，类型由后端单一来源 |
-| 样式 | Tailwind CSS v4 | 设计令牌 + 组件样式，与 zh/en 界面文案分离 |
-| 测试 | Vitest + Testing Library（前端）/ pytest + httpx（后端） | 覆盖 API 与页面关键交互 |
-| 开发环境 | WSL + Node ≥ 24 + 独立 venv | 本地开发，Node 版本由 `.nvmrc` 锁定 |
+## 核心功能
 
-## 请求路径
+- **碑帖查询**：提供碑帖名称、年代、作者、书体、类别、现存地点、藏馆等基础信息索引。
+- **历史与流传**：简要介绍碑帖的创作背景、所属时代、书法意义以及传世经历和典故。
+- **编年浏览**：按照朝代或年代分类，按时间顺序浏览相关碑帖。
+- **书家简介**：收录主要书法家的生平简介和艺术成就（当前仍在完善中）。
+- **关联探索**：通过地点、年代、书家等标签互相关联碑帖，实现多维度知识联动。
+- **个人笔记**：作者的书法学习笔记、访碑见闻和读书感悟（持续更新中）。
 
-```text
-浏览器 ──→ Vite 开发代理 / NGINX 生产反代 ──┬── 页面与静态资源 → Vite 构建产物
-                                           └── /api/ 请求      → Uvicorn → FastAPI → SQLAlchemy → PostgreSQL
-浏览器 ──→ 天地图 API，加载底图
-```
+> 注意：目前提供的馆藏信息仅作为索引参考，不代表碑刻一定公开展示。用户需参考官方渠道确认参观信息，网站不负责实时旅游指南功能。
 
-开发时由 Vite 将 `/api` 代理到本地后端；生产时由 NGINX 在同一域名提供页面与 API 入口。
-后端亦可单进程托管构建产物（`FRONTEND_DIST`），供无 NGINX 环境的一体化部署。
+## 技术架构与技术栈
 
-## 前端实现细节
+本项目采用前后端分离架构：前端使用 React + TypeScript，配合 Tailwind CSS 和 Vite 提供界面；后端使用 Python + FastAPI 提供 API 服务，并通过 Pydantic/SQLAlchemy 操作 PostgreSQL 数据库。前后端接口遵循 OpenAPI 规范，前端通过自动生成的类型保持与后端一致。当前数据库 PostgreSQL 是碑帖数据的唯一权威来源。
 
-### 路由与页面加载
+- **前端 (frontend/)**：负责界面渲染和用户交互，不直接访问数据库，仅通过 API 获取数据。前端状态管理使用 TanStack Query，列表筛选等条件通过 URL 参数同步。
+- **后端 (backend/)**：实现业务逻辑和数据接口，验证并处理客户端请求。所有核心数据计算和校验都在后端完成。
+- **数据库**：使用 PostgreSQL 存储碑帖和相关知识，结构变更通过 Alembic 管理迁移。
+- **类型契约**：所有接口契约和数据模型通过 OpenAPI 生成，禁止手动修改自动生成的类型定义。
 
-- React Router 7 的 `createBrowserRouter` 定义路由表；报头 `Shell` 为布局路由，
-  页面作为子路由渲染。
-- 所有页面经 `React.lazy` 懒加载，入口 chunk 只含路由骨架，页面按需分包。
-- chunk 加载失败由 `RouteErrorBoundary`（class 组件，`getDerivedStateFromError`）
-  捕获，渲染"重新载入"提示而非白屏；加载中渲染报头骨架占位。
+## 开发与部署
 
-### 服务端状态与筛选状态
+- **开发环境**：推荐 Node.js（版本参见 .nvmrc）、Python 3.12+ 虚拟环境、PostgreSQL 16+。前端依赖使用 npm 管理，后端依赖使用 poetry 或 pip 管理。
+- **前端运行**：进入 frontend/ 目录，运行 npm install 安装依赖后执行 npm run dev 启动开发服务器。
+- **后端运行**：进入 backend/ 目录，创建并激活 Python 虚拟环境，安装依赖后执行 uvicorn main:app --reload（根据实际后端入口文件设置）启动服务。
+- **部署**：生产环境建议部署在云服务器（当前目标环境为 4 核 CPU、4GB 内存、3 Mbps 带宽的 Linux 服务器），使用 Nginx 做反向代理并启用 HTTPS。
 
-- 服务端数据一律经 TanStack Query：`api/queries.ts` 集中编写查询 hooks，
-  query key 工厂把筛选参数并入 key（如 `["works", { dynasty, category, q }]`），
-  缓存随参数变化。
-- 详情 hook 用 `enabled: Boolean(id)` 保证 id 未就绪时不发请求。
-- `QueryClient` 默认 `staleTime: 30s`、`refetchOnWindowFocus: false`。
-- 筛选与检索状态不存组件 state，写入 URL search params
-  （`?dynasty=&category=&q=`、`?q=&province=&kind=`），
-  页面用 `useSearchParams` 读写——URL 即唯一数据源，可分享、可前进后退、可刷新。
-- 页面不直接 fetch、不做业务数据加工；数据流固定为
-  `页面 → hooks → client.ts → /api/*`（只读）。
+## 目录结构
 
-### 类型化 API 客户端与契约生成
+- **frontend/**：前端应用源代码。
+- **backend/**：后端服务源代码和数据库迁移文件。
+- **docs/**：项目文档（包括本文件及工程思想参考）。
+- **其他配置**：.nvmrc、.env.example 等环境与版本配置文件。
 
-- `api/client.ts` 封装全部后端通信：类型别名全部取自 OpenAPI 生成的
-  `schema.ts`，前端类型不会与后端契约漂移；失败抛 `ApiError`，
-  携带 HTTP 状态码与后端 detail 消息（区分字符串 detail 与参数校验数组）。
-- `npm run gen:api` 运行 `scripts/gen-api.mjs`：从运行中的后端拉取
-  `/api/openapi.json`，保存快照后调用 `openapi-typescript` 重新生成
-  `src/api/schema.ts`（生成文件勿手改）。
+## 当前状态与计划
 
-### UI 与国际化
+项目处于持续建设中。目前重点：完善碑帖基础信息数据库，保持内容可信准确；实现多维度关联浏览功能；逐步完善书家和编年模块。后续计划：根据需求逐渐增加个人笔记和扩展功能。维护者将持续更新项目文档和代码，欢迎通过 Issue 提出建议或资料补充。
 
-- `Shell` 报头：品牌 + `NAV_ITEMS` 配置驱动的导航 + `LOCALE_OPTIONS`
-  配置驱动的中英切换，数据与界面分离。
-- i18n 用 React Context（`LocaleProvider` + `useLocale`）：文案以
-  `zh.ts` 的 `Strings` 接口为契约，`en.ts` 提供英文；默认中文，选择持久化到
-  `localStorage`。
-- 后端枚举值（bei/tie、surviving 等）不散落在标记中，统一在
-  `lib/labels.ts` 一次性映射为 zh/en 文案。
+## 贡献与反馈
 
-### 样式系统
-
-- Tailwind CSS v4 经 `@tailwindcss/vite` 插件接入，无独立配置文件；
-  设计令牌（朱砂 accent、墨色 ink、纸色 surface、线条 line）与组件样式
-  写在 `styles/index.css`。
-- 纸纹背景用 SVG `feTurbulence` 噪声 + 双径向渐变模拟手工纸质感；
-  正文字体回退链以宋体系列为主，标题用楷体（`font-kai`）。
-
-### 地图模块
-
-- SDK 封装为 `MapAdapter` 接口，天地图 `tianditu.ts` 是其实现：
-  官方文档化调用，无逆向工程。
-- `loadTiandituSdk` 单次加载：attempt id + `settled` 守卫防止旧回调
-  结算新 promise；失败/超时（15s）后清理 script 元素、监听与定时器，
-  重试总是发起全新请求。
-- `AtlasMap` 按地点集合挂载适配器，`destroy` 时清理 ResizeObserver、
-  覆盖物与地图实例；普通重渲染不重新挂载。
-- `computeView` 按全部标记的经纬度范围计算中心与缩放（经度跨度按
-  纬度余弦修正，zoom 取 `log2(360/span)` 并裁剪到 4–12），
-  不以第一个标记定视野。
-- 密钥经构建期环境变量 `VITE_TIANDITU_KEY` 注入（公开的浏览器凭据，
-  非保密凭据）；无密钥、无坐标或 SDK 失败时自动降级为纯列表浏览，
-  检索功能不受影响。坐标按存储的 WGS84 值原样传给服务商，不做 datum 变换。
-
-### 前端测试
-
-- Vitest 4 + jsdom 环境 + Testing Library（react / user-event / jest-dom）；
-  覆盖 API 客户端、枚举文案映射、地图视野计算与作品检索页关键交互。
-
-## 前端结构
-
-```
-frontend/
-├── src/
-│   ├── App.tsx            路由（React Router）+ 全局 Provider，页面懒加载
-│   ├── pages/             页面级业务：MapPage / WorksPage / CataloguePage / LibraryPage
-│   │                      + Work|Object|Place|PersonDetailPage / NotFoundPage
-│   ├── features/map/      天地图模块：SDK 加载（单次/失败清理）、适配器、视野计算
-│   ├── components/
-│   │   ├── layout/Shell   报头导航（访碑/编年/笔记三栏）+ 页脚 + 中英切换
-│   │   ├── ui.tsx         共享 UI 组件（Loading 等）
-│   │   └── ui/States.tsx  加载 / 空 / 错误等共享状态
-│   ├── config/            界面配置：navigation.ts（导航项）+ locales.ts（语言选项）
-│   ├── api/
-│   │   ├── schema.ts      由 OpenAPI 规范生成（勿手改；npm run gen:api 重新生成）
-│   │   ├── client.ts      类型化 HTTP 客户端（ApiError 带状态码与后端消息）
-│   │   └── queries.ts     TanStack Query hooks
-│   ├── lib/labels.ts      后端枚举 → 界面文案（zh/en）
-│   ├── i18n/              界面文案与语言上下文
-│   └── styles/            index.css（设计令牌 + 全局样式：纸纹背景、导航、滚动条）
-├── tests/                 Vitest + Testing Library
-├── scripts/gen-api.mjs    从后端 OpenAPI 重新生成 TS 类型
-└── openapi.json           后端契约快照（类型生成的输入）
-```
-
-## 后端实现细节
-
-### FastAPI 应用与会话管理
-
-- 应用实例在 `main.py` 创建，文档挂 `/api/docs`；CORS 仅开发环境放开
-  （生产由 Nginx 同源代理，不需要 CORS）。
-- 会话经依赖注入 `get_session()` 管理生命周期：请求结束 commit、
-  异常 rollback、finally close；sessionmaker 设 `expire_on_commit=False`，
-  提交后访问已加载对象不再触发多余 SQL（对只读 API 尤其重要）。
-- 可选单进程部署：`FRONTEND_DIST` 指向构建产物目录时，
-  以 `StaticFiles(html=True)` 挂载到 `/`，API 路由优先。
-
-### SQLAlchemy 2.0 数据模型
-
-- 声明式模型（`Mapped` / `mapped_column`，2.0 风格），14 类实体。
-- 设计决策：
-  - 主键统一 TEXT 而非自增整数：ID 是跨系统引用的稳定标识符。
-  - 历史日期（composition/production/events.date）用 JSONB 存异构块，
-    不拆多表。
-  - 双语内容用 `_zh` / `_en` 独立列而非 JSON blob，语言回退即列选择。
-  - 枚举用 CHECK 约束而非 PostgreSQL ENUM 类型，添加新值只需 ALTER TABLE。
-  - `source_refs` 以 `entity_type + entity_id` 多态引用任意实体，
-    同时保留到 sources 的真实外键，三元组唯一约束防重复引用。
-  - 地点坐标完整性由 CHECK 约束保证（经纬度要么全有、要么全无）。
-  - 常用查询路径（work_id、collection_place_id、province 等）建索引。
-
-### Pydantic 响应模型
-
-- 全部响应模型继承 `Omittable` 基类（`model_config = ConfigDict(from_attributes=True)`），
-  可直接从 ORM 对象 `model_validate`，无需手写构造代码。
-- 内部列名不泄漏给前端；列表用 Summary、详情用 Detail 继承 Summary，
-  详情按需加载关联（署名、考证、流传事件、图像、文献来源）。
-
-### 查询端点实现
-
-- 全部端点为 GET，只读、无需认证；参数即查询条件：
-  `/api/works`（dynasty / category 正则限于 bei|tie / q 模糊检索 / limit 1–500）、
-  `/api/objects`（work_id / object_type / place_id / survival / q）、
-  `/api/places`（province / kind / q）。
-- 摘要与详情分离：目录只取题名、时代与摘要，进入详情后才取正文及出处，
-  避免一次性返回过大数据；作品摘要在构建时统计关联实物总数与存世数。
-- 人物详情通过 attributions 反查该人物署名的作品与实物。
-- 笔记、人物关系等数据已入库但暂无端点（YAGNI，stored-not-exposed）。
-
-### 迁移与测试
-
-- Alembic 版本文件与代码同仓评审，`alembic upgrade head` 应用结构。
-- pytest + httpx（TestClient）覆盖端点；数据库为空时自动 skip，
-  裸仓库仍能通过 `pytest -q` 收集。
-
-## 后端结构
-
-```
-backend/
-├── app/
-│   ├── main.py     FastAPI 应用：全部端点与响应组装
-│   ├── models.py   SQLAlchemy 声明式模型（作品/实物/地点/人物/文献/出处等 14 类）
-│   ├── schemas.py  Pydantic 出入参（工作区摘要与详情分离）
-│   ├── db.py       引擎与会话工厂
-│   └── config.py   环境配置（frozen dataclass，DATABASE_URL 必填即报错）
-├── migrations/     Alembic 版本（结构演进）
-├── tests/          pytest + httpx（TestClient 覆盖 API）
-├── requirements.txt 依赖：fastapi / uvicorn / sqlalchemy / psycopg[binary] / alembic / pydantic
-└── .env.example     DATABASE_URL / FRONTEND_DIST 模板
-```
-
-## 数据库
-
-14 张表覆盖全部知识实体（dynasties / works / objects / places / people / sources /
-notes / attributions / claims / provenance_events / object_relationships / person_relations /
-media / source_refs）。`source_refs` 以 `entity_type + entity_id` 多态引用任意实体，
-同一次事务内保存属于同次修订的事实与出处。坐标以普通经纬度字段（WGS84）存储，
-未引入 PostGIS——出现明确的空间查询需求时再评估。
-
-## API
-
-FastAPI 按实物编号 / 作品编号 / 地点编号等查询，读取端点覆盖朝代、作品、实物、
-地点、文献、书家、统计；OpenAPI 文档是前后端字段约定的唯一来源。
-
-| 端点 | 参数 | 返回 |
-| --- | --- | --- |
-| `/api/health` | — | 服务可用性探针 |
-| `/api/dynasties` | — | 全部朝代（按 sort_order） |
-| `/api/works` | dynasty, category, q, limit | 作品摘要（含实物统计） |
-| `/api/works/{id}` | — | 作品详情（署名、考证、来源） |
-| `/api/objects` | work_id, object_type, place_id, survival, q | 实物摘要（含馆藏地） |
-| `/api/objects/{id}` | — | 实物详情（流传、关联、图像、考证、来源） |
-| `/api/places` | province, kind, q | 地点摘要（地图标记数据源） |
-| `/api/places/{id}` | — | 地点详情（馆藏实物列表、来源） |
-| `/api/places/{id}/objects` | — | 该地点的馆藏实物 |
-| `/api/sources/{id}` | — | 文献来源元数据 |
-| `/api/people` | q | 书家/学者列表 |
-| `/api/people/{id}` | — | 书家详情（反查署名作品与实物） |
-| `/api/stats` | — | 各表记录总数 |
-
-## 地图
-
-天地图密钥经构建期环境变量 `VITE_TIANDITU_KEY` 注入。密钥是公开的浏览器凭据
-（任何打包产物都可被查看），须服务商侧限制域名与配额，不是保密凭据；
-未配置密钥时自动降级为纯列表浏览。坐标按存储的 WGS84 值原样传给服务商，不做 datum 变换。
-
-## 本地运行
-
-```bash
-# 后端
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env            # 填入 DATABASE_URL
-alembic upgrade head           # 应用结构迁移
-uvicorn app.main:app --reload  # http://127.0.0.1:8000，文档见 /api/docs
-
-# 前端（另开终端）
-cd frontend
-npm install
-npm run gen:api                # 后端运行中时重新生成 TS 类型
-npm run dev                    # http://localhost:5173，/api 代理到 8000
-```
-
-测试：前端 `npm test`（Vitest），后端 `pytest -q`。
-构建：`npm run build`（先 `tsc --noEmit` 类型检查再 `vite build`）。
-
-## 环境要求
-
-- Node.js ≥ 24（`frontend/`，版本锁定于 `.nvmrc`）
-- Python 3.12+（`backend/`，独立 venv）
-- PostgreSQL 16+
+本项目以个人维护为主。如有发现错误或想提供帮助，请通过 GitHub Issue 联系维护者。联系方式：请前往项目主页提交 Issue。
