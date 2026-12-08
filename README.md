@@ -112,7 +112,9 @@ frontend/
 │   ├── features/map/      天地图模块：SDK 加载（单次/失败清理）、适配器、视野计算
 │   ├── components/
 │   │   ├── layout/Shell   报头导航（访碑/编年/笔记三栏）+ 页脚 + 中英切换
-│   │   └── ui/States      加载 / 空 / 错误等共享状态
+│   │   ├── ui.tsx         共享 UI 组件（Loading 等）
+│   │   └── ui/States.tsx  加载 / 空 / 错误等共享状态
+│   ├── config/            界面配置：navigation.ts（导航项）+ locales.ts（语言选项）
 │   ├── api/
 │   │   ├── schema.ts      由 OpenAPI 规范生成（勿手改；npm run gen:api 重新生成）
 │   │   ├── client.ts      类型化 HTTP 客户端（ApiError 带状态码与后端消息）
