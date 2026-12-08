@@ -10,6 +10,9 @@ htmlcov/
 node_modules/
 frontend/dist/
 
+# FastAPI dev server 的 Vite 依赖预构建缓存
+backend/.vite/
+
 # 日志
 *.log
 
