@@ -11,6 +11,9 @@ export interface Strings {
   navLabel: string;
   colophon: string;
   localeLabel: string;
+  themeLabel: string;
+  themeLight: string;
+  themeDark: string;
   loading: string;
   empty: string;
   loadError: (message: string) => string;
@@ -98,6 +101,9 @@ export const zhStrings: Strings = {
   navLabel: "主导航",
   colophon: "碑帖之间 · 访碑",
   localeLabel: "界面语言",
+  themeLabel: "主题",
+  themeLight: "浅色",
+  themeDark: "深色",
   loading: "加载中…",
   empty: "暂无内容。",
   loadError: (message) => `数据加载失败：${message}`,

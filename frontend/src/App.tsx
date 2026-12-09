@@ -21,6 +21,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { LocaleProvider } from "./i18n";
 import { useLocale } from "./i18n/use-locale";
+import { ThemeProvider } from "./theme";
 import { Shell } from "./components/layout/Shell";
 import { Loading } from "./components/ui";
 
@@ -126,11 +127,13 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
-        <RouteErrorBoundary>
-          <Suspense fallback={<RouteFallback />}>
-            <RouterProvider router={router} />
-          </Suspense>
-        </RouteErrorBoundary>
+        <ThemeProvider>
+          <RouteErrorBoundary>
+            <Suspense fallback={<RouteFallback />}>
+              <RouterProvider router={router} />
+            </Suspense>
+          </RouteErrorBoundary>
+        </ThemeProvider>
       </LocaleProvider>
     </QueryClientProvider>
   );

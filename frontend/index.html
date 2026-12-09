@@ -4,7 +4,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <title>碑帖之间 · 访碑</title>
+    <!--
+      首屏主题：在样式绘制前写入 data-theme，避免深色偏好用户看到白闪。
+      规则与 src/theme/index.tsx 的 resolveInitialTheme 保持一致：
+      合法存储值 → 系统配色 → 浅色。存储受限时回退浅色。
+    -->
+    <script>
+      (function () {
+        var theme;
+        try {
+          var stored = localStorage.getItem("beitie.theme");
+          theme =
+            stored === "light" || stored === "dark"
+              ? stored
+              : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+        } catch (error) {
+          theme = "light";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <meta
       name="description"
       content="碑帖之间：一个以访碑为主题的书法知识库——碑帖作品、传世实物与收藏地点一览。"

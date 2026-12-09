@@ -9,11 +9,13 @@
 
 import { NavLink, Outlet } from "react-router-dom";
 import { useLocale } from "../../i18n/use-locale";
+import { useTheme } from "../../theme/use-theme";
 import { NAV_ITEMS } from "../../config/navigation";
 import { LOCALE_OPTIONS } from "../../config/locales";
 
 export function Shell() {
   const { t, locale, setLocale } = useLocale();
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -70,6 +72,20 @@ export function Shell() {
             </button>
           ))}
         </div>
+
+        {/* 主题切换：与语言切换并列，偏好存入 localStorage */}
+        <button
+          type="button"
+          aria-label={`${t.themeLabel}：${theme === "dark" ? t.themeDark : t.themeLight}`}
+          aria-pressed={theme === "dark"}
+          title={theme === "dark" ? t.themeLight : t.themeDark}
+          onClick={toggleTheme}
+          className="grid place-items-center min-h-[44px] min-w-[44px] border-l border-line text-ink-3 hover:text-accent transition-colors cursor-pointer bg-transparent"
+        >
+          <span aria-hidden className="text-[1.05rem] leading-none">
+            {theme === "dark" ? "☀" : "☾"}
+          </span>
+        </button>
       </header>
 
       {/* ── 主区域 ──────────────────────────────────────────── */}
