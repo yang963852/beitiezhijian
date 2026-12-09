@@ -84,16 +84,17 @@ export const attributionRolesEn: Record<string, string> = {
 };
 
 // 署名/考证确定度 → 中文标签。
-// 数据库 CHECK 约束使用 documented/approximate/disputed/unknown；
+// 数据库 CHECK 使用 documented/approximate/disputed/unknown；T16 §6.2 已确认
+// 四值文案，并明确 disputed/unknown 可以链接人物页，但必须带确定度标签。
 // T13 文本提到的 certain/attributed/uncertain 一并保留，避免旧数据回退为原始代码。
 export const certaintyZh: Record<string, string> = {
-  documented: "确证",
+  documented: "有据署名",
   certain: "确证",
-  approximate: "约略",
+  approximate: "大致署名",
   attributed: "传说署名",
-  disputed: "存疑",
+  disputed: "争议署名",
   uncertain: "存疑",
-  unknown: "待考",
+  unknown: "署名待考",
 };
 
 // 署名/考证确定度 → 英文标签

@@ -141,7 +141,7 @@
 
 ### 未验证 / 决策
 
-- **确定度枚举冲突**：数据库 CHECK 为 `documented/approximate/disputed/unknown`；T13 §6.2 文本写 `certain/attributed/uncertain`，且说 attributed/uncertain 不链接人物页；T47 卡说“有 person_id 时提供链接”。实现按 T47 卡：可链接 + 确定度 tag + 已知映射兼容两套值。**待维护者统一 T13 枚举与链接规则**。
+- **确定度枚举**：数据库 CHECK 为 `documented/approximate/disputed/unknown`；T16 §6.2/§10 D1 已确认四值文案（有据署名/大致署名/争议署名/署名待考），并明确 `disputed`/`unknown` 可以链接人物页但必须带确定度标签。实现按 T16 与 T47 卡，T13 §6.2 的文字需勘误（不再待决）。
 - 真实语料中的 role/certainty 分布、`notes_en`/`review_note_en` 展示策略未验证；本任务只保证中文按语与待考。
 - 浏览器阅读排版、长导读、双语切换未验证。
 
@@ -213,7 +213,7 @@
 ## 需维护者确认的事项（汇总）
 
 1. **T49 授权模型**：是否批准新增结构化 `rights_status` / `Media.sources` / 后端 `display_allowed`（并在 API 层隐藏非公开 URL）；或维持当前前端白名单 + 内容审核流程。
-2. **T13 确定度枚举**：统一为数据库四值 `documented/approximate/disputed/unknown`，并明确 `disputed` 署名是否允许链接人物页；当前按 T47 卡链接并显示确定度 tag。
+2. **T13 §6.2 文字勘误**：统一为数据库四值 `documented/approximate/disputed/unknown`；按 T16 §6.2，`disputed`/`unknown` 可链接人物页但必须带确定度标签（实现已按此执行）。
 3. **T13 `surviving_object_count` 文字**：实现为 `survival_status='surviving'`；若契约本意是“非佚失”（含 unknown），需显式修订并说明知识断言依据。
 4. **T45/T11 语言策略**：历史名物是否始终中文主显；当前按 T45 卡。
 5. **`PlaceDetail.coordinate_meta`**：是否放宽为自由 JSON（数组/字符串不再 500）；当前契约仍为 dict。

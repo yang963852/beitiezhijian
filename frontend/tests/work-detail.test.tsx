@@ -200,7 +200,7 @@ describe("WorkDetailPage", () => {
     renderPage();
 
     expect(await screen.findByText("[书写]")).toBeInTheDocument();
-    expect(screen.getByText("存疑")).toBeInTheDocument();
+    expect(screen.getByText("争议署名")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "王羲之" })).toHaveAttribute(
       "href",
       "/persons/wang-xizhi"
@@ -246,7 +246,7 @@ describe("WorkDetailPage", () => {
 
     expect(await screen.findByText("王羲之")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "王羲之" })).not.toBeInTheDocument();
-    expect(screen.getByText("待考")).toBeInTheDocument();
+    expect(screen.getByText("署名待考")).toBeInTheDocument();
   });
 
   it("shows an English-only background in the English locale", async () => {
