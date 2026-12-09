@@ -584,6 +584,17 @@ export interface components {
       longitude?: number | null;
       /** Latitude */
       latitude?: number | null;
+      /**
+       * Object Count
+       * @default 0
+       */
+      object_count: number;
+      /**
+       * Coords State
+       * @default unknown
+       * @enum {string}
+       */
+      coords_state: "institution" | "secondary" | "unknown";
       /** Historical Name */
       historical_name?: string | null;
       /** Coordinate Meta */
@@ -600,11 +611,6 @@ export interface components {
        * @default []
        */
       notes_en: string[];
-      /**
-       * Object Count
-       * @default 0
-       */
-      object_count: number;
       /**
        * Objects
        * @default []
@@ -637,6 +643,17 @@ export interface components {
       longitude?: number | null;
       /** Latitude */
       latitude?: number | null;
+      /**
+       * Object Count
+       * @default 0
+       */
+      object_count: number;
+      /**
+       * Coords State
+       * @default unknown
+       * @enum {string}
+       */
+      coords_state: "institution" | "secondary" | "unknown";
     };
     /**
      * ProvenanceEvent

@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -131,6 +131,8 @@ class PlaceSummary(Omittable):
     city: Optional[str] = None
     longitude: Optional[float] = None
     latitude: Optional[float] = None
+    object_count: int = 0
+    coords_state: Literal["institution", "secondary", "unknown"] = "unknown"
 
 
 # ================================================================ 作品

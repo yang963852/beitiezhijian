@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.dialects import postgresql  # noqa: E402
 
 from app.db import get_session  # noqa: E402
-from app.main import app  # noqa: E402
+from app.main import _coords_state, _object_counts, app  # noqa: E402
 from app.models import Place  # noqa: E402
 from app.schemas import PlaceSummary  # noqa: E402
 
@@ -122,3 +122,87 @@ def test_places_city_filter_wiring(client_and_session):
     )
     assert "places.province = " in sql
     assert "places.city = " in sql
+
+
+def _place(place_id: str, **overrides):
+    values = dict(
+        id=place_id,
+        name_zh=f"地点{place_id}",
+        kind="institution",
+        province="陕西",
+        city=None,
+        longitude=None,
+        latitude=None,
+        coordinate_meta=None,
+    )
+    values.update(overrides)
+    return Place(**values)
+
+
+def test_coords_state_is_conservative():
+    assert _coords_state(_place("none")) == "unknown"
+    assert _coords_state(_place("secondary", longitude=108.9, latitude=34.3)) == "secondary"
+    assert (
+        _coords_state(
+            _place(
+                "institution",
+                longitude=108.9,
+                latitude=34.3,
+                coordinate_meta={"verification": "institution"},
+            )
+        )
+        == "institution"
+    )
+    assert (
+        _coords_state(
+            _place(
+                "unknown-verification",
+                longitude=108.9,
+                latitude=34.3,
+                coordinate_meta={"verification": "field-note"},
+            )
+        )
+        == "secondary"
+    )
+
+
+def test_object_counts_is_a_single_grouped_query(client_and_session):
+    client, session = client_and_session
+    session.results = [_Rows(rows=[("p1", 2), ("p2", 1)])]
+
+    counts = _object_counts(session)
+
+    assert counts == {"p1": 2, "p2": 1}
+    sql = str(
+        session.statements[0].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "GROUP BY objects.collection_place_id" in sql
+    assert "count(objects.id)" in sql.lower()
+
+
+def test_places_endpoint_returns_batched_counts_and_coords_state(client_and_session):
+    client, session = client_and_session
+    p1 = _place(
+        "p1",
+        city="西安",
+        longitude=108.9,
+        latitude=34.3,
+        coordinate_meta={"verification": "institution"},
+    )
+    p2 = _place("p2")
+    session.results = [
+        _Rows(scalars_values=[p1, p2]),
+        _Rows(rows=[("p1", 2)]),
+    ]
+
+    response = client.get("/api/places")
+
+    assert response.status_code == 200
+    body = {item["id"]: item for item in response.json()}
+    assert body["p1"]["object_count"] == 2
+    assert body["p1"]["coords_state"] == "institution"
+    assert body["p1"]["city"] == "西安"
+    assert body["p2"]["object_count"] == 0
+    assert body["p2"]["coords_state"] == "unknown"

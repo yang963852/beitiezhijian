@@ -123,9 +123,46 @@ def _work_sources(session: Session, work_id: str) -> list[SourceSchema]:
     return out
 
 
-def _place_summary(session: Session, place: Place) -> PlaceSummary:
-    """将 ORM Place 对象转换为 PlaceSummary 响应模型。"""
-    return PlaceSummary.model_validate(place)
+def _coords_state(place: Place) -> str:
+    """派生坐标核实状态（T14 §9.5）。
+
+    无坐标 → unknown；有坐标且 coordinate_meta.verification 明确为机构核实时
+    → institution；其余（含 verification 缺失/未知取值）保守回退 secondary。
+    真实语料的 verification 取值尚未核实，因此只有白名单值才升级为 institution。
+    """
+    if place.longitude is None or place.latitude is None:
+        return "unknown"
+    meta = place.coordinate_meta or {}
+    verification = str(meta.get("verification", "")).strip().lower()
+    if verification in {
+        "institution",
+        "institutional",
+        "institution-verified",
+        "verified",
+        "official",
+    }:
+        return "institution"
+    return "secondary"
+
+
+def _object_counts(session: Session) -> dict[str, int]:
+    """一次 GROUP BY 统计每地现藏实物数（T14 §9.4），禁止逐地点 count。"""
+    rows = session.execute(
+        select(DbObject.collection_place_id, func.count(DbObject.id))
+        .where(DbObject.collection_place_id.is_not(None))
+        .group_by(DbObject.collection_place_id)
+    ).all()
+    return {place_id: int(count) for place_id, count in rows if place_id}
+
+
+def _place_summary(
+    session: Session, place: Place, object_counts: dict[str, int] | None = None
+) -> PlaceSummary:
+    """将 ORM Place 对象转换为 PlaceSummary，并回填统计与坐标状态。"""
+    summary = PlaceSummary.model_validate(place)
+    summary.object_count = (object_counts or {}).get(place.id, 0)
+    summary.coords_state = _coords_state(place)
+    return summary
 
 
 def _place_detail(session: Session, place: Place) -> PlaceDetail:
@@ -135,6 +172,7 @@ def _place_detail(session: Session, place: Place) -> PlaceDetail:
         ObjectSummary.model_validate(o) for o in _objects_at_place(session, place.id)
     ]
     detail.object_count = len(detail.objects)
+    detail.coords_state = _coords_state(place)
     detail.sources = _sources(session, "place", place.id)
     return detail
 
@@ -452,7 +490,11 @@ def list_places(
         stmt = stmt.where(Place.kind == kind)
     if q:
         stmt = stmt.where(_search_filter(Place.name_zh, Place.name_en, q))
-    return session.execute(stmt).scalars().all()
+    places = session.execute(stmt).scalars().all()
+    if not places:
+        return []
+    object_counts = _object_counts(session)
+    return [_place_summary(session, place, object_counts) for place in places]
 
 
 @app.get("/api/places/{place_id}", response_model=PlaceDetail)

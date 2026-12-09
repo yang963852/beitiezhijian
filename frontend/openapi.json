@@ -1485,6 +1485,17 @@
             ],
             "title": "Latitude"
           },
+          "object_count": {
+            "type": "integer",
+            "title": "Object Count",
+            "default": 0
+          },
+          "coords_state": {
+            "type": "string",
+            "enum": ["institution", "secondary", "unknown"],
+            "title": "Coords State",
+            "default": "unknown"
+          },
           "historical_name": {
             "anyOf": [
               {
@@ -1523,11 +1534,6 @@
             "type": "array",
             "title": "Notes En",
             "default": []
-          },
-          "object_count": {
-            "type": "integer",
-            "title": "Object Count",
-            "default": 0
           },
           "objects": {
             "items": {
@@ -1619,6 +1625,17 @@
               }
             ],
             "title": "Latitude"
+          },
+          "object_count": {
+            "type": "integer",
+            "title": "Object Count",
+            "default": 0
+          },
+          "coords_state": {
+            "type": "string",
+            "enum": ["institution", "secondary", "unknown"],
+            "title": "Coords State",
+            "default": "unknown"
           }
         },
         "type": "object",

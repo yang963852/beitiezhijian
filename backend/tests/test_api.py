@@ -248,3 +248,30 @@ def test_places_filter_by_city():
     wrong = client.get("/api/places", params={"province": province, "city": "不存在市"})
     assert wrong.status_code == 200
     assert wrong.json() == []
+
+
+# ── T33：地点摘要实物数与坐标核实状态（需已导入语料） ──────────────────
+
+
+def test_place_summary_object_count_matches_detail():
+    places = client.get("/api/places").json()
+    candidates = [place for place in places if place["object_count"] > 0]
+    if not candidates:
+        pytest.skip("corpus has no place with objects")
+    summary = candidates[0]
+    detail = client.get(f"/api/places/{summary['id']}").json()
+    assert summary["object_count"] == detail["object_count"]
+    assert summary["object_count"] == len(detail["objects"])
+    # 计数单位是实物行，不是作品数；同一作品的多件实物分别计数。
+    work_ids = [obj["work_id"] for obj in detail["objects"]]
+    if len(work_ids) != len(set(work_ids)):
+        assert summary["object_count"] > len(set(work_ids))
+
+
+def test_place_summary_coords_state_is_consistent():
+    places = client.get("/api/places").json()
+    for place in places:
+        if place["longitude"] is None or place["latitude"] is None:
+            assert place["coords_state"] == "unknown"
+        else:
+            assert place["coords_state"] in {"institution", "secondary"}
