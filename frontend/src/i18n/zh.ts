@@ -38,6 +38,8 @@ export interface Strings {
   mapTimeout: string;
   mapSdkError: string;
   mapAttribution: string;
+  showPlaces: string;
+  hidePlaces: string;
   searchPlaces: string;
   kindLabel: string;
   kindAll: string;
@@ -144,6 +146,8 @@ export const zhStrings: Strings = {
   mapTimeout: "地图服务响应超时。",
   mapSdkError: "地图暂时不可用。",
   mapAttribution: "天地图",
+  showPlaces: "展开地点列表",
+  hidePlaces: "收起地点列表",
   searchPlaces: "搜索地点",
   kindLabel: "地点类型",
   kindAll: "全部类型",

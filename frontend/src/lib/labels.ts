@@ -11,6 +11,8 @@ export const placeKindsZh: Record<string, string> = {
   institution: "收藏机构",
   "historical-site": "历史遗址",
   district: "地区",
+  city: "城市",
+  region: "区域",
 };
 
 // 地点类型 → 英文标签
@@ -18,6 +20,8 @@ export const placeKindsEn: Record<string, string> = {
   institution: "Institution",
   "historical-site": "Historical site",
   district: "District",
+  city: "City",
+  region: "Region",
 };
 
 // 存世状态 → 中文标签

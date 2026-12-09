@@ -36,6 +36,8 @@ export const enStrings: Strings = {
   mapTimeout: "The map service timed out.",
   mapSdkError: "The map is temporarily unavailable.",
   mapAttribution: "Tianditu",
+  showPlaces: "Show place list",
+  hidePlaces: "Hide place list",
   searchPlaces: "Search places",
   kindLabel: "Place kind",
   kindAll: "All kinds",
