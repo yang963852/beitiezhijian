@@ -15,6 +15,8 @@ import { Link } from "react-router-dom";
 import { AtlasMap } from "../features/map/AtlasMap";
 import { PlaceRow } from "../features/map/PlaceRow";
 import { PlacePreview } from "../features/map/PlacePreview";
+import type { MapBounds } from "../features/map/types";
+import type { createTiandituAdapter } from "../features/map/tianditu";
 import {
   geolocationDenied,
   markGeolocationDenied,
@@ -33,7 +35,14 @@ import {
 } from "../lib/url-params";
 import { Empty, ErrorNotice, Loading } from "../components/ui";
 
-export function MapPage() {
+export function MapPage({
+  mapConfigured,
+  mapAdapterFactory,
+}: {
+  /** 测试/受控环境可覆盖；生产默认读取地图配置。 */
+  mapConfigured?: boolean;
+  mapAdapterFactory?: typeof createTiandituAdapter;
+} = {}) {
   const { t, locale } = useLocale();
   const { values, set } = useListParams<PlacesParams>(PLACES_PARAM_SPEC);
   const [listOpen, setListOpen] = useState(true);
@@ -49,6 +58,8 @@ export function MapPage() {
     zoom: number;
     nonce: number;
   } | null>(null);
+  const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
+  const [fitNonce, setFitNonce] = useState(0);
 
   const q = values.q ?? "";
   const province = values.province ?? "";
@@ -167,6 +178,24 @@ export function MapPage() {
     setFocusRequest((previous) => ({ placeId, nonce: previous.nonce + 1 }));
   }
 
+  function handleViewChange(bounds: MapBounds, reason: "user" | "program") {
+    // 程序 focus/fit 不显示“搜索此区域”（T42）；只在用户手势后等待确认。
+    setPendingBounds(reason === "user" ? bounds : null);
+  }
+
+  function applyAreaSearch() {
+    if (!pendingBounds) return;
+    const { west, south, east, north } = pendingBounds;
+    set({ bounds: [west, south, east, north] }, { history: "push" });
+    setPendingBounds(null);
+  }
+
+  function clearAreaSearch() {
+    set({ bounds: undefined }, { history: "push" });
+    setPendingBounds(null);
+    setFitNonce((nonce) => nonce + 1);
+  }
+
   const provinces = regionsQuery.data?.provinces ?? [];
   const cities = province ? (regionsQuery.data?.cities?.[province] ?? []) : [];
 
@@ -184,8 +213,12 @@ export function MapPage() {
           focusPlaceId={focusRequest.placeId}
           focusNonce={focusRequest.nonce}
           viewRequest={viewRequest}
+          fitNonce={fitNonce}
           loading={query.isLoading}
           onSelectPlace={(id) => set({ place: id })}
+          onViewChange={handleViewChange}
+          configured={mapConfigured}
+          adapterFactory={mapAdapterFactory}
         />
         <button
           type="button"
@@ -199,6 +232,27 @@ export function MapPage() {
           <p className="absolute right-3 top-[60px] z-10 m-0 max-w-[220px] rounded-md border border-draft-line bg-draft-wash px-2 py-1 font-kai text-[12px] leading-[1.5] text-draft">
             {t.locateFailed}
           </p>
+        )}
+        {pendingBounds && (
+          <button
+            type="button"
+            onClick={applyAreaSearch}
+            className="absolute left-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-[13px] text-ink-2 shadow-sm hover:text-accent-strong"
+          >
+            {t.searchThisArea}
+          </button>
+        )}
+        {values.bounds && (
+          <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-2 py-1 shadow-sm">
+            <span className="font-kai text-[12px] text-ink-3">{t.areaSearchActive}</span>
+            <button
+              type="button"
+              onClick={clearAreaSearch}
+              className="min-h-[36px] font-kai text-[12px] text-accent-strong hover:underline"
+            >
+              {t.clearAreaSearch}
+            </button>
+          </div>
         )}
       </div>
 

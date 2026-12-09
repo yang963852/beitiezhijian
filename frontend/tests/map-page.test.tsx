@@ -1,12 +1,13 @@
 /** T35：双栏地图页、地图容器非零结构、窄屏列表折叠。 */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { MapPage } from "../src/pages/MapPage";
+import type { MapAdapter, MapCallbacks } from "../src/features/map/types";
 
 const detail = {
   id: "p1",
@@ -106,7 +107,13 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
 }
 
-function renderPage(initialEntries: string[] = ["/"]) {
+function renderPage(
+  initialEntries: string[] = ["/"],
+  mapOptions?: {
+    mapConfigured?: boolean;
+    mapAdapterFactory?: () => MapAdapter;
+  }
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -114,7 +121,7 @@ function renderPage(initialEntries: string[] = ["/"]) {
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
         <MemoryRouter initialEntries={initialEntries}>
-          <MapPage />
+          <MapPage {...mapOptions} />
           <LocationProbe />
         </MemoryRouter>
       </LocaleProvider>
@@ -371,5 +378,76 @@ describe("MapPage layout", () => {
 
     await screen.findByText("西安碑林博物馆");
     expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it("only queries when the user confirms Search this area, and clears back", async () => {
+    let callbacks: MapCallbacks | null = null;
+    const adapter: MapAdapter = {
+      mount: vi.fn((_container, nextCallbacks: MapCallbacks) => {
+        callbacks = nextCallbacks;
+        return Promise.resolve();
+      }),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
+    const fetchMock = mockMapApi();
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/"], { mapConfigured: true, mapAdapterFactory: factory });
+
+    await waitFor(() => expect(adapter.setMarkers).toHaveBeenCalled());
+    const placesCalls = () =>
+      fetchMock.mock.calls.filter(([url]) => {
+        const value = String(url);
+        return value.includes("/api/places") && !/\/api\/places\/[^?]+/.test(value);
+      }).length;
+    const initialPlacesCalls = placesCalls();
+
+    await act(async () => {
+      callbacks?.onViewChange?.({ west: 108, south: 30, east: 110, north: 35 }, "program");
+    });
+    expect(screen.queryByRole("button", { name: "搜索此区域" })).not.toBeInTheDocument();
+
+    await act(async () => {
+      callbacks?.onViewChange?.({ west: 108, south: 30, east: 110, north: 35 }, "user");
+      callbacks?.onViewChange?.({ west: 108, south: 30, east: 110, north: 35 }, "user");
+      callbacks?.onViewChange?.({ west: 108, south: 30, east: 110, north: 35 }, "user");
+    });
+    expect(placesCalls()).toBe(initialPlacesCalls);
+    expect(screen.getByRole("button", { name: "搜索此区域" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "搜索此区域" }));
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("bounds")).toBe("108,30,110,35");
+      expect(placesCalls()).toBe(initialPlacesCalls + 1);
+    });
+    expect(screen.queryByRole("button", { name: "搜索此区域" })).not.toBeInTheDocument();
+    expect(screen.getByText("当前显示区域搜索结果")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("west=108"))).toBe(true);
+
+    const fitsBeforeClear = adapter.fit.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "退出区域搜索" }));
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("bounds")).toBeNull();
+      expect(placesCalls()).toBe(initialPlacesCalls + 2);
+      expect(screen.queryByText("当前显示区域搜索结果")).not.toBeInTheDocument();
+    });
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(adapter.fit).toHaveBeenCalledTimes(fitsBeforeClear + 1); // 清除后恢复 fit
+  });
+
+  it("restores an area-search URL on refresh and keeps programmatic moves silent", async () => {
+    const fetchMock = mockMapApi();
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/?bounds=108,30,110,35"]);
+
+    await screen.findByText("西安碑林博物馆");
+    expect(screen.getByText("当前显示区域搜索结果")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("west=108"))).toBe(true);
   });
 });

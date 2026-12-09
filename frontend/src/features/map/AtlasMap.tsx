@@ -23,6 +23,7 @@ export function AtlasMap({
   focusPlaceId,
   focusNonce,
   viewRequest,
+  fitNonce,
   loading,
   configured = mapIsConfigured,
   adapterFactory = createTiandituAdapter,
@@ -36,6 +37,8 @@ export function AtlasMap({
   focusNonce?: number;
   /** 定位结果只移动视野，不写 URL；由页面提供。 */
   viewRequest?: { longitude: number; latitude: number; zoom: number; nonce: number } | null;
+  /** 清除区域搜索后请求一次 fit（不改变选中）。 */
+  fitNonce?: number;
   loading: boolean;
   /** 测试或受控环境可覆盖；生产默认读取 VITE_TIANDITU_KEY。 */
   configured?: boolean;
@@ -67,6 +70,7 @@ export function AtlasMap({
   const onSelectRef = useRef(onSelectPlace);
   const onViewChangeRef = useRef(onViewChange);
   const appliedMarkersRef = useRef<MapMarker[] | null>(null);
+  const initialFitRef = useRef(false);
 
   useEffect(() => {
     markersRef.current = markers;
@@ -97,12 +101,11 @@ export function AtlasMap({
     }
   }
 
-  const hasMarkers = markers.length > 0;
-
-  // 初始化：只在首次出现标记、重试或配置变化时 mount 一次。
+  // 初始化：只要配置可用且容器存在就 mount 一次；筛选期间数据短暂为空
+  // 也不销毁实例（T38），标记层由后续 setMarkers 更新。
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || !configured || !hasMarkers) return;
+    if (!container || !configured) return;
 
     let cancelled = false;
     const adapter = adapterFactory();
@@ -120,6 +123,7 @@ export function AtlasMap({
         adapter.setSelected(selectedRef.current);
         if (selectedRef.current) adapter.focus(selectedRef.current);
         else adapter.fit();
+        initialFitRef.current = markersRef.current.length > 0 || Boolean(selectedRef.current);
         appliedMarkersRef.current = markersRef.current;
         setStatus("ready");
       })
@@ -132,8 +136,9 @@ export function AtlasMap({
       adapter.destroy();
       adapterRef.current = null;
       appliedMarkersRef.current = null;
+      initialFitRef.current = false;
     };
-  }, [configured, adapterFactory, retryNonce, hasMarkers]);
+  }, [configured, adapterFactory, retryNonce]);
 
   // 标记更新：同一实例上替换标记层，不重建、不改变视野。
   useEffect(() => {
@@ -141,6 +146,14 @@ export function AtlasMap({
     if (appliedMarkersRef.current === markers) return;
     adapterRef.current.setMarkers(markers);
     appliedMarkersRef.current = markers;
+  }, [markers, status]);
+
+  // 首次数据到达时 fit 一次；之后的筛选与选中不自动移动视野。
+  useEffect(() => {
+    if (status !== "ready" || !adapterRef.current || markers.length === 0) return;
+    if (initialFitRef.current) return;
+    initialFitRef.current = true;
+    if (!selectedRef.current) adapterRef.current.fit();
   }, [markers, status]);
 
   // 选中变化：只更新高亮状态；列表点选通过 focusNonce 显式请求聚焦。
@@ -159,13 +172,10 @@ export function AtlasMap({
     adapterRef.current.setView(viewRequest.longitude, viewRequest.latitude, viewRequest.zoom);
   }, [viewRequest, status]);
 
-  if (staticFailure?.code === "missing-coordinates") {
-    return (
-      <div className="map-panel">
-        <p className="map-hint">{loading ? t.mapLoading : t.mapNoCoordinatesHint}</p>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (status !== "ready" || !fitNonce || !adapterRef.current) return;
+    adapterRef.current.fit();
+  }, [fitNonce, status]);
 
   const effectiveFailure: MapFailure | null =
     staticFailure ??
@@ -197,6 +207,9 @@ export function AtlasMap({
       )}
       <span className="map-attribution">{t.mapAttribution}</span>
       {noKey && <p className="map-hint">{t.mapMissingKeyHint}</p>}
+      {configured && markers.length === 0 && !noKey && (
+        <p className="map-hint">{loading ? t.mapLoading : t.mapNoCoordinatesHint}</p>
+      )}
     </div>
   );
 }

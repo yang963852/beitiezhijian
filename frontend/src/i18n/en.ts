@@ -54,6 +54,9 @@ export const enStrings: Strings = {
   locateMe: "Locate me",
   locating: "Locating…",
   locateFailed: "Location unavailable; choose a province manually.",
+  searchThisArea: "Search this area",
+  clearAreaSearch: "Clear area search",
+  areaSearchActive: "Showing results within the map area",
   noPlaces: "No places match the filters.",
 
   worksTitle: "Works",

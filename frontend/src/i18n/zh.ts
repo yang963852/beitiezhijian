@@ -56,6 +56,9 @@ export interface Strings {
   locateMe: string;
   locating: string;
   locateFailed: string;
+  searchThisArea: string;
+  clearAreaSearch: string;
+  areaSearchActive: string;
   noPlaces: string;
 
   worksTitle: string;
@@ -175,6 +178,9 @@ export const zhStrings: Strings = {
   locateMe: "定位我的位置",
   locating: "定位中…",
   locateFailed: "无法获取位置，请手动选择省市。",
+  searchThisArea: "搜索此区域",
+  clearAreaSearch: "退出区域搜索",
+  areaSearchActive: "当前显示区域搜索结果",
   noPlaces: "没有符合条件的地点。",
 
   worksTitle: "碑帖作品",
