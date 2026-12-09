@@ -53,4 +53,14 @@ describe("api client", () => {
       message: "请求参数校验失败",
     });
   });
+
+  it("localizes the validation error from the document language", async () => {
+    document.documentElement.lang = "en";
+    global.fetch = mockResponse({ detail: [{ msg: "bad input", loc: ["q"] }] }, { status: 422 });
+    await expect(api.works({ q: "" })).rejects.toMatchObject({
+      status: 422,
+      message: "Invalid request parameters",
+    });
+    document.documentElement.lang = "zh-Hans";
+  });
 });

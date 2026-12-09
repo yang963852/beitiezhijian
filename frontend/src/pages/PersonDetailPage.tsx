@@ -62,7 +62,7 @@ export function PersonDetailPage() {
       </dl>
 
       {(person.zh || person.en) && (
-        <Section title={locale === "zh" ? "简介" : "Biography"}>
+        <Section title={t.personBioLabel}>
           {person.zh && (
             <p lang="zh-Hans" className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]">
               {person.zh}

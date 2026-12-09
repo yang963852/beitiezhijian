@@ -50,15 +50,11 @@ const NotFoundPage = lazy(() =>
 
 /** 路由 chunk 加载失败时的视图：提示 + 重试按钮。 */
 function RouteErrorView() {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   return (
     <div className="max-w-[920px] mx-auto py-12 text-center">
       <h1 className="font-zh text-2xl text-accent mb-2">{t.notFoundTitle}</h1>
-      <p className="font-kai text-ink-2 mb-4">
-        {locale === "zh"
-          ? "页面资源未能载入，重新载入后再试。"
-          : "A page resource failed to load. Reload to try again."}
-      </p>
+      <p className="font-kai text-ink-2 mb-4">{t.routeLoadError}</p>
       <button
         type="button"
         onClick={() => window.location.reload()}

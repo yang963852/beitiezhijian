@@ -33,7 +33,7 @@ export function Shell() {
         {/* 五栏导航：数据驱动，从 NAV_ITEMS 渲染 */}
         <nav
           className="flex items-center gap-[1.5rem] border-b border-line-soft px-[1rem] sm:px-[2rem] overflow-x-auto"
-          aria-label={t.navMap}
+          aria-label={t.navLabel}
         >
           {NAV_ITEMS.map((item) => (
             <NavLink

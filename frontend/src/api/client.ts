@@ -8,6 +8,7 @@
  * 各页面直接渲染该消息。
  */
 
+import { uiMessage } from "../i18n/messages";
 import type { components } from "./schema";
 
 // 从 OpenAPI 规范中提取的 schemas 部分，所有响应模型都在这里
@@ -49,7 +50,7 @@ async function fetchJson<T>(path: string): Promise<T> {
       const body = (await res.json()) as { detail?: unknown };
       // FastAPI 返回的 detail 可能是字符串（自定义错误）或数组（参数校验错误）
       if (typeof body.detail === "string") message = body.detail;
-      else if (Array.isArray(body.detail)) message = "请求参数校验失败";
+      else if (Array.isArray(body.detail)) message = uiMessage("validationError");
     } catch {
       /* 非 JSON 错误响应：保留状态行 */
     }

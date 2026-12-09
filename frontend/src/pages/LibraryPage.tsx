@@ -110,7 +110,7 @@ export function LibraryPage() {
           {grouped.undated.length > 0 && (
             <section>
               <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
-                {locale === "zh" ? "时代待考" : "Period uncertain"}
+                {t.periodUnknownLabel}
               </h2>
               <ul className="list-none p-0 m-0 grid gap-1">
                 {grouped.undated.map((p) => (

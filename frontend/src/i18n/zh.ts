@@ -8,11 +8,13 @@ export interface Strings {
   brand: string;
   navMap: string;
   navWorks: string;
+  navLabel: string;
   colophon: string;
   localeLabel: string;
   loading: string;
   empty: string;
   loadError: (message: string) => string;
+  routeLoadError: string;
   backHome: string;
   retry: string;
   backToWorks: string;
@@ -21,6 +23,7 @@ export interface Strings {
 
   placesTitle: string;
   mapHint: string;
+  mapSelectHint: string;
   searchPlaces: string;
   kindLabel: string;
   kindAll: string;
@@ -65,6 +68,8 @@ export interface Strings {
   mediaLabel: string;
 
   navCatalogue: string;
+  navChronology: string;
+  navPersons: string;
   navNotes: string;
 
   catalogueTitle: string;
@@ -80,19 +85,23 @@ export interface Strings {
   personTitle: string;
   personDynastyLabel: string;
   personAliasLabel: string;
+  personBioLabel: string;
   personWorksLabel: string;
   personObjectsLabel: string;
+  periodUnknownLabel: string;
 }
 
 export const zhStrings: Strings = {
   brand: "碑帖之间",
   navMap: "访碑",
   navWorks: "碑帖作品",
+  navLabel: "主导航",
   colophon: "碑帖之间 · 访碑",
   localeLabel: "界面语言",
   loading: "加载中…",
   empty: "暂无内容。",
   loadError: (message) => `数据加载失败：${message}`,
+  routeLoadError: "页面资源未能载入，重新载入后再试。",
   backHome: "返回地图",
   backToWorks: "作品列表",
   retry: "重新加载",
@@ -101,6 +110,7 @@ export const zhStrings: Strings = {
 
   placesTitle: "收藏地点",
   mapHint: "点击地图标记或列表查看馆藏实物。",
+  mapSelectHint: "点击左侧地点或地图标记查看馆藏实物。",
   searchPlaces: "搜索地点",
   kindLabel: "地点类型",
   kindAll: "全部类型",
@@ -145,6 +155,8 @@ export const zhStrings: Strings = {
   mediaLabel: "图像",
 
   navCatalogue: "编年",
+  navChronology: "编年",
+  navPersons: "书家",
   navNotes: "笔记",
 
   catalogueTitle: "编年",
@@ -160,6 +172,8 @@ export const zhStrings: Strings = {
   personTitle: "书家",
   personDynastyLabel: "所属时代",
   personAliasLabel: "别号",
+  personBioLabel: "简介",
   personWorksLabel: "署名的作品",
   personObjectsLabel: "署名的实物",
+  periodUnknownLabel: "时代待考",
 };

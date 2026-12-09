@@ -29,7 +29,7 @@ export function MapPage() {
 
   const params = useMemo(
     () => ({ ...(q && { q }), ...(province && { province }), ...(kind && { kind }) }),
-    [q, province, kind],
+    [q, province, kind]
   );
   const query = usePlaces(params);
   const places = useMemo(() => query.data ?? [], [query.data]);
@@ -85,27 +85,32 @@ export function MapPage() {
           </div>
         )}
         {!query.isLoading && !query.isError && places.length === 0 && (
-          <div className="px-4"><Empty label={t.noPlaces} /></div>
+          <div className="px-4">
+            <Empty label={t.noPlaces} />
+          </div>
         )}
 
         {places.length > 0 && (
           <div className="px-3 pb-4 space-y-2">
             {places.map((p) => (
-              <div key={p.id} className="p-[10px_12px] border border-line-soft rounded-sm bg-surface-sunken">
+              <div
+                key={p.id}
+                className="p-[10px_12px] border border-line-soft rounded-sm bg-surface-sunken"
+              >
                 <div className="flex items-baseline gap-2">
                   <span lang="zh-Hans" className="font-zh font-medium text-[15.5px] m-0">
                     {p.name_zh}
                   </span>
                   {p.name_en && (
-                    <span lang="en" className="font-sans text-[11.5px] text-ink-4">{p.name_en}</span>
+                    <span lang="en" className="font-sans text-[11.5px] text-ink-4">
+                      {p.name_en}
+                    </span>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[12.5px] text-ink-2">
                   {p.longitude !== null && p.latitude !== null && (
                     <>
-                      <span className="font-mono text-xs">
-                        {coordText(p)}
-                      </span>
+                      <span className="font-mono text-xs">{coordText(p)}</span>
                       <Tag variant="warn">{t.unverifiedLabel}</Tag>
                     </>
                   )}
@@ -113,9 +118,7 @@ export function MapPage() {
                     {labelOf(locale === "zh" ? placeKindsZh : placeKindsEn, p.kind)}
                   </span>
                 </div>
-                {p.province && (
-                  <p className="mt-1 text-xs text-ink-3 font-kai">{p.province}</p>
-                )}
+                {p.province && <p className="mt-1 text-xs text-ink-3 font-kai">{p.province}</p>}
                 <Link
                   to={`/place/${p.id}`}
                   className="block mt-2 text-accent font-kai text-[13px] hover:underline"
@@ -142,10 +145,11 @@ export function MapPage() {
       <Pane className="lg:sticky lg:top-[68px] lg:h-[calc(100dvh-78px)] overflow-y-auto">
         <div className="p-6 text-center text-ink-4 font-kai text-sm">
           <p>{t.mapHint}</p>
-          <p className="mt-2 text-xs text-ink-3">
-            点击左侧地点或地图标记查看馆藏实物。
-          </p>
-          <Link to="/works" className="inline-block mt-4 text-accent font-kai text-sm hover:underline">
+          <p className="mt-2 text-xs text-ink-3">{t.mapSelectHint}</p>
+          <Link
+            to="/works"
+            className="inline-block mt-4 text-accent font-kai text-sm hover:underline"
+          >
             {t.navWorks} →
           </Link>
         </div>

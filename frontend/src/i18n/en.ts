@@ -6,11 +6,13 @@ export const enStrings: Strings = {
   brand: "Between Steles",
   navMap: "Steles",
   navWorks: "Works",
+  navLabel: "Main navigation",
   colophon: "Between Steles · Stele visits",
   localeLabel: "Interface language",
   loading: "Loading…",
   empty: "Nothing here yet.",
   loadError: (message) => `Data failed to load: ${message}`,
+  routeLoadError: "A page resource failed to load. Reload to try again.",
   backHome: "Back to map",
   backToWorks: "Works",
   retry: "Retry",
@@ -19,6 +21,7 @@ export const enStrings: Strings = {
 
   placesTitle: "Collection places",
   mapHint: "Click a map marker or a list entry to see the holding.",
+  mapSelectHint: "Select a place from the list or map to see its holdings.",
   searchPlaces: "Search places",
   kindLabel: "Place kind",
   kindAll: "All kinds",
@@ -63,6 +66,8 @@ export const enStrings: Strings = {
   mediaLabel: "Image",
 
   navCatalogue: "Timeline",
+  navChronology: "Chronology",
+  navPersons: "Calligraphers",
   navNotes: "Notes",
 
   catalogueTitle: "Chronology",
@@ -71,13 +76,15 @@ export const enStrings: Strings = {
   noDynastyWorks: "No works are recorded for this dynasty yet.",
 
   notesTitle: "Notes",
-  notesHint:
-    "Browse the calligraphers of every era; open a stele from their works.",
+  notesHint: "Browse the calligraphers of every era; open a stele from their works.",
   peopleCountLabel: "calligraphers",
   noPeople: "No calligraphers match the filters.",
 
   personTitle: "Calligrapher",
   personDynastyLabel: "Period",
   personAliasLabel: "Also known as",
+  personBioLabel: "Biography",
   personWorksLabel: "Works credited to them",
-  personObjectsLabel: "Objects credited to them",};
+  personObjectsLabel: "Objects credited to them",
+  periodUnknownLabel: "Period uncertain",
+};
