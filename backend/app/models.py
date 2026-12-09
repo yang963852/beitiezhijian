@@ -368,6 +368,9 @@ class Person(Base):
     dynasty_source: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)  # 朝代判定依据
     zh: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 人物简介（中文）
     en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 人物简介（英文）
+    # T58：结构化生卒信息。JSON 块只在有来源依据时填写，缺省 NULL，
+    # 页面显示“生卒待考”；不推断、不回填，唯一事实源仍是本列。
+    life_dates: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     notes_zh: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     notes_en: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
 

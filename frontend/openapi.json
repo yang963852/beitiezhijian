@@ -1242,6 +1242,75 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "LifeDateEstimate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["certain", "approximate", "range", "unknown"],
+            "title": "Kind",
+            "default": "unknown"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Zh"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LifeDateEstimate",
+        "description": "单侧生卒年估计（T58）。\n\nkind 与作品 composition_date 的 certainty 语义对齐，但作为人物字段单独\n校验：certain/approximate 必须有 year；range 至少一端且不倒置；unknown\n不携带年份。0 与超出 JavaScript 安全整数范围的值均无效。"
+      },
       "Media": {
         "properties": {
           "id": {
@@ -1719,6 +1788,16 @@
             ],
             "title": "En"
           },
+          "life_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonLifeDates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "works": {
             "items": {
               "$ref": "#/components/schemas/WorkSummary"
@@ -1764,6 +1843,34 @@
         "required": ["id", "title_zh", "state"],
         "title": "PersonDetail",
         "description": "人物详情：继承 PersonSummary，增加简介、署名作品/实物与来源。"
+      },
+      "PersonLifeDates": {
+        "properties": {
+          "birth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LifeDateEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "death": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LifeDateEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PersonLifeDates",
+        "description": "人物生卒信息（T58）：仅在有来源依据时填写，缺省保持 NULL。"
       },
       "PersonObjectLink": {
         "properties": {

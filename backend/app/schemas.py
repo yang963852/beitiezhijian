@@ -13,7 +13,9 @@ import logging
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+
+from .chronology import SAFE_YEAR_LIMIT
 
 logger = logging.getLogger("beitiezhijian.chronology")
 
@@ -269,6 +271,78 @@ class PlaceDetail(PlaceSummary):
 
 
 # ================================================================ 人物
+class LifeDateEstimate(BaseModel):
+    """单侧生卒年估计（T58）。
+
+    kind 与作品 composition_date 的 certainty 语义对齐，但作为人物字段单独
+    校验：certain/approximate 必须有 year；range 至少一端且不倒置；unknown
+    不携带年份。0 与超出 JavaScript 安全整数范围的值均无效。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["certain", "approximate", "range", "unknown"] = "unknown"
+    year: Optional[int] = None
+    end_year: Optional[int] = None
+    raw: Optional[str] = None
+    note_zh: Optional[str] = None
+    note_en: Optional[str] = None
+
+    @field_validator("year", "end_year", mode="before")
+    @classmethod
+    def _validate_year_value(cls, value: object) -> Optional[int]:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("life year must be a non-zero integer")
+        if value == 0 or abs(value) > SAFE_YEAR_LIMIT:
+            raise ValueError("life year is outside the safe integer range")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_kind_fields(self) -> "LifeDateEstimate":
+        if self.kind in ("certain", "approximate"):
+            if self.year is None:
+                raise ValueError(f"{self.kind} life date requires year")
+            if self.end_year is not None:
+                raise ValueError(f"{self.kind} life date must not carry end_year")
+        elif self.kind == "range":
+            if self.year is None and self.end_year is None:
+                raise ValueError("range life date requires year or end_year")
+            if (
+                self.year is not None
+                and self.end_year is not None
+                and self.year > self.end_year
+            ):
+                raise ValueError("range life date must not be inverted")
+        elif self.year is not None or self.end_year is not None:
+            raise ValueError("unknown life date must not carry year values")
+        return self
+
+
+class PersonLifeDates(BaseModel):
+    """人物生卒信息（T58）：仅在有来源依据时填写，缺省保持 NULL。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    birth: Optional[LifeDateEstimate] = None
+    death: Optional[LifeDateEstimate] = None
+
+    @model_validator(mode="after")
+    def _validate_order(self) -> "PersonLifeDates":
+        if self.birth is None or self.death is None:
+            return self
+        birth_latest = self.birth.end_year or self.birth.year
+        death_earliest = self.death.year or self.death.end_year
+        if (
+            birth_latest is not None
+            and death_earliest is not None
+            and birth_latest > death_earliest
+        ):
+            raise ValueError("birth date must not be after death date")
+        return self
+
+
 class WorkPreview(BaseModel):
     """人物卡片上的作品预览（T16 §4.1）。
 
@@ -347,12 +421,25 @@ class PersonDetail(PersonSummary):
 
     zh: Optional[str] = None
     en: Optional[str] = None
+    life_dates: Optional[PersonLifeDates] = None
     # 兼容保留：所有关联作品/实物（含争议与其它角色），T60 迁移后再评估删除。
     works: list[WorkSummary] = []
     objects: list[ObjectSummary] = []
     sources: list[Source] = []
     work_links: list[PersonWorkLink] = []
     object_links: list[PersonObjectLink] = []
+
+    @field_validator("life_dates", mode="before")
+    @classmethod
+    def _normalize_life_dates(cls, value: object) -> object:
+        """非对象 JSON 无法作为生卒事实源，归一为 NULL，人物仍可访问。"""
+        if value is None or isinstance(value, dict):
+            return value
+        logger.warning(
+            "life_dates is not an object (%s); normalised to NULL",
+            type(value).__name__,
+        )
+        return None
 
 
 # ================================================================ 统计

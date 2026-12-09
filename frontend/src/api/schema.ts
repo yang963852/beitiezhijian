@@ -424,6 +424,32 @@ export interface components {
       detail?: components["schemas"]["ValidationError"][];
     };
     /**
+     * LifeDateEstimate
+     * @description 单侧生卒年估计（T58）。
+     *
+     *     kind 与作品 composition_date 的 certainty 语义对齐，但作为人物字段单独
+     *     校验：certain/approximate 必须有 year；range 至少一端且不倒置；unknown
+     *     不携带年份。0 与超出 JavaScript 安全整数范围的值均无效。
+     */
+    LifeDateEstimate: {
+      /**
+       * Kind
+       * @default unknown
+       * @enum {string}
+       */
+      kind: "certain" | "approximate" | "range" | "unknown";
+      /** Year */
+      year?: number | null;
+      /** End Year */
+      end_year?: number | null;
+      /** Raw */
+      raw?: string | null;
+      /** Note Zh */
+      note_zh?: string | null;
+      /** Note En */
+      note_en?: string | null;
+    };
+    /**
      * Media
      * @description 图像媒体响应模型。
      */
@@ -608,6 +634,7 @@ export interface components {
       zh?: string | null;
       /** En */
       en?: string | null;
+      life_dates?: components["schemas"]["PersonLifeDates"] | null;
       /**
        * Works
        * @default []
@@ -633,6 +660,14 @@ export interface components {
        * @default []
        */
       object_links: components["schemas"]["PersonObjectLink"][];
+    };
+    /**
+     * PersonLifeDates
+     * @description 人物生卒信息（T58）：仅在有来源依据时填写，缺省保持 NULL。
+     */
+    PersonLifeDates: {
+      birth?: components["schemas"]["LifeDateEstimate"] | null;
+      death?: components["schemas"]["LifeDateEstimate"] | null;
     };
     /**
      * PersonObjectLink
