@@ -27,13 +27,84 @@ export const placeKindsEn: Record<string, string> = {
 // 存世状态 → 中文标签
 export const survivalZh: Record<string, string> = {
   surviving: "存世",
+  lost: "佚失",
   unknown: "存亡未详",
 };
 
 // 存世状态 → 英文标签
 export const survivalEn: Record<string, string> = {
   surviving: "Surviving",
+  lost: "Lost",
   unknown: "Uncertain",
+};
+
+// 馆藏断言类型 → 中文标签（与 objects.collection_kind CHECK 约束一致）。
+// 只有 collection-institution 可以使用「现藏」；last-known 是最后著录地点。
+export const collectionKindsZh: Record<string, string> = {
+  "collection-institution": "现藏",
+  "in-situ": "原址保存",
+  "last-known": "最后著录地点",
+  unknown: "馆藏待考",
+};
+
+// 馆藏断言类型 → 英文标签
+export const collectionKindsEn: Record<string, string> = {
+  "collection-institution": "Held by",
+  "in-situ": "In situ",
+  "last-known": "Last known location",
+  unknown: "Collection uncertain",
+};
+
+// 署名角色 → 中文标签（与 attributions.role CHECK 约束一致）
+export const attributionRolesZh: Record<string, string> = {
+  "author-and-calligrapher": "撰书",
+  author: "撰文",
+  calligrapher: "书写",
+  copyist: "摹写",
+  "colophon-author": "题跋",
+  engraver: "刻工",
+  "title-writer": "题额",
+  compiler: "编纂",
+  sponsor: "出资",
+  unknown: "未详",
+};
+
+// 署名角色 → 英文标签
+export const attributionRolesEn: Record<string, string> = {
+  "author-and-calligrapher": "Author-calligrapher",
+  author: "Author",
+  calligrapher: "Calligrapher",
+  copyist: "Copyist",
+  "colophon-author": "Colophon author",
+  engraver: "Engraver",
+  "title-writer": "Title writer",
+  compiler: "Compiler",
+  sponsor: "Sponsor",
+  unknown: "Unknown",
+};
+
+// 署名/考证确定度 → 中文标签。
+// 数据库 CHECK 约束使用 documented/approximate/disputed/unknown；
+// T13 文本提到的 certain/attributed/uncertain 一并保留，避免旧数据回退为原始代码。
+export const certaintyZh: Record<string, string> = {
+  documented: "确证",
+  certain: "确证",
+  approximate: "约略",
+  attributed: "传说署名",
+  disputed: "存疑",
+  uncertain: "存疑",
+  unknown: "待考",
+};
+
+// 署名/考证确定度 → 英文标签
+export const certaintyEn: Record<string, string> = {
+  documented: "Documented",
+  certain: "Certain",
+  approximate: "Approximate",
+  attributed: "Attributed",
+  disputed: "Disputed",
+  uncertain: "Uncertain",
+  unknown: "Unknown",
 };
 
 // 实物类型 → 中文标签

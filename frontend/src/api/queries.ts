@@ -76,13 +76,18 @@ export function useWork(
   });
 }
 
-/** 实物列表 hook：params 包含 work_id / object_type / place_id / survival / q 等 */
+/**
+ * 实物列表 hook：params 包含 work_id / object_type / place_id / survival / q 等。
+ * options.enabled=false 时不发请求（作品详情页在没有 workId 时必须禁用）。
+ */
 export function useObjects(
-  params: Record<string, string | number> = {}
+  params: Record<string, string | number> = {},
+  options: { enabled?: boolean } = {}
 ): UseQueryResult<Awaited<ReturnType<typeof api.objects>>> {
   return useQuery({
     queryKey: queryKeys.objects(params),
     queryFn: () => api.objects(params),
+    enabled: options.enabled ?? true,
   });
 }
 

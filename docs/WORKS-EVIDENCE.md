@@ -106,3 +106,28 @@
 
 - URL/查询键不一致会导致分享链接丢筛选；全部参数写入同一 spec 与 Query key。回退 WorksPage/tests 与对应提交即恢复旧检索页；WorkCard/dates 可独立保留。
 
+## T47 完善作品文字档案
+
+### 实际修改
+
+- `WorkDetailPage`：
+  - 事实表增加“创作年代”：`formatCompositionDate` 主文本 + `formatCompositionDateDetail` 结构化解释（原始纪年优先）。
+  - 导读按语言回退：本语言缺失时展示另一语言并加“暂无英文译本/暂无中文文本”标签；双语皆无则不渲染整节。
+  - 背景按语言回退；修复仅有 `background_en` 时被吞掉的问题。
+  - 署名：10 个 `role` 与 `documented/approximate/disputed/unknown`（兼容 T13 的 certain/attributed/uncertain）中英文映射；确定度 tag；`person_id` 非空链接 `/persons/:id`，为空不链接。
+  - 实物行显示类型、存世状态、`collection_kind` + 地点；来源改为常显 `Section`，显示 `accessed_at`（`<time>`）与安全 URL。
+  - `useObjects` 增加 `{enabled}`；作品未成功加载或没有 `workId` 时不请求实物。
+- `queries.ts`：`useObjects(params, {enabled})`。
+- `labels.ts`：署名角色、确定度、馆藏类型映射。
+- `tests/work-detail.test.tsx`（13 项）：年代、导读回退、署名标签/链接、实物 meta、来源日期/安全 URL、实物失败、无 workId/作品 404 不请求、英文背景、无 person_id 不链接。
+
+### 未验证 / 决策
+
+- **确定度枚举冲突**：数据库 CHECK 为 `documented/approximate/disputed/unknown`；T13 §6.2 文本写 `certain/attributed/uncertain`，且说 attributed/uncertain 不链接人物页；T47 卡说“有 person_id 时提供链接”。实现按 T47 卡：可链接 + 确定度 tag + 已知映射兼容两套值。**待维护者统一 T13 枚举与链接规则**。
+- 真实语料中的 role/certainty 分布、`notes_en`/`review_note_en` 展示策略未验证；本任务只保证中文按语与待考。
+- 浏览器阅读排版、长导读、双语切换未验证。
+
+### 风险与回滚
+
+- 争议署名若被误读为定论会误导读者；确定度 tag 与原始 role 同时展示，未做断言性措辞。回退该提交即恢复旧详情页；无接口变更（除 T44 已交付字段）。
+

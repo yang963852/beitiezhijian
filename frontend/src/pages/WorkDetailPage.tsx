@@ -1,24 +1,52 @@
 /**
- * 作品详情页：背景、撰书者、考证、传世实物与文献来源。
- * 使用 .detail 样式：徽章 → 标题 → 事实表 → 分节段落（.section）。
- * 每个 section 有菱形标题标记与分隔线，与原始设计一致。
+ * 作品详情页（T47）：完整文字档案。
+ *
+ * 展示顺序：徽章 → 标题 → 事实表（朝代/创作年代/书体）→ 背景 → 导读 →
+ * 署名（角色/确定度/人物链接）→ 考证 → 传世实物（类型/存世/现藏）→
+ * 文献来源（含访问日期）→ 编辑按语与待考。
  *
  * 数据流：useParams() 获取 :workId → useWork(workId) 获取作品详情
- *         useObjects({work_id}) 获取传世实物列表
+ *         useObjects({work_id}, {enabled}) 仅在 workId 存在时请求实物。
  */
 
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
-import { useWork, useObjects } from "../api/queries";
+import { useDynasties, useObjects, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { Badge, BackLink, Empty, ErrorNotice, Fact, Loading, Section } from "../components/ui";
+import { Badge, BackLink, Empty, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import {
+  attributionRolesEn,
+  attributionRolesZh,
+  certaintyEn,
+  certaintyZh,
+  collectionKindsEn,
+  collectionKindsZh,
+  labelOf,
+  objectTypesEn,
+  objectTypesZh,
+  survivalEn,
+  survivalZh,
+} from "../lib/labels";
+import { formatCompositionDate, formatCompositionDateDetail } from "../lib/dates";
+import { isSafeSourceUrl } from "../lib/url-safety";
+
+/** 确定度标签：确证用 ok，其余（约略/存疑/待考）用 warn。 */
+function certaintyVariant(value: string): "ok" | "warn" {
+  return value === "documented" || value === "certain" ? "ok" : "warn";
+}
 
 export function WorkDetailPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { workId } = useParams();
   const workQuery = useWork(workId);
-  const objectsQuery = useObjects({ work_id: workId ?? "" });
+  // T47：没有 workId 时不发实物请求（空 work_id 会被后端当成“全部实物”）。
+  const objectsQuery = useObjects(
+    { work_id: workId ?? "" },
+    // 作品不存在/加载失败时不请求实物；没有 workId 时同样不发请求。
+    { enabled: Boolean(workId) && workQuery.isSuccess }
+  );
+  const dynastiesQuery = useDynasties();
 
   if (!workId) return <NotFoundPage backTo="/works" backLabel={t.backToWorks} />;
   if (workQuery.isError) {
@@ -29,6 +57,48 @@ export function WorkDetailPage() {
   }
   if (!workQuery.data) return <Loading />;
   const work = workQuery.data;
+
+  const dynasties = dynastiesQuery.data;
+  const dynastyName = work.dynasty_id
+    ? (dynasties?.find((d) => d.id === work.dynasty_id)?.[locale] ?? work.dynasty_id)
+    : null;
+
+  // 导读按界面语言回退：缺译时展示可用原文并明确标注，不渲染空占位。
+  const guide = (() => {
+    const zh = work.guide_zh?.trim();
+    const en = work.guide_en?.trim();
+    if (locale === "zh") {
+      if (zh) return { text: zh, lang: "zh-Hans" as const, missing: null };
+      if (en) return { text: en, lang: "en" as const, missing: t.guideMissingZh };
+    } else {
+      if (en) return { text: en, lang: "en" as const, missing: null };
+      if (zh) return { text: zh, lang: "zh-Hans" as const, missing: t.guideMissingEn };
+    }
+    return null;
+  })();
+
+  // 背景同样按界面语言回退：只有英文时也不能被吞掉。
+  const background = (() => {
+    const zh = work.background_zh?.trim();
+    const en = work.background_en?.trim();
+    if (locale === "zh") {
+      if (zh) return { text: zh, lang: "zh-Hans" as const };
+      if (en) return { text: en, lang: "en" as const };
+    } else {
+      if (en) return { text: en, lang: "en" as const };
+      if (zh) return { text: zh, lang: "zh-Hans" as const };
+    }
+    return null;
+  })();
+
+  const dateText = formatCompositionDate(work.composition_date, locale);
+  const dateDetail = formatCompositionDateDetail(work.composition_date, locale);
+
+  const roleLabels = locale === "zh" ? attributionRolesZh : attributionRolesEn;
+  const certaintyLabels = locale === "zh" ? certaintyZh : certaintyEn;
+  const objectTypeLabels = locale === "zh" ? objectTypesZh : objectTypesEn;
+  const survivalLabels = locale === "zh" ? survivalZh : survivalEn;
+  const collectionKindLabels = locale === "zh" ? collectionKindsZh : collectionKindsEn;
 
   return (
     <article className="max-w-[920px] mx-auto">
@@ -50,18 +120,38 @@ export function WorkDetailPage() {
       </header>
 
       <dl className="mt-5 pt-4 border-t border-line-soft">
-        <Fact term={t.dynastyLabel}>{work.dynasty_qualifier ?? work.dynasty_id}</Fact>
+        <Fact term={t.dynastyLabel}>{work.dynasty_qualifier ?? dynastyName}</Fact>
+        <Fact term={t.workDateLabel}>
+          <span>{dateText}</span>
+          {dateDetail && (
+            <span className="block mt-0.5 font-kai text-xs text-ink-3">{dateDetail}</span>
+          )}
+        </Fact>
         {work.script && <Fact term={t.scriptLabel}>{work.script}</Fact>}
       </dl>
 
-      {work.background_zh && (
+      {background && (
         <Section title={t.backgroundLabel}>
-          <p lang="zh-Hans" className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]">
-            {work.background_zh}
+          <p
+            lang={background.lang}
+            className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]"
+          >
+            {background.text}
           </p>
-          {work.background_en && (
-            <p lang="en" className="mt-2 max-w-[72ch] text-ink-3 text-[14px] leading-[1.7]">
-              {work.background_en}
+        </Section>
+      )}
+
+      {guide && (
+        <Section title={t.guideLabel}>
+          <p
+            lang={guide.lang}
+            className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]"
+          >
+            {guide.text}
+          </p>
+          {guide.missing && (
+            <p className="mt-2">
+              <Tag variant="warn">{guide.missing}</Tag>
             </p>
           )}
         </Section>
@@ -70,22 +160,48 @@ export function WorkDetailPage() {
       {work.attributions.length > 0 && (
         <Section title={t.attributionLabel}>
           <ul className="list-none mt-3 p-0 grid gap-2.5">
-            {work.attributions.map((a, i) => (
-              <li key={i} className="flex flex-wrap items-baseline gap-1">
-                <span className="min-w-[5em] text-ink-4 text-[11.5px] tracking-[0.04em] font-kai">
-                  [{a.role}]
-                </span>
-                <span lang="zh-Hans" className="font-zh text-[15px] text-ink">
-                  {a.name_zh}
-                </span>
-                {a.name_en && (
-                  <span lang="en" className="text-xs text-ink-4">
-                    {" "}
-                    · {a.name_en}
+            {work.attributions.map((attribution, index) => {
+              const primary =
+                locale === "zh"
+                  ? attribution.name_zh
+                  : (attribution.name_en ?? attribution.name_zh);
+              const secondary = locale === "zh" ? attribution.name_en : attribution.name_zh;
+              const note =
+                locale === "zh"
+                  ? attribution.note_zh
+                  : (attribution.note_en ?? attribution.note_zh);
+              return (
+                <li
+                  key={`${attribution.role}-${attribution.name_zh}-${index}`}
+                  className="flex flex-wrap items-baseline gap-1"
+                >
+                  <span className="min-w-[5em] text-ink-4 text-[11.5px] tracking-[0.04em] font-kai">
+                    [{labelOf(roleLabels, attribution.role)}]
                   </span>
-                )}
-              </li>
-            ))}
+                  {attribution.person_id ? (
+                    <Link
+                      to={`/persons/${attribution.person_id}`}
+                      className="font-zh text-[15px] text-accent no-underline hover:underline"
+                    >
+                      {primary}
+                    </Link>
+                  ) : (
+                    <span lang="zh-Hans" className="font-zh text-[15px] text-ink">
+                      {primary}
+                    </span>
+                  )}
+                  {secondary && secondary !== primary && (
+                    <span lang="en" className="text-xs text-ink-4">
+                      · {secondary}
+                    </span>
+                  )}
+                  <Tag variant={certaintyVariant(attribution.certainty)}>
+                    {labelOf(certaintyLabels, attribution.certainty, attribution.certainty)}
+                  </Tag>
+                  {note && <span className="basis-full font-kai text-xs text-ink-3">{note}</span>}
+                </li>
+              );
+            })}
           </ul>
         </Section>
       )}
@@ -116,43 +232,69 @@ export function WorkDetailPage() {
         {objectsQuery.data && objectsQuery.data.length === 0 && <Empty label={t.noObjects} />}
         {objectsQuery.data && objectsQuery.data.length > 0 && (
           <ul className="list-none mt-2 p-0 grid gap-1">
-            {objectsQuery.data.map((o) => (
-              <li key={o.id}>
-                <Link
-                  to={`/objects/${o.id}`}
-                  className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
-                >
-                  {o.title_zh}
-                </Link>
-              </li>
-            ))}
+            {objectsQuery.data.map((object) => {
+              const collectionKind = labelOf(collectionKindLabels, object.collection_kind);
+              const meta = [
+                labelOf(objectTypeLabels, object.object_type),
+                labelOf(survivalLabels, object.survival_status),
+                object.collection_place
+                  ? t.filterChip(collectionKind, object.collection_place.name_zh)
+                  : collectionKind,
+              ].filter(Boolean);
+              return (
+                <li key={object.id}>
+                  <Link
+                    to={`/objects/${object.id}`}
+                    className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
+                  >
+                    <span lang="zh-Hans" className="block text-[15px] text-ink">
+                      {object.title_zh}
+                    </span>
+                    {object.title_en && (
+                      <span lang="en" className="block font-sans text-xs text-ink-3">
+                        {object.title_en}
+                      </span>
+                    )}
+                    <span className="block mt-0.5 font-kai text-[0.78rem] text-ink-3">
+                      {meta.join(" · ")}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Section>
 
       {work.sources.length > 0 && (
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
-            {t.sourcesLabel}
-          </summary>
+        <Section title={t.sourcesLabel}>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
-            {work.sources.map((s) => (
-              <li key={s.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
-                <span className="text-ink">{s.title}</span>
-                {s.url && (
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent no-underline hover:underline ml-1"
-                  >
-                    {s.url}
-                  </a>
-                )}
+            {work.sources.map((source) => (
+              <li key={source.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
+                <span className="text-ink">{source.title}</span>
+                {source.publisher && <span> · {source.publisher}</span>}
+                {source.locator && <span> · {source.locator}</span>}
+                {source.url &&
+                  (isSafeSourceUrl(source.url) ? (
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent no-underline hover:underline ml-1"
+                    >
+                      {source.url}
+                    </a>
+                  ) : (
+                    <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
+                  ))}
+                <span className="block text-ink-4">
+                  {t.accessedAtLabel}：
+                  <time dateTime={source.accessed_at}>{source.accessed_at}</time>
+                </span>
               </li>
             ))}
           </ul>
-        </details>
+        </Section>
       )}
 
       {(work.review_note_zh || work.notes_zh.length > 0) && (
@@ -167,8 +309,8 @@ export function WorkDetailPage() {
           )}
           {work.notes_zh.length > 0 && (
             <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
-              {work.notes_zh.map((n, i) => (
-                <li key={i}>{n}</li>
+              {work.notes_zh.map((note, index) => (
+                <li key={index}>{note}</li>
               ))}
             </ul>
           )}
