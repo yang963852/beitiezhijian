@@ -12,6 +12,8 @@ import { useObject, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
 import { Badge, BackLink, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import { MediaFigure } from "../components/MediaFigure";
+import { APPROVED_MEDIA_IDS } from "../config/media";
 import {
   collectionKindsEn,
   collectionKindsZh,
@@ -121,24 +123,16 @@ export function ObjectDetailPage() {
         <p className="mt-1 font-kai text-xs text-ink-3">{obj.collection_note_zh}</p>
       )}
 
-      {/* ── 图像 ────────────────────────────────────────── */}
+      {/* ── 图像（T49：权利依据 + 延迟加载 + 失败回退） ── */}
       {obj.media.length > 0 && (
         <Section title={t.mediaLabel}>
-          {obj.media.map((m) => (
-            <figure key={m.id} className="object-media__figure m-0 mb-4">
-              <img
-                src={m.asset_path_or_url}
-                alt={obj.title_zh}
-                width={m.width ?? undefined}
-                height={m.height ?? undefined}
-                loading="lazy"
-                className="object-media__image block w-full h-auto max-h-[70vh] object-contain border border-line-soft rounded-sm bg-surface-sunken"
-              />
-              <figcaption className="flex flex-wrap gap-1 mt-1.5 text-ink-3 text-xs leading-[1.5]">
-                <span>{m.credit}</span>
-                {m.license && <span> · {m.license}</span>}
-              </figcaption>
-            </figure>
+          {obj.media.map((media, index) => (
+            <MediaFigure
+              key={media.id}
+              media={media}
+              approved={APPROVED_MEDIA_IDS.has(media.id)}
+              alt={`${obj.title_zh}${obj.media.length > 1 ? ` · ${index + 1}` : ""}`}
+            />
           ))}
         </Section>
       )}

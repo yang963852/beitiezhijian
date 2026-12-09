@@ -5,7 +5,18 @@
 > 用途：按任务记录实际修改、可复跑命令、结果与未验证边界。未验证项不得计为通过。
 > 环境限制：本机无可用 PostgreSQL 与种子语料，无浏览器自动化；因此真实库、真实语料与浏览器验收均标未验证。
 
-> 本文件随 T44–T49 各提交逐步补充；完整验证矩阵、待确认事项与回滚方式见 T49 提交的最终版本。
+## 总体验证矩阵
+
+> 计数校正：T45/T46/T47/T48 任务提交信息中的测试数量为近似值（12→此前写 14、23→21、12→13、7→8）；此前提交中的证据文档与提交信息计数均以本文件与最终分支的实际运行结果为准。
+
+| 检查 | 本机结果 | 说明 |
+| --- | --- | --- |
+| 后端契约/无库测试 | `51 passed, 35 skipped` | 跳过均为 `tests/test_api.py` 的整模块数据库条件；不计为通过 |
+| 前端单元/页面测试 | `226 passed`（25 文件） | 全部使用 fetch mock；不替代真实 API/浏览器 |
+| ESLint / Prettier / `tsc` + Vite build | 通过 | Node 24.23.0（`.nvmrc`） |
+| OpenAPI/类型生成 | 已重新生成 | 由运行中的 FastAPI 规范生成，未手改 |
+| 真实 PostgreSQL 跨页/筛选/耗时 | **未验证** | 无测试库；6 项 T44 集成用例、T47/T48 语料用例均跳过 |
+| 浏览器布局/地图真实选中/图片网络 | **未验证** | 无浏览器/地图 Key/授权图片 |
 
 ## T44 作品筛选与分页接口
 
@@ -42,13 +53,13 @@
 (cd backend && DATABASE_URL='postgresql+psycopg://test:test@127.0.0.1:1/test' \
   .venv/bin/python -m pytest -q -rs)   # 51 passed, 35 skipped
 (cd frontend && source ~/.nvm/nvm.sh && nvm use 24 && \
-  npm test && npm run lint && npm run format:check && npm run build)  # 226 passed
+  npm test && npm run lint && npm run format:check && npm run build)  # 最终分支 226 passed；T44 提交时点 143 passed
 ```
 
 - `backend/tests/test_works_contract.py`（18 项，无需数据库）：双形态 OpenAPI、裸数组/信封、`LIMIT/OFFSET`、`EXISTS` 去重、count 查询覆盖全部筛选、T15 排序表达式（`json_typeof`/certainty/range/`COLLATE "C"`）、`sort=id`、批量统计、人物查询无 `DISTINCT`、查询次数。
 - `backend/tests/test_api.py` 新增 6 项集成用例（跨页拼接无重复遗漏、人物/地点筛选集合、统计不收窄、T15 排序、越界页），本机无测试库全部跳过。
 - `frontend/tests/works-query.test.tsx`（3 项）：裸数组/信封归一化与请求参数。
-- `frontend/tests/works-page.test.tsx` 覆盖 `sort=id` 透传与非法值清理。
+- `sort=id` 的 URL 参数层在此提交加入；页面透传测试见 T46。
 
 ### 未验证
 
@@ -68,7 +79,7 @@
 
 - 新增 `frontend/src/lib/dates.ts`：按 T13 §6.1/T15 §3/§7 判定五类日期（certain/approximate/range/dynasty/unknown），`raw` 优先；缺失 `certainty` 或未识别值不推断精度；无效年份（字符串、0、非整数、非安全整数）不构造；公元前显示为“公元前 N 年 / N BCE”；区间支持单边开放，倒置区间不交换；`raw` 未表达精度时补“约/区间”，年号中的“至”不误判。
 - 新增 `frontend/src/components/WorkCard.tsx`：中文专名 + 可选英文名、可选年代、书体、中性实物统计（`现存 x/y`，零实物不渲染），整卡链接 `/works/:id`，`indexLabel` 可选。
-- 新增 `frontend/tests/dates.test.ts`（14 项）与 `frontend/tests/work-card.test.tsx`（9 项）。
+- 新增 `frontend/tests/dates.test.ts`（12 项）与 `frontend/tests/work-card.test.tsx`（9 项）。
 - 新增 i18n 键（zh/en 同步）：分页、筛选清除、年代/导读、关联地点、媒体等 T45–T49 所需键一次性加入 `Strings`，避免两套字典反复漂移。
 
 ### 未验证 / 决策
@@ -81,7 +92,7 @@
 
 ### 风险与回滚
 
-- 日期展示错误会误导年代判断；`raw` 优先与“不猜年份”规则由 14 项单测覆盖。回退该提交即恢复旧的行内展示；无接口/数据变更。
+- 日期展示错误会误导年代判断；`raw` 优先与“不猜年份”规则由 12 项单测覆盖。回退该提交即恢复旧的行内展示；无接口/数据变更。
 
 ## T46 改造作品检索页面
 
@@ -93,7 +104,7 @@
 - `?person=`/`?place=` 名称通过 `usePerson`/`usePlace` 单实体请求解析；失败回退 ID；英文界面优先 `title_en`/`name_en`。
 - 清除按钮改为整 chip 单个 44px 按钮，`aria-label` 形如“清除书家筛选：蔡襄”，两个 chip 不重名。
 - `WORKS_PARAM_SPEC` 增加 `sort=id` 透传；非法值清理。
-- `tests/works-page.test.tsx` 扩展到 21 项：默认 page/limit、>100 条翻页与后退、空页重置、person/place chip 清除与保留其他条件、双语 chip、实体 404 回退、`sort=id`、筛选变化回第一页。
+- `tests/works-page.test.tsx` 扩展到 23 项：默认 page/limit、>100 条翻页与后退、空页重置、person/place chip 清除与保留其他条件、双语 chip、实体 404 回退、`sort=id` 透传与非法值清理、筛选变化回第一页。
 
 ### 未验证 / 已知限制
 
@@ -119,7 +130,7 @@
   - `useObjects` 增加 `{enabled}`；作品未成功加载或没有 `workId` 时不请求实物。
 - `queries.ts`：`useObjects(params, {enabled})`。
 - `labels.ts`：署名角色、确定度、馆藏类型映射。
-- `tests/work-detail.test.tsx`（13 项）：年代、导读回退、署名标签/链接、实物 meta、来源日期/安全 URL、实物失败、无 workId/作品 404 不请求、英文背景、无 person_id 不链接。
+- `tests/work-detail.test.tsx`（12 项）；`tests/url-safety.test.ts`（16 组向量）：年代、导读回退、署名标签/链接、实物 meta、来源日期/安全 URL、实物失败、无 workId/作品 404 不请求、英文背景、无 person_id 不链接。
 
 ### 未验证 / 决策
 
@@ -148,7 +159,7 @@
   - 地图链接固定 `/?place=<id>`（T09 §5.1；AtlasMap 已有深链选中聚焦）。
 - `labels.ts`：`collectionKindsZh/En`；`survival` 补 `lost`。
 - 新增 `frontend/src/lib/url-safety.ts`（与 T47/T49 共用）。
-- `tests/object-detail.test.tsx`（8 项）、`tests/place-detail.test.tsx`（5 项）。
+- `tests/object-detail.test.tsx`（7 项）、`tests/place-detail.test.tsx`（5 项）。
 
 ### 未验证 / 已知限制
 
@@ -162,3 +173,43 @@
 - `collection_kind` 误标会把历史地点读成现藏；四类标签与“历史流传地点”分离由单测覆盖。回退该提交即恢复旧详情页；无接口/数据变更。
 - 地图链接仅在坐标非 `unknown` 时生成；不会产生假坐标。
 
+## T49 实物图片与来源信息规范
+
+### 实际修改
+
+- 新增 `frontend/src/config/media.ts`：**显式媒体授权白名单**，默认空集合。`rights_evidence` 是非空自由文本，可能是“版权不明/仅限内部”等限制说明，因此不作为授权谓词；只有内容审核逐图核对后才能加入白名单。
+- 新增 `frontend/src/components/MediaFigure.tsx`：
+  - 展示条件三者同时成立：`approved`（白名单）、`rights_evidence` 非空、地址协议安全（https/同源路径）。
+  - 任一不成立时不创建 `<img>`，不发起图片请求；展示“尚未通过公开审核/未提供授权依据”文字与 credit/license/获取日期（不公开 `rights_evidence` 原文，避免泄露内部备注）。
+  - 可展示图片：正数宽高才输出属性、非空替代文字、`loading="lazy"`、`decoding="async"`、`fetchPriority="low"`、`onError` 文字回退。
+- `ObjectDetailPage` 接入 `APPROVED_MEDIA_IDS`；默认空白名单下所有实物图片都不加载。
+- 新增 `frontend/src/lib/url-safety.ts`：拒绝 `//host`、`/\host`、`\\host`、控制字符、`javascript:`、`data:`、`blob:`、`http:`；来源链接仅 http/https。
+- `tests/object-media.test.tsx`（11 项）与 T47 已提交的 `tests/url-safety.test.ts`（16 组向量）。
+
+### 未验证 / 待批准
+
+- **图片展示默认关闭**：本机无法核对任何真实媒体授权，白名单为空；因此 T49 验收中的“可展示图片属性”由组件单测（`approved=true`）覆盖，真实图片、真实授权与首屏网络瀑布未验证。逐图授权研究属内容审核（任务卡拆分条件）。
+- **`Media.sources` 未新增**：`source_refs` 已支持 `media`，但把 `sources` 加入 `Media` 响应属于接口契约变更，按 AGENTS §8 待维护者批准；当前以 creator/credit/license/acquired 作为公开来源信息。
+- **后端未隐藏非公开资源 URL**：当前只在浏览器端阻止 `<img>` 请求，API 仍返回 `asset_path_or_url`。若要在 API 层不暴露 URL，需要新增 `display_allowed`/公开状态字段（接口变更，待批准）。
+- 缺少图片宽高时的布局稳定性（CLS）与真实图片加载失败未在浏览器验证。
+
+### 风险与回滚
+
+- 授权误判风险高；采用 fail-closed 白名单，默认不加载任何图片。回退该提交即恢复 T48 的旧媒体块（无授权门控），但不建议在真实语料上这样做。
+- 白名单是代码常量；新增图片需要内容审核 + 代码变更。若维护者批准结构化 `rights_status`，应改为数据驱动。
+
+## 需维护者确认的事项（汇总）
+
+1. **T49 授权模型**：是否批准新增结构化 `rights_status` / `Media.sources` / 后端 `display_allowed`（并在 API 层隐藏非公开 URL）；或维持当前前端白名单 + 内容审核流程。
+2. **T13 确定度枚举**：统一为数据库四值 `documented/approximate/disputed/unknown`，并明确 `disputed` 署名是否允许链接人物页；当前按 T47 卡链接并显示确定度 tag。
+3. **T13 `surviving_object_count` 文字**：实现为 `survival_status='surviving'`；若契约本意是“非佚失”（含 unknown），需显式修订并说明知识断言依据。
+4. **T45/T11 语言策略**：历史名物是否始终中文主显；当前按 T45 卡。
+5. **`PlaceDetail.coordinate_meta`**：是否放宽为自由 JSON（数组/字符串不再 500）；当前契约仍为 dict。
+6. **T46 person/place chip 名称解析**：接受额外 1–2 个详情请求，或改为 ID 标签/轻量摘要接口。
+7. **T44 `sort=id` 文档**：T13/T15 对回落语义表述冲突，实现冻结为旧 `Dynasty.sort_order, Work.id`；需同步修订 T15 §11.5。
+
+## 回滚方式
+
+- 每个任务一个提交；按 T44 → T49 顺序回退对应提交即可。
+- 无数据库迁移、无生产结构变更；`openapi.json`/`schema.ts` 随 T44 提交一起回退。
+- T49 回退后媒体块恢复为无授权门控的旧实现，需同时停用真实图片或恢复白名单策略。
