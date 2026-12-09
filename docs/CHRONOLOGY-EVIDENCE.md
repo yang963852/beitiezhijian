@@ -631,14 +631,29 @@ approximate 2、range 9、dynasty 40、unknown 34，合计 189，无重叠无遗
 未改动的基线提交 924079f1 上同样失败（已实测）；`deep-links` 一项在全量并发下
 超时、单独运行通过，未在基线上复测。
 
-### 保守取舍（需维护者确认）
+### 裁定结论（2026-12-10）
 
-- 旧 `kind=approximate` 且 `startYear ≠ endYear` 的记录（真实库 1 条）按“不推断
-  精度”回退为 `unknown`，未映射为 `range`；原文仍展示。
-- `certainty=disputed` 的单年记录（真实库 4 条）只展示原文并标注“年代有争议”，
-  不进入数值窗口。
-- `meaning` 缺失按创作年代处理（真实库 143 条无 `meaning` 字段）；只有显式标注为
-  刊行 / 制作 / 题跋的记录才排除。
+维护者要求给出建议并执行。逐条核查真实库后，三项均**保持现有保守映射，不改读取逻辑**；
+需要改的是数据而不是代码：
+
+- **旧 `kind=approximate` 且起止年不同（2 条）**：保持 `unknown`，不映射为 `range`。
+  - `dazi-yinfujing`（596–658）的 note 写明“馆方日期字段只给出褚遂良的生卒范围，不是
+    书写年代”。映射为 `range` 等于把书家生卒当成作品年代，违反领域规则。
+  - `zhao-miaoyansi`（1309–1310）的 note 写“馆方定此卷约 1309–10 年”，是真实的作品
+    年代区间；但它与上一条**字段结构完全相同**，区别只存在于自由文本 note，而代码不得
+    解析原文，因此机器无法区分。
+  - 建议交由编辑做**数据订正**：把 `zhao-miaoyansi` 改为显式区间（现行契约
+    `certainty=range` + `range_start` / `range_end`），并给 `dazi-yinfujing` 增加显式
+    标记（例如为 `meaning` 增设“生卒范围”取值），使两者不再依赖 note 区分。本次未改
+    数据库，也未改代码。
+- **`certainty=disputed`（6 条）**：保持不产生数值锚点。包含 `cao-quan-bei`（185 / 186
+  两说）、`cuan-baozi-bei`（405 / 404）、`lin-tie-ce`（年款存疑）、`yi-he-ming`（传统
+  纪年）、`stone-drum-inscriptions`（`kind=era` → `dynasty`）、`yuanan-bei`（92 / 106
+  两说）。页面展示原文并标注“年代有争议”，note 保留两说。是否允许“多数说”进入时间轴
+  属于产品决策（需要新增“主读法”概念），本次不做。
+- **`meaning` 缺失（143 条）**：保持按创作年代处理。抽查 note 提到刻 / 刊 / 拓 / 摹的
+  8 条，日期都是作品自身的纪年（如“碑立于龙朔三年”）；只有显式标注 `production`(5)、
+  `publication`(1)、`colophon`(1) 的记录被排除。
 
 ### 未验证
 

@@ -120,6 +120,9 @@ def _work(work_id: str, composition_date: dict, *, dynasty_id: str = "tang"):
         ({"kind": "single", "certainty": "approximate", "startYear": 177}, "approximate", 177, 177),
         ({"kind": "approximate", "certainty": "approximate", "startYear": 738, "endYear": 738},
          "approximate", 738, 738),
+        # 真实语料 dazi-yinfujing：596–658 是书家褚遂良的生卒范围，不是书写年代。
+        # 与 zhao-miaoyansi（约 1309–10 的真实区间）字段结构相同，机器无法区分，
+        # 因此起止年不同的旧 approximate 记录一律不给数值锚点。
         ({"kind": "approximate", "certainty": "approximate", "startYear": 596, "endYear": 658},
          "unknown", None, None),
         ({"kind": "range", "certainty": "approximate", "startYear": -219, "endYear": -209},
