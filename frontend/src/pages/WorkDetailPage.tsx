@@ -92,8 +92,8 @@ export function WorkDetailPage() {
   const notesMissing = notes ? missingTranslationLabel(notes.missing, t) : null;
   const reviewMissingLabel = reviewMissing ?? notesMissing;
 
-  const dateText = formatCompositionDate(work.composition_date, locale);
-  const dateDetail = formatCompositionDateDetail(work.composition_date, locale);
+  const dateText = formatCompositionDate(work.composition_date, locale, work.chronology);
+  const dateDetail = formatCompositionDateDetail(work.composition_date, locale, work.chronology);
   // T52：有确年/约年时定位年份；区间、仅朝代、待考与公元前用朝代定位。
   const chronologyLink = chronologyLocation(work);
   const chronologyInfo = workChronology(work);

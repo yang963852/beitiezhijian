@@ -35,7 +35,7 @@ export function WorkCard({
   const { t } = useLocale();
   const meta: string[] = [];
   if (showDate) {
-    meta.push(formatCompositionDate(work.composition_date, locale));
+    meta.push(formatCompositionDate(work.composition_date, locale, work.chronology));
   }
   if (work.script) {
     meta.push(work.script);

@@ -2,8 +2,7 @@
  * 作品创作年代（composition_date）的统一展示规则（T13 §6.1 / §9.3，T15 §3/§7）。
  *
  * 契约要点：
- * - 存储枚举只有 certain / approximate / range / unknown；响应侧派生
- *   dynasty（只知朝代）与 unknown（待考）。
+ * - 服务端 chronology 决定精度，旧语料的 original 与 eraLabel 仅用于展示。
  * - raw 是原始纪年锚点，存在时优先展示；结构化字段只负责定位与补充说明。
  * - 缺 certainty 或出现未识别值时不推断精度，按 era 有无回退。
  * - 有效年份：整数或整数值浮点，0 无效；字符串、null、布尔值无效。
@@ -12,6 +11,7 @@
  * 本模块是全站唯一日期文案来源，列表卡片与详情页共用。
  */
 
+import type { ChronologyBlock } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
 
 export type CompositionKind = "certain" | "approximate" | "range" | "dynasty" | "unknown";
@@ -42,17 +42,30 @@ function validYear(value: unknown): number | null {
 
 /** 按 T15 §3.1 的冻结顺序判定五类日期。 */
 export function describeCompositionDate(
-  date: Record<string, unknown> | null | undefined
+  date: Record<string, unknown> | null | undefined,
+  projection?: ChronologyBlock | null
 ): CompositionDateInfo {
   const block = date ?? {};
-  const raw = nonEmptyString(block.raw);
-  const era = nonEmptyString(block.era);
+  const raw = nonEmptyString(block.raw) ?? nonEmptyString(block.original);
+  const era =
+    nonEmptyString(block.era) ?? (block.kind === "era" ? nonEmptyString(block.eraLabel) : null);
   const certainty = nonEmptyString(block.certainty);
   const year = validYear(block.year);
   const start = validYear(block.range_start);
   const end = validYear(block.range_end);
 
   const base = { raw, era, certainty, year: null, startYear: null, endYear: null };
+
+  if (projection) {
+    const { kind, start_year, end_year } = projection;
+    return {
+      ...base,
+      kind,
+      year: kind === "certain" || kind === "approximate" ? (start_year ?? null) : null,
+      startYear: start_year ?? null,
+      endYear: end_year ?? null,
+    };
+  }
 
   if (certainty === "certain" && year !== null) {
     return { ...base, kind: "certain", year, startYear: year, endYear: year };
@@ -74,6 +87,10 @@ export function describeCompositionDate(
 
 const DATE_TEXT = {
   zh: {
+    disputed: "年代有争议",
+    production: "制作年代",
+    publication: "刊行年代",
+    colophon: "题跋年代",
     approximatePrefix: "约 ",
     rangeSeparator: "–",
     before: (year: string) => `早于 ${year}`,
@@ -87,6 +104,10 @@ const DATE_TEXT = {
     detailUnknown: "年代待考",
   },
   en: {
+    disputed: "Date disputed",
+    production: "Production date",
+    publication: "Publication date",
+    colophon: "Colophon date",
     approximatePrefix: "c. ",
     rangeSeparator: "–",
     before: (year: string) => `before ${year}`,
@@ -211,20 +232,30 @@ export function formatPublishedDate(value: string, locale: Locale): string {
   }).format(date);
 }
 
-const APPROXIMATE_PATTERN = /约|大約|大约|circa|\bca\.?|\bc\.\s|approx/i;
+const APPROXIMATE_PATTERN = /约|大約|大约|前后|可能|circa|\bca\.?|\bc\.\s|approx/i;
 // 区间连接符必须处于两个数字之间，避免把“至元”等年号误当区间表达。
 const RANGE_PATTERN = /\d.{0,12}[-–—~～至到].{0,12}\d|before|after/i;
 
 /** 主文本：raw 优先；raw 未表达精度时补足最小限定的构造文案。 */
 export function formatCompositionDate(
   date: Record<string, unknown> | null | undefined,
-  locale: Locale
+  locale: Locale,
+  projection?: ChronologyBlock | null
 ): string {
-  const info = describeCompositionDate(date);
+  const info = describeCompositionDate(date, projection);
   const text = DATE_TEXT[locale];
 
+  const meaning = date?.meaning;
+  if (meaning === "production" || meaning === "publication" || meaning === "colophon") {
+    return info.raw ? `${text.unknown} · ${text[meaning]} ${info.raw}` : text.unknown;
+  }
+  if (info.certainty === "disputed") {
+    const original = info.raw ?? info.era;
+    return original ? `${original} · ${text.disputed}` : text.disputed;
+  }
+
   if (info.raw) {
-    if (info.kind === "approximate" && !APPROXIMATE_PATTERN.test(info.raw)) {
+    if (info.certainty === "approximate" && !APPROXIMATE_PATTERN.test(info.raw)) {
       return `${text.approximatePrefix}${info.raw}`;
     }
     if (info.kind === "range" && !RANGE_PATTERN.test(info.raw)) {
@@ -254,9 +285,14 @@ export function formatCompositionDate(
  */
 export function formatCompositionDateDetail(
   date: Record<string, unknown> | null | undefined,
-  locale: Locale
+  locale: Locale,
+  projection?: ChronologyBlock | null
 ): string | null {
-  const info = describeCompositionDate(date);
+  const info = describeCompositionDate(date, projection);
+  if (info.certainty === "disputed" || info.kind === "unknown") {
+    const note = nonEmptyString(date?.note);
+    if (note || info.certainty === "disputed") return note;
+  }
   if (!info.raw) return null;
   const text = DATE_TEXT[locale];
   switch (info.kind) {

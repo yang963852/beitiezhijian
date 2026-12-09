@@ -13,6 +13,30 @@ import {
 } from "../src/lib/dates";
 
 describe("describeCompositionDate", () => {
+  it("uses the API projection and preserves the original historical label", () => {
+    const date = { kind: "single", certainty: "documented", startYear: 758 };
+    const projection = { kind: "certain" as const, start_year: 758, end_year: 758 };
+    expect(formatCompositionDate(date, "zh", projection)).toBe("758 年");
+    expect(formatCompositionDate({ ...date, original: "乾元元年" }, "zh", projection)).toBe(
+      "乾元元年"
+    );
+    expect(
+      formatCompositionDate({ kind: "era", eraLabel: "东晋" }, "zh", { kind: "dynasty" })
+    ).toBe("东晋（仅朝代）");
+  });
+
+  it("keeps a disputed reading visible without asserting a year", () => {
+    const date = { certainty: "disputed", original: "中平二年", note: "另有一说" };
+    expect(formatCompositionDate(date, "zh", { kind: "unknown" })).toBe("中平二年 · 年代有争议");
+    expect(formatCompositionDateDetail(date, "zh", { kind: "unknown" })).toBe("另有一说");
+    expect(formatCompositionDate(date, "en")).toContain("Date disputed");
+  });
+
+  it("distinguishes publication from composition", () => {
+    const date = { meaning: "publication", original: "1962年" };
+    expect(formatCompositionDate(date, "zh", { kind: "unknown" })).toBe("待考 · 刊行年代 1962年");
+  });
+
   it("classifies certain, approximate and range anchors", () => {
     expect(describeCompositionDate({ certainty: "certain", year: 185 }).kind).toBe("certain");
     expect(describeCompositionDate({ certainty: "approximate", year: 185 }).kind).toBe(
