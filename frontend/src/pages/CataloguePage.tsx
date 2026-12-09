@@ -1,54 +1,95 @@
 /**
- * 编年目录：按朝代浏览全部碑帖作品。
+ * 编年目录（T51）：不依赖 WebGL 的完整二维浏览。
  *
- * 桌面端（≥lg）多栏目录：朝代标尺 sticky 跟随阅读位置，
- * 每个朝代是一个 ruled 区段，纸片（作品行）在区段内依次排列。
- * 移动端单列挂轴：同一序列垂直排列，交互一致。
- *
- * 每张纸片显示：作品名、日期、书体；目录记录存世实物的
- * 标朱砂「石」字（与原始设计一致）。
- *
- * 数据流：useDynasties() + useWorks({limit:500}) → 按朝代分组 → 渲染。
+ * 数据全部由服务端按 T15 稳定排序并分页；页面只负责：
+ * - 把 URL 的筛选（dynasty/q/year/page）同步为请求参数；
+ * - 把 year 定位换算成 T50 的年份窗口（±25 年，内部参数，不写 URL）；
+ * - 按朝代分组（服务端已排好序，不在前端重排）；
+ * - 每个朝代内把数值年代作品与「待考/仅朝代」分开显示；
+ * - 复用 WorkCard 与共享 Pagination，不再用 surviving_object_count 断言原石。
  */
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
+import type { Dynasty, WorkSummary } from "../api/client";
 import { useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
+import { CHRONOLOGY_PARAM_SPEC, useListParams, type ChronologyParams } from "../lib/url-params";
+import { CHRONOLOGY_WINDOW_RADIUS, chronologyWindowQuery, workChronology } from "../lib/chronology";
+import { WorkCard } from "../components/WorkCard";
+import { Pagination } from "../components/Pagination";
 import { Empty, ErrorNotice, Loading } from "../components/ui";
 
-/** 作品日期主文本：composition_date 是异构 JSON 块，取可展示部分。 */
-function dateText(composition_date: Record<string, unknown> | null): string {
-  if (!composition_date) return "";
-  const year = composition_date.year;
-  if (year != null) return String(year);
-  const raw = composition_date.raw;
-  return typeof raw === "string" ? raw : "";
+const PAGE_LIMIT = 100;
+
+interface DynastyGroup {
+  dynasty: Dynasty;
+  works: WorkSummary[];
+  pending: WorkSummary[];
+}
+
+/** 未知朝代 ID 的展示回退：不隐藏作品，也不臆造名称。 */
+function dynastyFallback(id: string): Dynasty {
+  return { id, zh: id, en: id, start_year: 0, end_year: null, sort_order: 0 };
 }
 
 export function CataloguePage() {
   const { t, locale } = useLocale();
-  const dynastiesQuery = useDynasties();
-  const worksQuery = useWorks({ limit: 500 });
+  const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
 
-  /** 朝代 → 作品列表，按朝代 sort_order 排列 */
-  const grouped = useMemo(() => {
-    const works = worksQuery.data?.items ?? [];
-    const byDynasty = new Map<string, typeof works>();
-    for (const w of works) {
-      const list = byDynasty.get(w.dynasty_id);
-      if (list) list.push(w);
-      else byDynasty.set(w.dynasty_id, [w]);
+  const year = values.year;
+  const dynasty = values.dynasty ?? "";
+  const q = values.q ?? "";
+  const page = values.page ?? 1;
+
+  // 文本编辑会话：首键 push 返回点，其后逐键 replace（与作品页一致）。
+  const editPushed = useRef(false);
+
+  const windowParams = useMemo(() => chronologyWindowQuery(year), [year]);
+  const params = useMemo(
+    () => ({
+      ...(dynasty ? { dynasty } : {}),
+      ...(q ? { q } : {}),
+      ...windowParams,
+      page,
+      limit: PAGE_LIMIT,
+    }),
+    [dynasty, q, windowParams, page]
+  );
+
+  const dynastiesQuery = useDynasties();
+  const worksQuery = useWorks(params);
+
+  const dynasties = useMemo(() => dynastiesQuery.data ?? [], [dynastiesQuery.data]);
+  const items = useMemo(() => worksQuery.data?.items ?? [], [worksQuery.data]);
+  const total = worksQuery.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
+
+  // 服务端排序已保证同一朝代的作品连续；只做分组与待考拆分，不重排。
+  const groups = useMemo<DynastyGroup[]>(() => {
+    const byId = new Map(dynasties.map((entry) => [entry.id, entry]));
+    const result: DynastyGroup[] = [];
+    for (const work of items) {
+      let group = result[result.length - 1];
+      if (!group || group.dynasty.id !== work.dynasty_id) {
+        group = {
+          dynasty: byId.get(work.dynasty_id) ?? dynastyFallback(work.dynasty_id),
+          works: [],
+          pending: [],
+        };
+        result.push(group);
+      }
+      const info = workChronology(work);
+      if (info.numeric) group.works.push(work);
+      else group.pending.push(work);
     }
-    const order = new Map<string, number>();
-    for (const d of dynastiesQuery.data ?? []) order.set(d.id, d.sort_order);
-    return (dynastiesQuery.data ?? [])
-      .filter((d) => byDynasty.has(d.id))
-      .map((d) => ({
-        dynasty: d,
-        works: (byDynasty.get(d.id) ?? []).slice().sort((a, b) => a.id.localeCompare(b.id)),
-      }));
-  }, [dynastiesQuery.data, worksQuery.data]);
+    return result;
+  }, [items, dynasties]);
+
+  function goToPage(next: number) {
+    const target = Math.min(Math.max(next, 1), totalPages);
+    set({ page: target <= 1 ? undefined : target }, { history: "push" });
+  }
 
   if (dynastiesQuery.isError) {
     return (
@@ -62,8 +103,6 @@ export function CataloguePage() {
     return <ErrorNotice message={String(worksQuery.error)} onRetry={() => worksQuery.refetch()} />;
   }
 
-  const total = (worksQuery.data?.items ?? []).length;
-
   return (
     <div className="max-w-[1720px] mx-auto">
       <header className="px-1 mb-4">
@@ -71,87 +110,146 @@ export function CataloguePage() {
           {t.catalogueTitle}
         </h1>
         <p className="font-kai text-sm text-ink-3">{t.catalogueHint}</p>
+        {worksQuery.data && (
+          <p className="mt-1 font-kai text-xs text-ink-4">{t.chronologyTotal(total)}</p>
+        )}
       </header>
 
-      {dynastiesQuery.isLoading || worksQuery.isLoading ? <Loading /> : null}
+      {/* ── 筛选：朝代 + 关键词 ───────────────────────────── */}
+      <div className="flex flex-wrap gap-2 py-3 mb-2">
+        <select
+          value={dynasty}
+          onChange={(event) =>
+            set({ dynasty: event.target.value || undefined }, { history: "push" })
+          }
+          aria-label={t.dynastyLabel}
+          className="h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
+        >
+          <option value="">{t.dynastyAll}</option>
+          {dynasties.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {locale === "zh" ? entry.zh : entry.en}
+            </option>
+          ))}
+        </select>
+        <input
+          value={q}
+          onChange={(event) => {
+            const next = event.target.value || undefined;
+            if (!editPushed.current) {
+              editPushed.current = true;
+              set({ q: next }, { history: "push" });
+            } else {
+              set({ q: next });
+            }
+          }}
+          onFocus={() => {
+            editPushed.current = false;
+          }}
+          onKeyDown={(event) => {
+            // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder={t.chronologySearch}
+          aria-label={t.chronologySearch}
+          className="flex-1 min-w-0 h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+        />
+      </div>
 
-      {total === 0 && !worksQuery.isLoading && <Empty label={t.noWorks} />}
+      {/* ── 年份定位提示：year 只定位，清除后回到全部年代 ── */}
+      {year !== undefined && (
+        <div
+          role="status"
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-sm border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-[13px] text-ink-2"
+        >
+          <span>{t.chronologyYearFocus(year, CHRONOLOGY_WINDOW_RADIUS)}</span>
+          <button
+            type="button"
+            onClick={() => set({ year: undefined }, { history: "push" })}
+            className="min-h-[44px] px-2 text-accent hover:text-accent-strong hover:underline"
+          >
+            {t.chronologyClearYear}
+          </button>
+        </div>
+      )}
 
-      {total > 0 && (
+      {worksQuery.isLoading && <Loading />}
+
+      {worksQuery.data && items.length === 0 && (
+        <Empty label={year !== undefined ? t.chronologyEmptyWindow : t.noWorks} />
+      )}
+
+      {groups.length > 0 && (
         <>
-          {/* 朝代标尺：跟随阅读位置（scroll-driven 无 JS，仅桌面 sticky） */}
-          <div className="glass hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line">
-            {grouped.map(({ dynasty }) => (
-              <span
-                key={dynasty.id}
-                className="shrink-0 px-3 py-1 font-zh text-[13px] text-ink-3 border border-line-soft rounded-sm bg-surface"
+          {/* 朝代标尺：只列出当前页实际出现的朝代，点击跳到该区段。 */}
+          <nav
+            aria-label={t.dynastyLabel}
+            className="glass hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line"
+          >
+            {groups.map(({ dynasty: entry }) => (
+              <a
+                key={entry.id}
+                href={`#chronology-${entry.id}`}
+                className="shrink-0 px-3 py-1 font-zh text-[13px] text-ink-3 border border-line-soft rounded-sm bg-surface no-underline hover:text-accent"
               >
-                {locale === "zh" ? dynasty.zh : dynasty.en}
-              </span>
+                {locale === "zh" ? entry.zh : entry.en}
+              </a>
             ))}
-          </div>
+          </nav>
 
-          {/* 目录主体：桌面多栏，移动端单列挂轴 */}
-          <div className="grid gap-x-6 lg:grid-cols-2 xl:grid-cols-3">
-            {grouped.map(({ dynasty, works }) => (
+          <div className="grid gap-6">
+            {groups.map(({ dynasty: entry, works, pending }) => (
               <section
-                key={dynasty.id}
+                key={entry.id}
+                id={`chronology-${entry.id}`}
                 role="group"
-                aria-label={locale === "zh" ? dynasty.zh : dynasty.en}
-                className="min-w-0 lg:col-span-2 xl:col-span-3"
+                aria-label={locale === "zh" ? entry.zh : entry.en}
+                className="min-w-0 scroll-mt-24"
               >
                 <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
-                  {locale === "zh" ? dynasty.zh : dynasty.en}
-                  <span className="ml-2 align-middle text-xs font-kai text-ink-4 border-0 bg-transparent">
-                    {works.length} {t.dynastyCountLabel}
+                  {locale === "zh" ? entry.zh : entry.en}
+                  <span className="ml-2 align-middle text-xs font-kai text-ink-4">
+                    {works.length + pending.length} {t.dynastyCountLabel}
                   </span>
                 </h2>
 
-                {/* 纸片行：区段内的作品行 */}
-                <ul className="list-none p-0 m-0 grid gap-1.5">
-                  {works.map((w) => {
-                    const hasStone = w.surviving_object_count > 0;
-                    return (
-                      <li key={w.id} className="min-w-0">
-                        <Link
-                          to={`/works/${w.id}`}
-                          className="group block p-[10px_14px] border border-line-soft rounded-sm bg-surface hover:border-line hover:bg-surface-hover transition-colors"
-                        >
-                          <span className="flex items-baseline gap-2 min-w-0">
-                            {hasStone && (
-                              <span
-                                aria-label={locale === "zh" ? "存世原石" : "surviving original"}
-                                className="shrink-0 grid place-items-center w-[1.35rem] h-[1.35rem] rounded-sm bg-accent text-on-accent font-kai text-[0.72rem] font-semibold leading-none"
-                              >
-                                石
-                              </span>
-                            )}
-                            <span
-                              lang="zh-Hans"
-                              className="font-zh font-medium text-[15px] text-ink leading-[1.5] block"
-                            >
-                              {w.title_zh}
-                            </span>
-                          </span>
-                          <span className="block mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-ink-3 font-kai">
-                            {dateText(w.composition_date) && (
-                              <span className="tabular-nums">{dateText(w.composition_date)}</span>
-                            )}
-                            {w.script && <span>{w.script}</span>}
-                            {w.title_en && (
-                              <span lang="en" className="font-sans text-[11px] text-ink-4">
-                                {w.title_en}
-                              </span>
-                            )}
-                          </span>
-                        </Link>
+                {works.length > 0 && (
+                  <ol className="list-none p-0 m-0">
+                    {works.map((work) => (
+                      <li key={work.id}>
+                        <WorkCard work={work} locale={locale} showDate />
                       </li>
-                    );
-                  })}
-                </ul>
+                    ))}
+                  </ol>
+                )}
+
+                {pending.length > 0 && (
+                  <div className="mt-2">
+                    <h3 className="m-0 mb-1 font-kai text-[12.5px] tracking-[0.04em] text-ink-3">
+                      {t.chronologyPendingLabel}
+                    </h3>
+                    <ol className="list-none p-0 m-0">
+                      {pending.map((work) => (
+                        <li key={work.id}>
+                          <WorkCard work={work} locale={locale} showDate />
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
               </section>
             ))}
           </div>
+
+          <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+
+          <p className="mt-6 text-center font-kai text-xs text-ink-4">
+            <Link to="/works" className="text-accent no-underline hover:underline">
+              {t.navWorks}
+            </Link>
+          </p>
         </>
       )}
     </div>

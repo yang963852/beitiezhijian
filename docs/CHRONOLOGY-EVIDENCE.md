@@ -79,3 +79,64 @@ cd frontend && npm run lint && npm run format:check && npm test && npm run build
 | 待考记录入口 | `date_kind=unknown`；`date_kind=dynasty` |
 | 实物制作年不混入 | 窗口只读 `Work.composition_date`，未引用 `Object.production_date` |
 | 超过 500 条可访问 | page 6/limit 100 返回第 501 条；跨页拼接 501 个唯一 ID |
+
+## T51 重构传统编年列表
+
+### 改动
+
+- `frontend/src/pages/CataloguePage.tsx`：重建为服务端排序/分页的二维列表。
+  - 去掉固定 `limit: 500` 与组内按 ID 重排；请求 `page`/`limit=100`，
+    第 501 条通过翻页可达。
+  - 按服务端顺序分组；每个朝代内先显示数值年代作品，再显示
+    「年代待考 / 仅朝代」子组（不把 dynasty/unknown 放到虚构年份）。
+  - 复用 `WorkCard`（T45），移除仅凭 `surviving_object_count` 标「石」的逻辑。
+  - 列表始终可用；T53 之后三维入口失败时回到同一列表。
+- `frontend/src/lib/url-params.ts`：新增编年参数契约 `year/dynasty/q/page`；
+  `year` 按 T10 只接受正整数，非法值删除。
+- `frontend/src/lib/chronology.ts`（新增）：URL `year` → T50 窗口
+  `year_start/year_end`（±25 年展示尺度）；`workChronology` 优先使用服务端
+  `chronology` 块，缺失时回退同一 T15 规则。
+- `frontend/src/components/Pagination.tsx`（新增）：编年与作品检索共用的分页导航；
+  `WorksPage` 改为复用，避免两套翻页语义。
+- `frontend/src/i18n/zh.ts`、`en.ts`：新增年份定位、全部年代、待考分组、
+  总数与编年搜索文案。
+- `frontend/tests/catalogue-page.test.tsx`、`chronology.test.ts`（新增）。
+
+### 设计说明：year 只定位、不筛选
+
+T10 规定 `year` 是定位状态、不进入查询键；T15 规定 T51/T52 把它换算成窗口端点。
+本实现将 `year=779` 换算为内部请求 `year_start=754&year_end=804`（半径 25 年），
+URL 始终只保留 `year`；清除定位后回到不带窗口的完整列表。年份窗口是展示尺度，
+不是用户筛选条件，也不写回 URL。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；27 个测试文件、248 项通过；build 通过
+# CataloguePage chunk 5.37 kB（gzip 2.15 kB），未引入 Three.js
+```
+
+### 未验证
+
+- 360/768/1440 浏览器截图与真实滚动/粘性标尺行为未验证（无浏览器工具）。
+- 真实语料第 101/501 条、同日/同朝代大集合的分页效果未在持久库验证；
+  分页与分组由模拟数据覆盖。
+- 待考分组在真实数据中的比例与排序位置未核对。
+
+### 风险与回滚
+
+- 页面重构可能改变旧目录的阅读习惯；朝代标尺、筛选与 `/chronology` 路径保留。
+- 回滚本任务提交可恢复原 CataloguePage；URL 参数全部可选，旧链接仍可打开。
+
+### 验收对照
+
+| T51 条款 | 证据 |
+| --- | --- |
+| 去掉 limit 500、服务端排序 | 测试断言 `page=1&limit=100`、请求不含 `limit=500`；分组不重排 |
+| 复用 WorkCard | 页面只渲染 WorkCard；测试检查中性统计 |
+| 移除 surviving 标「石」 | 测试断言无「石 / 存世原石」 |
+| 保留待考分组 | 「年代待考 / 仅朝代」子组测试 |
+| 第 501 条可达 | 分页组件 + API page 信封；T50 第 501 条测试 |
+| WebGL 禁用仍可用 | 列表不依赖 WebGL；T53 再验三维回退 |

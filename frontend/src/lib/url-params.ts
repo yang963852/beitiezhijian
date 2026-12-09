@@ -190,6 +190,24 @@ export const WORKS_PARAM_SPEC: ParamSpec<WorksParams> = {
   sort: enumCodec(["id"] as const),
 };
 
+/* ── 编年页参数契约（T10 §3.2 / T15 §5.4） ─────────────────────────── */
+
+export interface ChronologyParams {
+  /** 目标年份：只定位，不进入 API；页面换算成内部年份窗口。 */
+  year?: number;
+  dynasty?: string;
+  q?: string;
+  page?: number;
+}
+
+export const CHRONOLOGY_PARAM_SPEC: ParamSpec<ChronologyParams> = {
+  // T10 §6：year 非正整数时删除；公元前作品改用朝代定位。
+  year: positiveIntCodec(1, 100_000),
+  dynasty: stringCodec,
+  q: stringCodec,
+  page: positiveIntCodec(1, 100_000),
+};
+
 /* ── 访碑页参数契约（T10 §3.1 / T14 §5） ───────────────────────────── */
 
 export type BoundsTuple = readonly [number, number, number, number];

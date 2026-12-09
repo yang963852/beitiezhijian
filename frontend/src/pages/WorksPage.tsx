@@ -19,6 +19,7 @@ import {
   type WorksParams,
 } from "../lib/url-params";
 import { WorkCard } from "../components/WorkCard";
+import { Pagination } from "../components/Pagination";
 import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
 
 // CJK 数字用于目录行编号，超过二十条后回退为阿拉伯数字
@@ -228,26 +229,7 @@ export function WorksPage() {
       )}
 
       {/* ── 分页 ─────────────────────────────────────────── */}
-      {data?.paged && totalPages > 1 && (
-        <nav
-          aria-label={t.pageStatus(page, totalPages)}
-          className="flex items-center justify-between gap-3 mt-5"
-        >
-          <Button variant="default" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
-            {t.pagePrevious}
-          </Button>
-          <span aria-live="polite" className="font-kai text-[13px] text-ink-3">
-            {t.pageStatus(page, totalPages)}
-          </span>
-          <Button
-            variant="default"
-            disabled={page >= totalPages}
-            onClick={() => goToPage(page + 1)}
-          >
-            {t.pageNext}
-          </Button>
-        </nav>
-      )}
+      <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
     </div>
   );
 }

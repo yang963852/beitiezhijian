@@ -129,6 +129,12 @@ export const enStrings: Strings = {
   catalogueHint: "Browse every work of stele and model by era, from antiquity to the present.",
   dynastyCountLabel: "works",
   noDynastyWorks: "No works are recorded for this dynasty yet.",
+  chronologyYearFocus: (year, radius) => `Focused on ${year}, showing ±${radius} years`,
+  chronologyClearYear: "Show all years",
+  chronologyPendingLabel: "Date uncertain / dynasty only",
+  chronologyTotal: (total) => `${total} works`,
+  chronologyEmptyWindow: "No works are recorded in this year window.",
+  chronologySearch: "Search chronology",
 
   notesTitle: "Notes",
   notesHint: "Notes will be listed here by topic once they are published.",

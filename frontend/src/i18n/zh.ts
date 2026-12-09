@@ -130,6 +130,12 @@ export interface Strings {
   catalogueHint: string;
   dynastyCountLabel: string;
   noDynastyWorks: string;
+  chronologyYearFocus: (year: number, radius: number) => string;
+  chronologyClearYear: string;
+  chronologyPendingLabel: string;
+  chronologyTotal: (total: number) => string;
+  chronologyEmptyWindow: string;
+  chronologySearch: string;
 
   notesTitle: string;
   notesHint: string;
@@ -276,6 +282,12 @@ export const zhStrings: Strings = {
   catalogueHint: "按时代浏览全部碑帖作品，从先秦到当代。",
   dynastyCountLabel: "件",
   noDynastyWorks: "该朝代暂无作品记录。",
+  chronologyYearFocus: (year, radius) => `已定位到 ${year} 年，显示前后 ${radius} 年`,
+  chronologyClearYear: "查看全部年代",
+  chronologyPendingLabel: "年代待考 / 仅朝代",
+  chronologyTotal: (total) => `共 ${total} 件`,
+  chronologyEmptyWindow: "该年代窗口暂无收录作品。",
+  chronologySearch: "搜索编年",
 
   notesTitle: "笔记",
   notesHint: "笔记内容按主题整理，开放后会在此列出。",
