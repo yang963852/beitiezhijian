@@ -451,7 +451,7 @@ npm run lint && npm run format:check && npm test && npm run build
 cd frontend && source ~/.nvm/nvm.sh && nvm use 24
 npm run lint && npm run format:check && npm test && npm run build
 # lint/format 通过；39 个测试文件、322 项通过；build 通过
-# 三维 chunk 539,346 B / gzip -9 135,468 B（预算 180 kB）
+# 三维 chunk 539,293 B / gzip -9 135,433 B（预算 180 kB；审查修正后的最终构建）
 # dist/index.html 仅加载入口；CataloguePage 动态 import Timeline3D；
 # WebGLRenderer 仅出现在 Timeline3D chunk。
 ```
