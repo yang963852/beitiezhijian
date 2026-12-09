@@ -58,15 +58,18 @@ MAP_BENCH=1 npx vitest run tests/map-performance.test.ts --reporter verbose
 - 移动端 CPU/GPU、触摸与内存；
 - 真实语料分布（合成数据均匀随机，真实地点聚集更强/更弱）。
 
-## 4. 请求次数证据（jsdom，非真实网络）
+## 4. 请求次数证据（jsdom + fake adapter，非真实网络）
 
-`F/tests/map-page.test.tsx` 的 T42 用例记录：
+`F/tests/map-page.test.tsx` 的 T42 用例断言：
 
-- 页面首次加载：`/api/regions` 一次 + `/api/places` 一次；
-- 用户视野变化 3 次：不新增 `/api/places` 请求；
+- 页面首次加载：`/api/regions` 恰好 1 次、`/api/places` 恰好 1 次；
+- 用户视野变化 3 次：`/api/places` 仍为 1 次；
 - 点击“搜索此区域”1 次：恰好新增 1 次带 `west/south/east/north` 的请求；
-- 清除区域搜索 1 次：恰好新增 1 次不带 bounds 的请求；
-- 程序化 `focus`/`fit`/定位：不显示搜索按钮、不写 bounds。
+- 清除区域搜索 1 次：恰好新增 1 次不带 `west` 的请求，并等恢复结果到达后才 fit；
+- 程序化视野回调：不显示搜索按钮、不写 bounds。
+
+该证据来自 jsdom + fake adapter，使用测试自建 QueryClient（retry 关闭），
+不等于生产缓存、真实拖动或网络行为。真实请求计数需在浏览器 Network 面板复测。
 
 ## 5. 未验证与后续测量方案
 

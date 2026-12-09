@@ -285,5 +285,6 @@ GET /api/regions → 选项全部来自已收录地点的 province/city 列派�
 - **T32**：`GET /api/regions` 从 places 派生去重排序的 `provinces` 与按省分组的 `cities`；city 未补录时 `cities={}` 且始终 200。`GET /api/places` 新增可选 `city`，与 province/kind/q AND 组合；旧请求零改动。
 - **T33**：`PlaceSummary` 增加 `object_count` 与 `coords_state`。`object_count` 用单次 `GROUP BY objects.collection_place_id` 批量回填，空结果跳过统计查询；详情沿用 `len(objects)`，两处同口径。`coords_state` 保守派生：无坐标 → `unknown`；`coordinate_meta.verification` 仅命中机构核实白名单 → `institution`；其余（含缺失/未知取值）→ `secondary`。
 - **T34**：`GET /api/places` 接受 `west/south/east/north` 四个可选浮点；全缺不筛选，任一缺失/越界/逆序 → 400；闭区间比较，无坐标地点排除；与省市/类型/关键词 AND。
-- **证据**：`backend/tests/test_places_contract.py` 17 项无需数据库测试（模型、派生、批量 SQL、区域选项、城市接线、范围校验与 SQL）；`backend/tests/test_api.py` 增加集成用例但本环境全部跳过。前端 OpenAPI 已重新生成（14 条路径，places 参数含 west/south/east/north）。
+- **证据**：`backend/tests/test_places_contract.py` 18 项无需数据库测试（模型、派生、批量 SQL、区域选项、城市接线、范围校验与 SQL、内嵌摘要）；`backend/tests/test_api.py` 增加集成用例但本环境全部跳过。前端 OpenAPI 已重新生成（14 条路径，places 参数含 west/south/east/north）。
+- **审查修复**：`/api/objects` 与实物详情内嵌的 `collection_place` 也经 `_place_summary` 回填同一批量计数与坐标状态；`coordinate_meta` 非字典时保守返回 `secondary`，不再导致列表 500。
 - **未验证**：真实 PostgreSQL 上的迁移升级/回退、city 数据补录、批量统计与矩形查询的真实语料结果。以上不得以跳过计为通过。
