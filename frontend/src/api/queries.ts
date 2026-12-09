@@ -16,6 +16,7 @@ export const queryKeys = {
   work: (id: string) => ["work", id] as const, // 作品详情
   objects: (params: Record<string, string | number>) => ["objects", params] as const, // 实物列表（含筛选参数）
   object: (id: string) => ["object", id] as const, // 实物详情
+  regions: ["regions"] as const, // 省市选项（无参数）
   places: (params: Record<string, string | number>) => ["places", params] as const, // 地点列表（含筛选参数）
   place: (id: string) => ["place", id] as const, // 地点详情
   people: (params: Record<string, string | number>) => ["people", params] as const, // 人物列表（含搜索参数）
@@ -66,7 +67,12 @@ export function useObject(
   });
 }
 
-/** 地点列表 hook：params 包含 province / kind / q 等 */
+/** 省市选项 hook（T32）：一次返回 provinces 与按省分组的 cities */
+export function useRegions(): UseQueryResult<Awaited<ReturnType<typeof api.regions>>> {
+  return useQuery({ queryKey: queryKeys.regions, queryFn: api.regions });
+}
+
+/** 地点列表 hook：params 包含 province / city / kind / q / bounds 等 */
 export function usePlaces(
   params: Record<string, string | number> = {}
 ): UseQueryResult<Awaited<ReturnType<typeof api.places>>> {

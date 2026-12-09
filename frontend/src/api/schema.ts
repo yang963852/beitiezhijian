@@ -129,6 +129,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/regions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Regions
+     * @description 已收录省市级联选项（T14 §3）。
+     *
+     *     完全从 places 表派生：provinces 为非空省份去重排序；cities 以省名为键，
+     *     值是该省非空城市去重排序。city 数据未补齐时 cities 为 {}，接口仍返回 200。
+     */
+    get: operations["get_regions_api_regions_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/places": {
     parameters: {
       query?: never;
@@ -138,7 +161,7 @@ export interface paths {
     };
     /**
      * List Places
-     * @description 地点列表：用于地图标记和列表浏览，支持按省份、类型、关键词筛选。
+     * @description 地点列表：支持省份、城市、类型、关键词筛选；城市与省份按 AND 组合。
      */
     get: operations["list_places_api_places_get"];
     put?: never;
@@ -555,6 +578,8 @@ export interface components {
       kind: string;
       /** Province */
       province?: string | null;
+      /** City */
+      city?: string | null;
       /** Longitude */
       longitude?: number | null;
       /** Latitude */
@@ -606,6 +631,8 @@ export interface components {
       kind: string;
       /** Province */
       province?: string | null;
+      /** City */
+      city?: string | null;
       /** Longitude */
       longitude?: number | null;
       /** Latitude */
@@ -641,6 +668,24 @@ export interface components {
        * @default []
        */
       sources: components["schemas"]["Source"][];
+    };
+    /**
+     * RegionOptions
+     * @description 已收录地点的省市选项（T14 §3）：从地点数据派生，不是行政区划全集。
+     */
+    RegionOptions: {
+      /**
+       * Provinces
+       * @default []
+       */
+      provinces: string[];
+      /**
+       * Cities
+       * @default {}
+       */
+      cities: {
+        [key: string]: string[];
+      };
     };
     /**
      * Source
@@ -998,10 +1043,31 @@ export interface operations {
       };
     };
   };
+  get_regions_api_regions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RegionOptions"];
+        };
+      };
+    };
+  };
   list_places_api_places_get: {
     parameters: {
       query?: {
         province?: string | null;
+        city?: string | null;
         kind?: string | null;
         q?: string | null;
       };

@@ -340,10 +340,29 @@
         }
       }
     },
+    "/api/regions": {
+      "get": {
+        "summary": "Get Regions",
+        "description": "已收录省市级联选项（T14 §3）。\n\n完全从 places 表派生：provinces 为非空省份去重排序；cities 以省名为键，\n值是该省非空城市去重排序。city 数据未补齐时 cities 为 {}，接口仍返回 200。",
+        "operationId": "get_regions_api_regions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/places": {
       "get": {
         "summary": "List Places",
-        "description": "地点列表：用于地图标记和列表浏览，支持按省份、类型、关键词筛选。",
+        "description": "地点列表：支持省份、城市、类型、关键词筛选；城市与省份按 AND 组合。",
         "operationId": "list_places_api_places_get",
         "parameters": [
           {
@@ -360,6 +379,22 @@
                 }
               ],
               "title": "Province"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
             }
           },
           {
@@ -1417,6 +1452,17 @@
             ],
             "title": "Province"
           },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "longitude": {
             "anyOf": [
               {
@@ -1541,6 +1587,17 @@
             ],
             "title": "Province"
           },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "longitude": {
             "anyOf": [
               {
@@ -1656,6 +1713,32 @@
         "required": ["id", "type", "date", "certainty"],
         "title": "ProvenanceEvent",
         "description": "流传事件响应模型，附带文献来源列表。"
+      },
+      "RegionOptions": {
+        "properties": {
+          "provinces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Provinces",
+            "default": []
+          },
+          "cities": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Cities",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "RegionOptions",
+        "description": "已收录地点的省市选项（T14 §3）：从地点数据派生，不是行政区划全集。"
       },
       "Source": {
         "properties": {

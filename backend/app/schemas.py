@@ -196,6 +196,13 @@ class ObjectDetail(ObjectSummary):
     sources: list[Source] = []
 
 
+class RegionOptions(BaseModel):
+    """已收录地点的省市选项（T14 §3）：从地点数据派生，不是行政区划全集。"""
+
+    provinces: list[str] = []
+    cities: dict[str, list[str]] = {}
+
+
 class PlaceDetail(PlaceSummary):
     """地点详情：继承 PlaceSummary，增加馆藏实物列表和文献来源。"""
     historical_name: Optional[str] = None

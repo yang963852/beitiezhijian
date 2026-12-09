@@ -59,6 +59,7 @@ from .schemas import (
     PlaceDetail,
     PlaceSummary,
     ProvenanceEvent as EventSchema,
+    RegionOptions,
     Source as SourceSchema,
     Stats,
     WorkDetail,
@@ -401,17 +402,52 @@ def get_object(object_id: str, session: Session = Depends(get_session)):
     return _object_detail(session, obj)
 
 
+@app.get("/api/regions", response_model=RegionOptions)
+def get_regions(session: Session = Depends(get_session)):
+    """已收录省市级联选项（T14 §3）。
+
+    完全从 places 表派生：provinces 为非空省份去重排序；cities 以省名为键，
+    值是该省非空城市去重排序。city 数据未补齐时 cities 为 {}，接口仍返回 200。
+    """
+    province_rows = (
+        session.execute(
+            select(Place.province)
+            .where(Place.province.is_not(None))
+            .distinct()
+        )
+        .scalars()
+        .all()
+    )
+    provinces = sorted({p for p in province_rows if p})
+
+    city_rows = session.execute(
+        select(Place.province, Place.city)
+        .where(Place.province.is_not(None), Place.city.is_not(None))
+        .distinct()
+    ).all()
+    grouped: dict[str, set[str]] = {}
+    for province, city in city_rows:
+        if province and city:
+            grouped.setdefault(province, set()).add(city)
+    cities = {province: sorted(grouped[province]) for province in sorted(grouped)}
+
+    return RegionOptions(provinces=provinces, cities=cities)
+
+
 @app.get("/api/places", response_model=list[PlaceSummary])
 def list_places(
     province: Optional[str] = None,
+    city: Optional[str] = None,
     kind: Optional[str] = None,
     q: Optional[str] = None,
     session: Session = Depends(get_session),
 ):
-    """地点列表：用于地图标记和列表浏览，支持按省份、类型、关键词筛选。"""
+    """地点列表：支持省份、城市、类型、关键词筛选；城市与省份按 AND 组合。"""
     stmt = select(Place).order_by(Place.province, Place.name_zh)
     if province:
         stmt = stmt.where(Place.province == province)
+    if city:
+        stmt = stmt.where(Place.city == city)
     if kind:
         stmt = stmt.where(Place.kind == kind)
     if q:

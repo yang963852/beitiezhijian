@@ -210,3 +210,41 @@ def test_search_people_by_english_name():
     hits = res.json()
     assert any(p["id"] == record["id"] for p in hits)
     assert len(hits) < len(records)
+
+
+# ── T32：区域选项与城市筛选（需已导入语料与 city 数据） ──────────────────
+
+
+def test_regions_options_are_derived_and_sorted():
+    res = client.get("/api/regions")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["provinces"] == sorted(data["provinces"])
+    assert len(data["provinces"]) >= 1
+    for province, cities in data["cities"].items():
+        assert province in data["provinces"]
+        assert cities == sorted(cities)
+
+
+def test_places_filter_by_city():
+    regions = client.get("/api/regions").json()
+    candidates = [
+        (province, city)
+        for province, cities in regions["cities"].items()
+        for city in cities
+    ]
+    if not candidates:
+        pytest.skip("city data not backfilled yet (T31)")
+
+    province, city = candidates[0]
+    res = client.get("/api/places", params={"province": province, "city": city})
+    assert res.status_code == 200
+    places = res.json()
+    assert places
+    for place in places:
+        assert place["province"] == province
+        assert place["city"] == city
+
+    wrong = client.get("/api/places", params={"province": province, "city": "不存在市"})
+    assert wrong.status_code == 200
+    assert wrong.json() == []

@@ -32,6 +32,15 @@ describe("api client", () => {
     expect(calledWith).toContain("q=");
   });
 
+  it("fetches region options", async () => {
+    const body = { provinces: ["陕西"], cities: { 陕西: ["西安"] } };
+    global.fetch = mockResponse(body);
+    await expect(api.regions()).resolves.toEqual(body);
+    expect(global.fetch).toHaveBeenCalledWith("/api/regions", {
+      headers: { Accept: "application/json" },
+    });
+  });
+
   it("throws ApiError with the backend detail on failure", async () => {
     global.fetch = mockResponse({ detail: "work abc not found" }, { status: 404 });
     await expect(api.work("abc")).rejects.toMatchObject({

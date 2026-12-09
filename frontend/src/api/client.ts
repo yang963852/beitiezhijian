@@ -22,6 +22,7 @@ export type Claim = Schema["Claim"]; // 考证主张
 export type ProvenanceEvent = Schema["ProvenanceEvent"]; // 流传事件
 export type Media = Schema["Media"]; // 图像媒体
 export type PlaceSummary = Schema["PlaceSummary"]; // 地点摘要
+export type RegionOptions = Schema["RegionOptions"]; // 省市选项
 export type WorkSummary = Schema["WorkSummary"]; // 作品摘要
 export type WorkDetail = Schema["WorkDetail"]; // 作品详情
 export type ObjectSummary = Schema["ObjectSummary"]; // 实物摘要
@@ -87,8 +88,9 @@ export const api = {
     // GET /api/objects?work_id=&type=&place_id=&survival=&q=
     fetchJson<ObjectSummary[]>(withQuery("/api/objects", params)),
   object: (id: string) => fetchJson<ObjectDetail>(`/api/objects/${id}`), // GET /api/objects/{id}
+  regions: () => fetchJson<RegionOptions>("/api/regions"), // GET /api/regions
   places: (params: Record<string, string | number> = {}) =>
-    // GET /api/places?province=&kind=&q=
+    // GET /api/places?province=&city=&kind=&q=&west=&south=&east=&north=
     fetchJson<PlaceSummary[]>(withQuery("/api/places", params)),
   place: (id: string) => fetchJson<PlaceDetail>(`/api/places/${id}`), // GET /api/places/{id}
   people: (params: Record<string, string | number> = {}) =>
