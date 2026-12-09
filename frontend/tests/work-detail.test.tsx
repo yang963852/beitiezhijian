@@ -187,6 +187,40 @@ describe("WorkDetailPage", () => {
     expect(screen.getByText("东汉")).toBeInTheDocument();
   });
 
+  it("links an approximate year to the chronology window", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage();
+
+    const link = await screen.findByRole("link", { name: "在编年中定位 185 年" });
+    expect(link).toHaveAttribute("href", "/chronology?year=185");
+  });
+
+  it("uses dynasty positioning for a BCE or range date instead of a fake year", async () => {
+    const bce = {
+      ...work,
+      composition_date: { certainty: "certain", year: -221, raw: "公元前221年" },
+    };
+    vi.stubGlobal("fetch", mockApi({ work: bce }));
+    const { unmount } = renderPage();
+
+    expect(await screen.findByRole("link", { name: "在编年中查看该朝代" })).toHaveAttribute(
+      "href",
+      "/chronology?dynasty=eastern-han"
+    );
+    unmount();
+
+    const ranged = {
+      ...work,
+      composition_date: { certainty: "range", range_start: 700, range_end: 750 },
+    };
+    vi.stubGlobal("fetch", mockApi({ work: ranged }));
+    renderPage();
+    expect(await screen.findByRole("link", { name: "在编年中查看该朝代" })).toHaveAttribute(
+      "href",
+      "/chronology?dynasty=eastern-han"
+    );
+  });
+
   it("falls back to the Chinese guide in English with an explicit missing-translation tag", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage("/works/w1", "en");

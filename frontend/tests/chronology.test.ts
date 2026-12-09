@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CHRONOLOGY_WINDOW_RADIUS,
+  chronologyLocation,
   chronologyWindowQuery,
   windowAroundYear,
   workChronology,
@@ -62,6 +63,58 @@ describe("workChronology", () => {
     expect(
       workChronology({ chronology: { kind: "unknown", start_year: null, end_year: null } })
     ).toMatchObject({ kind: "unknown", anchorYear: null, numeric: false });
+  });
+
+  it("does not treat a range boundary or BCE as a year anchor link", () => {
+    expect(
+      chronologyLocation({
+        chronology: { kind: "range", start_year: 700, end_year: 750 },
+        dynasty_id: "tang",
+      })
+    ).toEqual({
+      to: "/chronology?dynasty=tang",
+      kind: "dynasty",
+      year: null,
+    });
+    expect(
+      chronologyLocation({
+        chronology: { kind: "certain", start_year: -221, end_year: -221 },
+        dynasty_id: "qin",
+      })
+    ).toEqual({
+      to: "/chronology?dynasty=qin",
+      kind: "dynasty",
+      year: null,
+    });
+  });
+
+  it("links exact and approximate years to the chronology page", () => {
+    expect(
+      chronologyLocation({
+        chronology: { kind: "certain", start_year: 779, end_year: 779 },
+        dynasty_id: "tang",
+      })
+    ).toEqual({
+      to: "/chronology?year=779",
+      kind: "year",
+      year: 779,
+    });
+    expect(
+      chronologyLocation({
+        composition_date: { certainty: "approximate", year: 185 },
+        dynasty_id: "eastern-han",
+      })
+    ).toMatchObject({ to: "/chronology?year=185", kind: "year", year: 185 });
+  });
+
+  it("falls back to dynasty positioning and never invents a year", () => {
+    expect(
+      chronologyLocation({
+        chronology: { kind: "unknown", start_year: null, end_year: null },
+        dynasty_id: "eastern-han",
+      })
+    ).toMatchObject({ to: "/chronology?dynasty=eastern-han", kind: "dynasty" });
+    expect(chronologyLocation({ chronology: { kind: "dynasty" } })).toBeNull();
   });
 
   it("falls back to the same T15 rules when the block is absent", () => {

@@ -29,6 +29,7 @@ import {
   survivalZh,
 } from "../lib/labels";
 import { formatCompositionDate, formatCompositionDateDetail } from "../lib/dates";
+import { chronologyLocation } from "../lib/chronology";
 import { isSafeSourceUrl } from "../lib/url-safety";
 
 /** 确定度标签：确证用 ok，其余（约略/存疑/待考）用 warn。 */
@@ -93,6 +94,8 @@ export function WorkDetailPage() {
 
   const dateText = formatCompositionDate(work.composition_date, locale);
   const dateDetail = formatCompositionDateDetail(work.composition_date, locale);
+  // T52：有确年/约年时定位年份；区间、仅朝代、待考与公元前用朝代定位。
+  const chronologyLink = chronologyLocation(work);
 
   const roleLabels = locale === "zh" ? attributionRolesZh : attributionRolesEn;
   const certaintyLabels = locale === "zh" ? certaintyZh : certaintyEn;
@@ -125,6 +128,18 @@ export function WorkDetailPage() {
           <span>{dateText}</span>
           {dateDetail && (
             <span className="block mt-0.5 font-kai text-xs text-ink-3">{dateDetail}</span>
+          )}
+          {chronologyLink && (
+            <span className="block mt-0.5">
+              <Link
+                to={chronologyLink.to}
+                className="font-kai text-xs text-accent no-underline hover:underline"
+              >
+                {chronologyLink.kind === "year" && chronologyLink.year !== null
+                  ? t.chronologyViewYear(chronologyLink.year)
+                  : t.chronologyViewDynasty}
+              </Link>
+            </span>
           )}
         </Fact>
         {work.script && <Fact term={t.scriptLabel}>{work.script}</Fact>}

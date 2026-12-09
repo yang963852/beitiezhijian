@@ -212,6 +212,51 @@ describe("CataloguePage", () => {
     expect(await screen.findByText("该年代窗口暂无收录作品。")).toBeInTheDocument();
   });
 
+  it("waits for data and focuses the work whose interval contains the year", async () => {
+    const rangeWork = work(
+      "tang-range",
+      "tang",
+      "区间作品",
+      { kind: "range", start_year: 700, end_year: 750 },
+      { certainty: "range", range_start: 700, range_end: 750 }
+    );
+    const pointWork = work("tang-point", "tang", "同年作品", {
+      kind: "certain",
+      start_year: 740,
+      end_year: 740,
+    });
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    vi.stubGlobal("fetch", mockApi([rangeWork, pointWork], 2));
+
+    renderPage(["/chronology?year=730"]);
+
+    const focused = (await screen.findByText("区间作品")).closest("li");
+    expect(focused).not.toBeNull();
+    await waitFor(() => expect(focused).toHaveFocus());
+    expect(focused).toHaveAttribute("aria-current", "location");
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
+    expect(screen.getByText("同年作品").closest("li")).not.toHaveAttribute("aria-current");
+
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("tells the reader when the requested year is not on the current page", async () => {
+    const pointWork = work("tang-point", "tang", "同年作品", {
+      kind: "certain",
+      start_year: 740,
+      end_year: 740,
+    });
+    vi.stubGlobal("fetch", mockApi([pointWork], 1));
+
+    renderPage(["/chronology?year=730"]);
+
+    expect(await screen.findByText(/当前页未找到 730 年的作品/)).toBeInTheDocument();
+  });
+
   it("drops a non-positive year from the URL", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology?year=0&dynasty=tang"]);

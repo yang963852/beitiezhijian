@@ -140,3 +140,54 @@ npm run lint && npm run format:check && npm test && npm run build
 | 保留待考分组 | 「年代待考 / 仅朝代」子组测试 |
 | 第 501 条可达 | 分页组件 + API page 信封；T50 第 501 条测试 |
 | WebGL 禁用仍可用 | 列表不依赖 WebGL；T53 再验三维回退 |
+
+## T52 编年年份定位与跨页跳转
+
+### 改动
+
+- `frontend/src/lib/chronology.ts`：新增 `chronologyLocation(work)`。
+  - `certain`/`approximate` 且年份为正数 → `/chronology?year=Y`；
+  - 区间、仅朝代、待考、公元前（T15 §5.4 不支持负年份 URL 定位）→
+    `/chronology?dynasty=<id>`；
+  - 不把区间端点、朝代起止年或待考记录伪装成“确年”。
+- `frontend/src/pages/WorkDetailPage.tsx`：创作年代事实行增加编年入口链接，
+  文案区分「定位某年」与「查看该朝代」。
+- `frontend/src/pages/CataloguePage.tsx`：
+  - 年份定位时请求上限提高到 500，保证 ±25 年窗口内目标作品可定位；
+    URL 仍只保存 `year`。
+  - 数据就绪后按区间相交查找目标作品（区间作品保留跨度），滚动到视区中部
+    并聚焦该行；`scroll-mt-24` 避免被 sticky 导航遮挡；尊重
+    `prefers-reduced-motion`。
+  - 目标年份不在当前页时显示明确提示，不静默跳转或伪造位置。
+- `frontend/src/i18n/zh.ts`、`en.ts`：新增编年入口与年份缺失文案。
+- 测试：`chronology.test.ts` 的链接规则、`work-detail.test.tsx` 的年份/朝代
+  链接、`catalogue-page.test.tsx` 的区间命中、聚焦与缺失提示。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；27 个测试文件、255 项通过；build 通过
+```
+
+### 未验证
+
+- 真实浏览器中的 smooth scroll、焦点落点、sticky 导航遮挡与后退恢复未实机验证。
+- 真实语料中目标年份跨页、密集同年与区间跨窗口的定位效果未在持久库验证。
+- 公元前作品仅验证朝代链接，未验证 T10 是否应扩展负年份 URL（本任务不改契约）。
+
+### 风险与回滚
+
+- 详情页只新增链接，不改变日期文案；编年页只在有 `year` 时聚焦。
+- 回滚本任务提交即可；URL 仍是 T10 的 `year`/`dynasty`，无接口变更。
+
+### 验收对照
+
+| T52 条款 | 证据 |
+| --- | --- |
+| `/chronology?year=779` | T51 窗口换算 + 本任务定位测试 |
+| 确年用年份、仅朝代用朝代 | `chronologyLocation` 单测与详情页链接测试 |
+| 等数据就绪再定位 | `useEffect` 依赖查询结果；测试等待数据后断言聚焦 |
+| 不存在年份与历史返回 | 缺失提示测试；URL 由 `useListParams` 恢复 |
+| 焦点不被导航遮挡 | `scroll-mt-24` + `scrollIntoView({block:"center"})` |

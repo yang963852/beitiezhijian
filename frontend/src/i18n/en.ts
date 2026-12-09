@@ -135,6 +135,10 @@ export const enStrings: Strings = {
   chronologyTotal: (total) => `${total} works`,
   chronologyEmptyWindow: "No works are recorded in this year window.",
   chronologySearch: "Search chronology",
+  chronologyViewYear: (year) => `Locate ${year} in chronology`,
+  chronologyViewDynasty: "View this dynasty in chronology",
+  chronologyYearNotOnPage: (year) =>
+    `No work for ${year} on this page; page through or show all years.`,
 
   notesTitle: "Notes",
   notesHint: "Notes will be listed here by topic once they are published.",

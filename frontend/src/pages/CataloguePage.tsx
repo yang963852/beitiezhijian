@@ -9,7 +9,7 @@
  * - 复用 WorkCard 与共享 Pagination，不再用 surviving_object_count 断言原石。
  */
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
 import { useDynasties, useWorks } from "../api/queries";
@@ -33,6 +33,21 @@ function dynastyFallback(id: string): Dynasty {
   return { id, zh: id, en: id, start_year: 0, end_year: null, sort_order: 0 };
 }
 
+/** 作品的可比区间是否包含目标年份（闭区间；区间作品保留跨度）。 */
+function workContainsYear(work: WorkSummary, year: number): boolean {
+  const info = workChronology(work);
+  if (info.kind === "certain" || info.kind === "approximate") {
+    return info.anchorYear === year;
+  }
+  if (info.kind === "range") {
+    return (
+      (info.startYear === null || info.startYear <= year) &&
+      (info.endYear === null || info.endYear >= year)
+    );
+  }
+  return false;
+}
+
 export function CataloguePage() {
   const { t, locale } = useLocale();
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
@@ -41,6 +56,10 @@ export function CataloguePage() {
   const dynasty = values.dynasty ?? "";
   const q = values.q ?? "";
   const page = values.page ?? 1;
+
+  // 年份定位窗口通常远小于 100 件；用 500 上限保证目标作品在本页可定位，
+  // 超过 500 件的窗口仍可翻页（T15 分页上限）。
+  const limit = year !== undefined ? 500 : PAGE_LIMIT;
 
   // 文本编辑会话：首键 push 返回点，其后逐键 replace（与作品页一致）。
   const editPushed = useRef(false);
@@ -52,9 +71,9 @@ export function CataloguePage() {
       ...(q ? { q } : {}),
       ...windowParams,
       page,
-      limit: PAGE_LIMIT,
+      limit,
     }),
-    [dynasty, q, windowParams, page]
+    [dynasty, q, windowParams, page, limit]
   );
 
   const dynastiesQuery = useDynasties();
@@ -63,7 +82,7 @@ export function CataloguePage() {
   const dynasties = useMemo(() => dynastiesQuery.data ?? [], [dynastiesQuery.data]);
   const items = useMemo(() => worksQuery.data?.items ?? [], [worksQuery.data]);
   const total = worksQuery.data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
+  const totalPages = Math.max(1, Math.ceil(total / limit));
 
   // 服务端排序已保证同一朝代的作品连续；只做分组与待考拆分，不重排。
   const groups = useMemo<DynastyGroup[]>(() => {
@@ -85,6 +104,32 @@ export function CataloguePage() {
     }
     return result;
   }, [items, dynasties]);
+
+  // T52：等数据就绪后定位到目标年份；区间作品按区间相交命中。
+  const focusMatch = useMemo(() => {
+    if (year === undefined) return null;
+    return items.find((work) => workContainsYear(work, year)) ?? null;
+  }, [items, year]);
+
+  const focusElementRef = useRef<HTMLLIElement | null>(null);
+  const focusedWorkRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focusMatch) {
+      focusedWorkRef.current = null;
+      return;
+    }
+    if (focusedWorkRef.current === focusMatch.id) return;
+    focusedWorkRef.current = focusMatch.id;
+    const element = focusElementRef.current;
+    if (!element) return;
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // 滚动到可视区中部，并让键盘焦点落到作品行；sticky 导航不会遮挡。
+    element.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    element.focus({ preventScroll: true });
+  }, [focusMatch]);
 
   function goToPage(next: number) {
     const target = Math.min(Math.max(next, 1), totalPages);
@@ -165,6 +210,9 @@ export function CataloguePage() {
           className="mb-3 flex flex-wrap items-center gap-2 rounded-sm border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-[13px] text-ink-2"
         >
           <span>{t.chronologyYearFocus(year, CHRONOLOGY_WINDOW_RADIUS)}</span>
+          {worksQuery.data && items.length > 0 && !focusMatch && (
+            <span className="text-ink-3">{t.chronologyYearNotOnPage(year)}</span>
+          )}
           <button
             type="button"
             onClick={() => set({ year: undefined }, { history: "push" })}
@@ -217,11 +265,24 @@ export function CataloguePage() {
 
                 {works.length > 0 && (
                   <ol className="list-none p-0 m-0">
-                    {works.map((work) => (
-                      <li key={work.id}>
-                        <WorkCard work={work} locale={locale} showDate />
-                      </li>
-                    ))}
+                    {works.map((work) => {
+                      const isFocus = focusMatch?.id === work.id;
+                      return (
+                        <li
+                          key={work.id}
+                          ref={isFocus ? focusElementRef : undefined}
+                          tabIndex={isFocus ? -1 : undefined}
+                          aria-current={isFocus ? "location" : undefined}
+                          className={
+                            isFocus
+                              ? "scroll-mt-24 rounded-sm bg-accent-wash/60 focus:outline-none"
+                              : "scroll-mt-24"
+                          }
+                        >
+                          <WorkCard work={work} locale={locale} showDate />
+                        </li>
+                      );
+                    })}
                   </ol>
                 )}
 

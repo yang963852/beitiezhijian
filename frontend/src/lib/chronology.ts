@@ -58,6 +58,48 @@ function fromBlock(block: ChronologyBlock): WorkChronologyInfo {
  * 读取作品的编年信息：优先服务端派生块，缺失时按同一 T15 规则回退。
  * 不把 dynasty/unknown 放到虚构年份。
  */
+export interface ChronologyLocation {
+  /** 编年页链接：有确年/约年时带 year，否则用朝代定位。 */
+  to: string;
+  kind: "year" | "dynasty";
+  year: number | null;
+}
+
+/**
+ * 从作品生成编年页入口（T52）。
+ *
+ * - certain/approximate 且年份为正数：`/chronology?year=Y`；
+ * - 区间、仅朝代、待考、公元前（T15 §5.4 不支持负年份 URL 定位）：
+ *   `/chronology?dynasty=<id>`；
+ * - 不把区间端点或朝代起止年伪装成“确年”。
+ */
+export function chronologyLocation(work: {
+  chronology?: ChronologyBlock | null;
+  composition_date?: Record<string, unknown> | null;
+  dynasty_id?: string | null;
+}): ChronologyLocation | null {
+  const info = workChronology(work);
+  if (
+    (info.kind === "certain" || info.kind === "approximate") &&
+    info.anchorYear !== null &&
+    info.anchorYear > 0
+  ) {
+    return {
+      to: `/chronology?year=${info.anchorYear}`,
+      kind: "year",
+      year: info.anchorYear,
+    };
+  }
+  if (work.dynasty_id) {
+    return {
+      to: `/chronology?dynasty=${encodeURIComponent(work.dynasty_id)}`,
+      kind: "dynasty",
+      year: null,
+    };
+  }
+  return null;
+}
+
 export function workChronology(work: {
   chronology?: ChronologyBlock | null;
   composition_date?: Record<string, unknown> | null;

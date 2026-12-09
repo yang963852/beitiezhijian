@@ -136,6 +136,9 @@ export interface Strings {
   chronologyTotal: (total: number) => string;
   chronologyEmptyWindow: string;
   chronologySearch: string;
+  chronologyViewYear: (year: number) => string;
+  chronologyViewDynasty: string;
+  chronologyYearNotOnPage: (year: number) => string;
 
   notesTitle: string;
   notesHint: string;
@@ -288,6 +291,9 @@ export const zhStrings: Strings = {
   chronologyTotal: (total) => `共 ${total} 件`,
   chronologyEmptyWindow: "该年代窗口暂无收录作品。",
   chronologySearch: "搜索编年",
+  chronologyViewYear: (year) => `在编年中定位 ${year} 年`,
+  chronologyViewDynasty: "在编年中查看该朝代",
+  chronologyYearNotOnPage: (year) => `当前页未找到 ${year} 年的作品，可翻页或查看全部年代。`,
 
   notesTitle: "笔记",
   notesHint: "笔记内容按主题整理，开放后会在此列出。",
