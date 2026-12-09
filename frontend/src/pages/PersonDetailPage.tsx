@@ -76,6 +76,7 @@ export function PersonDetailPage() {
   const workLinks = person.work_links ?? [];
   const primaryWorks = workLinks.filter((link) => link.primary_attribution);
   const otherWorks = workLinks.filter((link) => !link.primary_attribution);
+  const roles = person.roles ?? [];
   const sources = person.sources ?? [];
   const objectLinks = person.object_links ?? [];
   const objectItems =
@@ -166,9 +167,9 @@ export function PersonDetailPage() {
           )}
         </Fact>
         <Fact term={t.personLifeLabel}>{lifeDates}</Fact>
-        {person.roles.length > 0 && (
+        {roles.length > 0 && (
           <Fact term={t.personRolesLabel}>
-            {person.roles.map((role) => labelOf(roleLabels, role)).join(" · ")}
+            {roles.map((role) => labelOf(roleLabels, role)).join(" · ")}
           </Fact>
         )}
       </dl>

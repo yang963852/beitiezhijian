@@ -7,6 +7,15 @@
 
 export type MarkdownUrlKind = "link" | "image";
 
+/** 反斜杠与控制字符：某些浏览器会把 `/\evil.example` 归一为协议相对地址。 */
+function hasUnsafePathChars(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (char === "\\" || code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /**
  * 允许 http/https 链接、同源根相对路径与页内 #fragment；
  * 图片只允许 https 与同源根相对路径（同源 http 仅用于本地开发）。
@@ -23,7 +32,9 @@ export function safeMarkdownUrl(
   if (!url) return null;
   if (url.startsWith("//")) return null;
   if (url.startsWith("#")) return kind === "link" ? url : null;
-  if (url.startsWith("/")) return url;
+  if (url.startsWith("/")) {
+    return hasUnsafePathChars(url) ? null : url;
+  }
 
   let parsed: URL;
   try {

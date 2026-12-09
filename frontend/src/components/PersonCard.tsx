@@ -39,11 +39,15 @@ export function PersonCard({
   const stateLabels = locale === "zh" ? calligrapherStatesZh : calligrapherStatesEn;
   const roleLabels = locale === "zh" ? attributionRolesZh : attributionRolesEn;
   const certaintyLabels = locale === "zh" ? certaintyZh : certaintyEn;
+  // 新字段带默认值；对旧缓存/旧后端响应也保持页面可用。
+  const roles = person.roles ?? [];
+  const worksPreview = person.works_preview ?? [];
+  const objectCount = person.attributed_object_count ?? 0;
 
   const meta: string[] = [];
   if (showDynasty && dynastyName) meta.push(dynastyName);
-  if (person.roles.length > 0) {
-    meta.push(person.roles.map((role) => labelOf(roleLabels, role)).join(" · "));
+  if (roles.length > 0) {
+    meta.push(roles.map((role) => labelOf(roleLabels, role)).join(" · "));
   }
 
   return (
@@ -73,11 +77,11 @@ export function PersonCard({
         <p className="mt-0.5 mb-0 font-kai text-[0.78rem] text-ink-3">{meta.join(" · ")}</p>
       )}
 
-      {person.works_preview.length > 0 && (
+      {worksPreview.length > 0 && (
         <div className="mt-1 font-kai text-[0.78rem] text-ink-3">
           <span className="text-ink-4">{t.personWorksPreviewLabel}：</span>
           <span className="inline-flex flex-wrap gap-x-2 gap-y-0.5">
-            {person.works_preview.map((work) => (
+            {worksPreview.map((work) => (
               <Link
                 key={work.id}
                 to={`/works/${work.id}`}
@@ -103,9 +107,9 @@ export function PersonCard({
         </div>
       )}
 
-      {person.works_preview.length === 0 && person.attributed_object_count > 0 && (
+      {worksPreview.length === 0 && objectCount > 0 && (
         <p className="mt-1 mb-0 font-kai text-[0.78rem] text-ink-3">
-          {t.personObjectCount(person.attributed_object_count)}
+          {t.personObjectCount(objectCount)}
         </p>
       )}
     </article>

@@ -13,7 +13,7 @@
 | `npm run lint` | 0 | 通过 |
 | `npm run format:check` | 0 | 通过 |
 | `npm test` | 0 | 44 个测试文件、368 项全部通过 |
-| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.54 kB（gzip 38.17 kB），`NotesPage` chunk 2.86 kB（gzip 1.35 kB） |
+| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.65 kB（gzip 38.21 kB），`NotesPage` chunk 2.86 kB（gzip 1.35 kB） |
 
 后端（`backend/.venv`，`DATABASE_URL` 指向不可达地址以确认跳过路径）：
 
@@ -95,7 +95,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T65 Markdown 笔记阅读页面
 
-- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.54 kB / 38.17 kB gzip，列表 chunk 2.86 kB / 1.35 kB gzip。
+- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.65 kB / 38.21 kB gzip，列表 chunk 2.86 kB / 1.35 kB gzip。
 - 安全边界：`skipHtml` 丢弃原始 HTML；不引入 `rehype-raw`；链接仅允许 http/https、同源根路径、页内 fragment；图片仅允许 https 与同源根路径；外链统一 `target=_blank` + `rel=noopener noreferrer` 并带 `↗` 外链标记；图片 `loading=lazy`、`decoding=async`；渲染异常回退转义纯文本。
 - 缺译与空正文使用不同文案；统一 404 复用详情页。
 - 证据：`frontend/tests/note-detail.test.tsx`（11 项，含 T17 §5.7 XSS/危险协议/图片向量）。
@@ -122,4 +122,4 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 ## 5. PR 与审批记录
 
 - 现有 PR：#1–#4 均已关闭（最新为 [#4 创建前端工程方案](https://github.com/yang963852/beitiezhijian/pull/4)）。本次 T57–T65 **未创建 PR**，`dev/wsl` 本地提交尚未推送。
-- 维护者在 2026-12-09 会话中批准：T58 采用单列 `life_dates` JSON 方案、T61 采用 T17 的 `visibility/published_at/summary_*` 方案、T65 采用 `react-markdown@10.1.0` 与协议白名单方案。T57/T59/T60/T62–T64 按 T16/T17 已确认决策实施。
+- 维护者在 2026-12-09 会话中指示实施 T57–T65，并批准：T58 采用单列 `life_dates` JSONB 方案、T61 采用 T17 的 `visibility/published_at/summary_*` 方案、T65 采用 `react-markdown@10.1.0` 与协议白名单方案。T57/T59/T60/T62–T64 按 T16/T17 已确认决策实施。

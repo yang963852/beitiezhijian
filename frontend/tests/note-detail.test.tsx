@@ -100,6 +100,7 @@ describe("safeMarkdownUrl", () => {
       "mailto:a@example.com",
       "tel:+100",
       "//evil.example/a",
+      "/\\evil.example/a",
     ]) {
       expect(safeMarkdownUrl(url, "link")).toBeNull();
     }
