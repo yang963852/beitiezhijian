@@ -281,6 +281,16 @@ export function usePlaceFilter(): { place?: string } | {}
 
 ---
 
+### 9.5 T27 实施记录（2026-12-09）
+
+- 工具落点 `S/lib/url-params.ts`：`readListParams` / `cleanListParams` / `isListParamsClean` / `compactParams` / `useListParams`，以及作品页 `WORKS_PARAM_SPEC` 与 `useSelectedPlace` / `usePlaceFilter`。
+- 清理行为：空值与非法值（枚举外、非正整数、`limit` 超出 1–500）在读取侧静默删除；未知参数按键序透传。清理用 `useEffect` + `replace` 写回，不用 layout effect——实测在首屏 layout 阶段调用路由导航会被丢弃，放到挂载后写入不影响首屏。
+- 历史行为：文本输入逐键 `replace`，失焦/回车 `push` 终态；下拉、碑/帖标签、清除筛选 `push`；任一筛选变化删除 `page`（翻页本身不触发）。
+- 作品页已接入：所有筛选从 URL 派生，查询键由 `compactParams` 去空并保持固定键序；`person`/`place`/`page`/`limit` 已透传给后端（后端在 T44 前会忽略未知查询参数）。
+- 测试：`tests/url-params.test.ts` 覆盖解析/清理/压缩；`tests/works-page.test.tsx` 覆盖中文与空格往返、组合条件、清空单项、后退恢复明确选择、输入不产生半截关键词、非法参数清理、换筛选清页码、`place` 双语义隔离。
+
+---
+
 ## 10. 风险与回滚
 
 | 风险 | 缓解 |

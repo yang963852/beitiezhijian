@@ -7,10 +7,16 @@
  * 数据流：URL search params → useWorks(params) → TanStack Query → FastAPI
  */
 
-import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
 import { useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
+import {
+  compactParams,
+  useListParams,
+  WORKS_PARAM_SPEC,
+  type WorksParams,
+} from "../lib/url-params";
 import { Empty, ErrorNotice, Loading } from "../components/ui";
 
 // CJK 数字用于目录行编号，超过二十条后回退为阿拉伯数字
@@ -39,25 +45,18 @@ const CJK_NUMS = [
 
 export function WorksPage() {
   const { t } = useLocale();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { values, set, pushCurrent } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
 
-  const dynasty = searchParams.get("dynasty") ?? "";
-  const category = searchParams.get("category") ?? "";
-  const q = searchParams.get("q") ?? "";
+  const dynasty = values.dynasty ?? "";
+  const category = values.category ?? "";
+  const q = values.q ?? "";
 
-  const params = useMemo(
-    () => ({ ...(dynasty && { dynasty }), ...(category && { category }), ...(q && { q }) }),
-    [dynasty, category, q]
-  );
+  // 文本输入逐键 replace；失焦时把最终态 push 成一条历史。
+  const qAtFocus = useRef(q);
+
+  const params = useMemo(() => compactParams(values), [values]);
   const dynastiesQuery = useDynasties();
   const query = useWorks(params);
-
-  function setFilter(key: "dynasty" | "category" | "q", value: string) {
-    const next = new URLSearchParams(searchParams);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setSearchParams(next, { replace: true });
-  }
 
   return (
     <div className="max-w-[920px] mx-auto">
@@ -72,7 +71,7 @@ export function WorksPage() {
           <button
             key={c}
             aria-pressed={category === c}
-            onClick={() => setFilter("category", category === c ? "" : c)}
+            onClick={() => set({ category: category === c ? undefined : c }, { history: "push" })}
             className={`min-h-[44px] px-[0.1rem] border-b-2 border-transparent font-zh font-medium text-[0.95rem] tracking-[0.12em] cursor-pointer transition-colors ${
               category === c
                 ? "border-accent text-accent font-semibold bg-transparent"
@@ -88,7 +87,7 @@ export function WorksPage() {
       <div className="flex flex-wrap gap-2 py-3 mb-2">
         <select
           value={dynasty}
-          onChange={(e) => setFilter("dynasty", e.target.value)}
+          onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
           aria-label={t.dynastyLabel}
           className="h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
         >
@@ -101,7 +100,16 @@ export function WorksPage() {
         </select>
         <input
           value={q}
-          onChange={(e) => setFilter("q", e.target.value)}
+          onChange={(e) => set({ q: e.target.value || undefined })}
+          onFocus={() => {
+            qAtFocus.current = q;
+          }}
+          onBlur={() => {
+            if (q !== qAtFocus.current) pushCurrent();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
           placeholder={t.searchWorks}
           aria-label={t.searchWorks}
           className="flex-1 min-w-0 h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
