@@ -8,6 +8,60 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { MapPage } from "../src/pages/MapPage";
 
+const detail = {
+  id: "p1",
+  name_zh: "西安碑林博物馆",
+  name_en: "Xi'an Beilin Museum",
+  kind: "institution",
+  province: "陕西",
+  city: "西安",
+  longitude: 108.95,
+  latitude: 34.23,
+  object_count: 2,
+  coords_state: "secondary",
+  objects: [
+    {
+      id: "o1",
+      work_id: "w1",
+      object_type: "rubbing",
+      title_zh: "曹全碑拓本",
+      survival_status: "surviving",
+      collection_kind: "collection-institution",
+      production_date: {},
+    },
+    {
+      id: "o2",
+      work_id: "w2",
+      object_type: "rubbing",
+      title_zh: "多宝塔碑拓本",
+      survival_status: "surviving",
+      collection_kind: "collection-institution",
+      production_date: {},
+    },
+  ],
+};
+
+const detailNoCoords = {
+  ...detail,
+  id: "p2",
+  name_zh: "无坐标遗址",
+  name_en: null,
+  longitude: null,
+  latitude: null,
+  coords_state: "unknown",
+  objects: [
+    {
+      id: "o3",
+      work_id: "w3",
+      object_type: "fragment",
+      title_zh: "残石拓片",
+      survival_status: "surviving",
+      collection_kind: "unknown",
+      production_date: {},
+    },
+  ],
+};
+
 const regions = {
   provinces: ["陕西"],
   cities: { 陕西: ["西安"] },
@@ -68,9 +122,21 @@ function renderPage(initialEntries: string[] = ["/"]) {
   );
 }
 
-function mockMapApi() {
+function mockMapApi(options: { detail404?: boolean } = {}) {
   return vi.fn((url: string) => {
     if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+    if (/\/api\/places\/[^?]+/.test(url)) {
+      if (options.detail404) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "place missing not found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      if (url.includes("/api/places/p2")) return Promise.resolve(jsonResponse(detailNoCoords));
+      return Promise.resolve(jsonResponse(detail));
+    }
     if (url.includes("/api/places")) return Promise.resolve(jsonResponse(places));
     return Promise.reject(new Error(`unexpected ${url}`));
   });
@@ -155,6 +221,79 @@ describe("MapPage layout", () => {
 
     await waitFor(() => {
       expect(new URLSearchParams(locationSearch()).get("city")).toBe("西安");
+    });
+  });
+
+  it("restores a selected place from a deep link and shows its holdings", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?place=p1"]);
+
+    expect(await screen.findByRole("heading", { name: "西安碑林博物馆" })).toBeInTheDocument();
+    expect(screen.getByText("曹全碑拓本")).toBeInTheDocument();
+    expect(screen.getByText("2 件实物")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "已选地点" })).toBeInTheDocument();
+  });
+
+  it("selects a place from the list, writes place to the URL and previews holdings", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage();
+
+    await screen.findByText("西安碑林博物馆");
+    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("place")).toBe("p1");
+      expect(screen.getByRole("region", { name: "已选地点" })).toBeInTheDocument();
+      expect(screen.getByText("曹全碑拓本")).toBeInTheDocument();
+    });
+  });
+
+  it("keeps the previous selection while a late response for A arrives after B", async () => {
+    let resolveP1: ((value: Response) => void) | undefined;
+    const delayedP1 = new Promise<Response>((resolve) => {
+      resolveP1 = resolve;
+    });
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+      if (url.includes("/api/places/p1")) return delayedP1;
+      if (url.includes("/api/places/p2")) return Promise.resolve(jsonResponse(detailNoCoords));
+      if (url.includes("/api/places")) return Promise.resolve(jsonResponse(places));
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    await screen.findByText("西安碑林博物馆");
+    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+    await userEvent.click(screen.getByRole("button", { name: /无坐标遗址/ }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "无坐标遗址" })).toBeInTheDocument();
+      expect(screen.getByText("残石拓片")).toBeInTheDocument();
+    });
+
+    resolveP1?.(
+      new Response(JSON.stringify(detail), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "无坐标遗址" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "西安碑林博物馆" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps the list usable for an invalid place id and lets the user close the preview", async () => {
+    vi.stubGlobal("fetch", mockMapApi({ detail404: true }));
+    renderPage(["/?place=missing"]);
+
+    expect(await screen.findByText("未找到该记录")).toBeInTheDocument();
+    expect(screen.getByText("西安碑林博物馆")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "关闭预览" }));
+
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("place")).toBeNull();
     });
   });
 });

@@ -11,9 +11,10 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AtlasMap } from "../features/map/AtlasMap";
 import { PlaceRow } from "../features/map/PlaceRow";
+import { PlacePreview } from "../features/map/PlacePreview";
 import { usePlaces, useRegions } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { labelOf, placeKindsEn, placeKindsZh } from "../lib/labels";
@@ -27,9 +28,13 @@ import { Empty, ErrorNotice, Loading } from "../components/ui";
 
 export function MapPage() {
   const { t, locale } = useLocale();
-  const navigate = useNavigate();
   const { values, set } = useListParams<PlacesParams>(PLACES_PARAM_SPEC);
   const [listOpen, setListOpen] = useState(true);
+  // 列表点选额外请求聚焦；标记点选只选中，不移动地图（T18/T39）。
+  const [focusRequest, setFocusRequest] = useState<{ placeId: string | null; nonce: number }>({
+    placeId: null,
+    nonce: 0,
+  });
 
   const q = values.q ?? "";
   const province = values.province ?? "";
@@ -63,6 +68,11 @@ export function MapPage() {
     set({ kind: (next || undefined) as PlacesParams["kind"] }, { history: "push" });
   }
 
+  function selectFromList(placeId: string) {
+    set({ place: placeId });
+    setFocusRequest((previous) => ({ placeId, nonce: previous.nonce + 1 }));
+  }
+
   const provinces = regionsQuery.data?.provinces ?? [];
   const cities = province ? (regionsQuery.data?.cities?.[province] ?? []) : [];
 
@@ -77,8 +87,10 @@ export function MapPage() {
         <AtlasMap
           places={places}
           selectedPlaceId={values.place ?? null}
+          focusPlaceId={focusRequest.placeId}
+          focusNonce={focusRequest.nonce}
           loading={query.isLoading}
-          onSelectPlace={(id) => navigate(`/places/${id}`)}
+          onSelectPlace={(id) => set({ place: id })}
         />
       </div>
 
@@ -186,6 +198,8 @@ export function MapPage() {
           )}
         </div>
 
+        <PlacePreview placeId={values.place ?? null} onClose={() => set({ place: undefined })} />
+
         <div
           id="place-list"
           className={`min-h-0 flex-1 px-3 pb-4 lg:overflow-y-auto ${
@@ -203,7 +217,12 @@ export function MapPage() {
           {places.length > 0 && (
             <div className="space-y-2">
               {places.map((place) => (
-                <PlaceRow key={place.id} place={place} selected={values.place === place.id} />
+                <PlaceRow
+                  key={place.id}
+                  place={place}
+                  selected={values.place === place.id}
+                  onSelect={selectFromList}
+                />
               ))}
             </div>
           )}

@@ -49,6 +49,8 @@ export const enStrings: Strings = {
   noCoordinatesLabel: "No coordinates",
   institutionVerifiedLabel: "Institution-verified",
   detailLabel: "Details",
+  selectedPlaceLabel: "Selected place",
+  closePreviewLabel: "Close preview",
   noPlaces: "No places match the filters.",
 
   worksTitle: "Works",

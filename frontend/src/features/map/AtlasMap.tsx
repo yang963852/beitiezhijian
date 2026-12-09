@@ -20,6 +20,8 @@ export function AtlasMap({
   selectedPlaceId,
   onSelectPlace,
   onViewChange,
+  focusPlaceId,
+  focusNonce,
   loading,
   configured = mapIsConfigured,
   adapterFactory = createTiandituAdapter,
@@ -28,6 +30,9 @@ export function AtlasMap({
   selectedPlaceId: string | null;
   onSelectPlace: (id: string) => void;
   onViewChange?: (bounds: MapBounds, reason: "user" | "program") => void;
+  /** 列表点选时请求聚焦的地点；marker 点选不传，避免地图无谓移动。 */
+  focusPlaceId?: string | null;
+  focusNonce?: number;
   loading: boolean;
   /** 测试或受控环境可覆盖；生产默认读取 VITE_TIANDITU_KEY。 */
   configured?: boolean;
@@ -135,11 +140,16 @@ export function AtlasMap({
     appliedMarkersRef.current = markers;
   }, [markers, status]);
 
-  // 选中变化：只更新高亮状态，移动视野由页面显式 focus（T39）。
+  // 选中变化：只更新高亮状态；列表点选通过 focusNonce 显式请求聚焦。
   useEffect(() => {
     if (status !== "ready" || !adapterRef.current) return;
     adapterRef.current.setSelected(selectedPlaceId);
   }, [selectedPlaceId, status]);
+
+  useEffect(() => {
+    if (status !== "ready" || !focusPlaceId || !adapterRef.current) return;
+    adapterRef.current.focus(focusPlaceId);
+  }, [focusPlaceId, focusNonce, status]);
 
   if (staticFailure?.code === "missing-coordinates") {
     return (

@@ -51,6 +51,8 @@ export interface Strings {
   noCoordinatesLabel: string;
   institutionVerifiedLabel: string;
   detailLabel: string;
+  selectedPlaceLabel: string;
+  closePreviewLabel: string;
   noPlaces: string;
 
   worksTitle: string;
@@ -165,6 +167,8 @@ export const zhStrings: Strings = {
   noCoordinatesLabel: "无坐标",
   institutionVerifiedLabel: "机构核实",
   detailLabel: "详情",
+  selectedPlaceLabel: "已选地点",
+  closePreviewLabel: "关闭预览",
   noPlaces: "没有符合条件的地点。",
 
   worksTitle: "碑帖作品",
