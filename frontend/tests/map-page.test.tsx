@@ -3,10 +3,15 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { MapPage } from "../src/pages/MapPage";
+
+const regions = {
+  provinces: ["陕西"],
+  cities: { 陕西: ["西安"] },
+};
 
 const places = [
   {
@@ -42,19 +47,39 @@ function jsonResponse(body: unknown) {
   });
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+}
+
+function renderPage(initialEntries: string[] = ["/"]) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
-        <MemoryRouter initialEntries={["/"]}>
+        <MemoryRouter initialEntries={initialEntries}>
           <MapPage />
+          <LocationProbe />
         </MemoryRouter>
       </LocaleProvider>
     </QueryClientProvider>
   );
+}
+
+function mockMapApi() {
+  return vi.fn((url: string) => {
+    if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+    if (url.includes("/api/places")) return Promise.resolve(jsonResponse(places));
+    return Promise.reject(new Error(`unexpected ${url}`));
+  });
+}
+
+function locationSearch(): string {
+  const text = screen.getByTestId("location").textContent ?? "";
+  const index = text.indexOf("?");
+  return index === -1 ? "" : text.slice(index + 1);
 }
 
 afterEach(() => {
@@ -64,13 +89,7 @@ afterEach(() => {
 
 describe("MapPage layout", () => {
   it("renders the map and list as two columns with a works entry", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) => {
-        if (url.includes("/api/places")) return Promise.resolve(jsonResponse(places));
-        return Promise.reject(new Error(`unexpected ${url}`));
-      })
-    );
+    vi.stubGlobal("fetch", mockMapApi());
     renderPage();
 
     expect(await screen.findByText("西安碑林博物馆")).toBeInTheDocument();
@@ -81,10 +100,7 @@ describe("MapPage layout", () => {
   });
 
   it("collapses and expands the list on narrow screens without losing the toggle", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(jsonResponse(places)))
-    );
+    vi.stubGlobal("fetch", mockMapApi());
     renderPage();
     await screen.findByText("西安碑林博物馆");
 
@@ -98,6 +114,47 @@ describe("MapPage layout", () => {
         "false"
       );
       expect(document.getElementById("place-list")?.className).toContain("hidden");
+    });
+  });
+
+  it("cascades province and city options and shows object counts", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
+
+    expect(await screen.findByText("西安碑林博物馆")).toBeInTheDocument();
+    expect(screen.getByLabelText("省份")).toHaveValue("陕西");
+    const citySelect = screen.getByLabelText("城市");
+    expect(citySelect).not.toBeDisabled();
+    expect(screen.getByRole("option", { name: "西安" })).toBeInTheDocument();
+    expect(screen.getByText(/12 件实物/)).toBeInTheDocument();
+    expect(screen.getByText("无坐标")).toBeInTheDocument();
+  });
+
+  it("clears the city when the province changes and keeps other filters", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?province=%E9%99%95%E8%A5%BF&city=%E8%A5%BF%E5%AE%89&q=%E7%A2%91"]);
+
+    await screen.findByText("西安碑林博物馆");
+    await userEvent.selectOptions(screen.getByLabelText("省份"), "");
+
+    await waitFor(() => {
+      const params = new URLSearchParams(locationSearch());
+      expect(params.get("province")).toBeNull();
+      expect(params.get("city")).toBeNull();
+      expect(params.get("q")).toBe("碑");
+      expect(screen.getByLabelText("城市")).toBeDisabled();
+    });
+  });
+
+  it("writes the selected city to the URL", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
+
+    await screen.findByText("西安碑林博物馆");
+    await userEvent.selectOptions(screen.getByLabelText("城市"), "西安");
+
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("city")).toBe("西安");
     });
   });
 });

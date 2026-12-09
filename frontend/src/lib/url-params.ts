@@ -187,6 +187,64 @@ export const WORKS_PARAM_SPEC: ParamSpec<WorksParams> = {
   limit: positiveIntCodec(1, 500),
 };
 
+/* ── 访碑页参数契约（T10 §3.1 / T14 §5） ───────────────────────────── */
+
+export type MapBounds = readonly [number, number, number, number];
+
+export interface PlacesParams {
+  province?: string;
+  city?: string;
+  kind?: "institution" | "historical-site" | "district" | "city" | "region";
+  q?: string;
+  /** 当前选中地点：仅 UI 状态，不进 API 查询键。 */
+  place?: string;
+  /** 视野矩形 west,south,east,north：只在“搜索此区域”确认后写入。 */
+  bounds?: MapBounds;
+}
+
+const boundsCodec: ParamCodec<MapBounds> = {
+  parse: (raw) => {
+    if (!raw) return undefined;
+    const parts = raw.split(",").map((part) => Number(part));
+    if (parts.length !== 4 || parts.some((value) => !Number.isFinite(value))) return undefined;
+    const [west, south, east, north] = parts as [number, number, number, number];
+    if (west < -180 || west > 180 || east < -180 || east > 180) return undefined;
+    if (south < -90 || south > 90 || north < -90 || north > 90) return undefined;
+    if (west > east || south > north) return undefined;
+    return [west, south, east, north] as const;
+  },
+  serialize: (value) => value.join(","),
+};
+
+export const PLACES_PARAM_SPEC: ParamSpec<PlacesParams> = {
+  province: stringCodec,
+  city: stringCodec,
+  kind: enumCodec(["institution", "historical-site", "district", "city", "region"] as const),
+  q: stringCodec,
+  place: stringCodec,
+  bounds: boundsCodec,
+};
+
+/**
+ * 访碑请求参数：排除纯 UI 的 place，把 bounds 拆成 T14 的四个命名参数。
+ * 键序固定，供 Query key 与 API URL 共用。
+ */
+export function placesQueryParams(values: PlacesParams): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  if (values.province) out.province = values.province;
+  if (values.city) out.city = values.city;
+  if (values.kind) out.kind = values.kind;
+  if (values.q) out.q = values.q;
+  if (values.bounds) {
+    const [west, south, east, north] = values.bounds;
+    out.west = west;
+    out.south = south;
+    out.east = east;
+    out.north = north;
+  }
+  return out;
+}
+
 /* ── 同名词的类型化隔离（T10 §9.4） ────────────────────────────────── */
 
 /** 访碑页专用：当前选中/聚焦的地点，仅 UI 状态，不进查询键。 */

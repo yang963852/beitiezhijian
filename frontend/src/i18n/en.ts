@@ -43,6 +43,12 @@ export const enStrings: Strings = {
   kindAll: "All kinds",
   provinceLabel: "Province",
   provinceAll: "All provinces",
+  cityLabel: "City",
+  cityAll: "All cities",
+  objectCountLabel: "objects",
+  noCoordinatesLabel: "No coordinates",
+  institutionVerifiedLabel: "Institution-verified",
+  detailLabel: "Details",
   noPlaces: "No places match the filters.",
 
   worksTitle: "Works",

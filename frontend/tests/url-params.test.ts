@@ -7,8 +7,11 @@ import {
   cleanListParams,
   compactParams,
   isListParamsClean,
+  PLACES_PARAM_SPEC,
+  placesQueryParams,
   readListParams,
   WORKS_PARAM_SPEC,
+  type PlacesParams,
   type WorksParams,
 } from "../src/lib/url-params";
 
@@ -54,5 +57,51 @@ describe("compactParams", () => {
   it("keeps spec order and drops undefined", () => {
     const values: WorksParams = { dynasty: "tang", category: "bei", page: 2 };
     expect(Object.keys(compactParams(values))).toEqual(["dynasty", "category", "page"]);
+  });
+});
+
+describe("PLACES_PARAM_SPEC", () => {
+  it("parses a valid bounds tuple and rejects invalid ones", () => {
+    const valid = readListParams<PlacesParams>(
+      params("bounds=108,30,110,35&place=p1"),
+      PLACES_PARAM_SPEC
+    );
+    expect(valid.bounds).toEqual([108, 30, 110, 35]);
+    expect(valid.place).toBe("p1");
+
+    for (const raw of [
+      "bounds=108,30,110",
+      "bounds=108,30,110,abc",
+      "bounds=181,30,110,35",
+      "bounds=110,30,108,35",
+      "bounds=108,36,110,35",
+    ]) {
+      expect(readListParams<PlacesParams>(params(raw), PLACES_PARAM_SPEC).bounds).toBeUndefined();
+    }
+  });
+
+  it("cleans invalid bounds while preserving other filters", () => {
+    const cleaned = cleanListParams<PlacesParams>(
+      params("province=%E9%99%95%E8%A5%BF&bounds=1,2,3&tag=keep"),
+      PLACES_PARAM_SPEC
+    );
+    expect(cleaned.toString()).toBe("province=%E9%99%95%E8%A5%BF&tag=keep");
+  });
+
+  it("builds API params without place and expands bounds", () => {
+    const result = placesQueryParams({
+      province: "陕西",
+      city: "西安",
+      place: "p1",
+      bounds: [108, 30, 110, 35],
+    });
+    expect(result).toEqual({
+      province: "陕西",
+      city: "西安",
+      west: 108,
+      south: 30,
+      east: 110,
+      north: 35,
+    });
   });
 });

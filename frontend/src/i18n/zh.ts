@@ -45,6 +45,12 @@ export interface Strings {
   kindAll: string;
   provinceLabel: string;
   provinceAll: string;
+  cityLabel: string;
+  cityAll: string;
+  objectCountLabel: string;
+  noCoordinatesLabel: string;
+  institutionVerifiedLabel: string;
+  detailLabel: string;
   noPlaces: string;
 
   worksTitle: string;
@@ -153,6 +159,12 @@ export const zhStrings: Strings = {
   kindAll: "全部类型",
   provinceLabel: "省份",
   provinceAll: "全部省份",
+  cityLabel: "城市",
+  cityAll: "全部城市",
+  objectCountLabel: "件实物",
+  noCoordinatesLabel: "无坐标",
+  institutionVerifiedLabel: "机构核实",
+  detailLabel: "详情",
   noPlaces: "没有符合条件的地点。",
 
   worksTitle: "碑帖作品",
