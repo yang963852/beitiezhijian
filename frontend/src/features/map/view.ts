@@ -10,8 +10,8 @@ export interface MapView {
 
 /** 单个标记时的缩放级别：能看清建筑而非国家 */
 const SINGLE_MARKER_ZOOM = 12;
-const MIN_ZOOM = 4;   // 最远视野（中国全国）
-const MAX_ZOOM = 12;  // 最近视野（建筑级）
+const MIN_ZOOM = 4; // 最远视野（中国全国）
+const MAX_ZOOM = 12; // 最近视野（建筑级）
 
 /**
  * 根据标记集合计算初始和"显示全部"的视野。

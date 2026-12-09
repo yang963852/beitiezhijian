@@ -63,5 +63,5 @@ export function labelOf(
   fallback?: string
 ): string {
   if (!value) return fallback ?? "—";
-  return dict[value] ?? value;  // 未找到映射时返回原始值
+  return dict[value] ?? value; // 未找到映射时返回原始值
 }
