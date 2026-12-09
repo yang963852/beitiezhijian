@@ -1,4 +1,5 @@
 import { LOAD_TIMEOUT_MS, TIANDITU_SCRIPT_URL } from "./config";
+import { clusterMarkers, MAX_CLUSTER_ZOOM } from "./cluster";
 import type {
   MapAdapter,
   MapBounds,
@@ -38,6 +39,7 @@ interface TiandituMap {
   removeEventListener?: (type: string, handler: () => void) => void;
   getBounds?: () => TiandituBoundsLike | null;
   getLngLatBounds?: () => TiandituBoundsLike | null;
+  getZoom?: () => number;
   destroy?: () => void;
 }
 
@@ -49,6 +51,8 @@ export interface TiandituNamespace {
   Map: new (container: HTMLElement | string) => TiandituMap;
   LngLat: new (longitude: number, latitude: number) => unknown;
   Marker: new (lnglat: unknown) => TiandituMarker;
+  /** 官方 4.0 若提供文字注记，用于显示簇计数；不存在时回退无文字簇标记。 */
+  Label?: new (options: { text: string; position: unknown }) => unknown;
 }
 
 export type TiandituSdkLoader = () => Promise<TiandituNamespace>;
@@ -256,6 +260,7 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
   let viewTimer: number | undefined;
   const markerPositions = new Map<string, unknown>();
   const movementListeners: (() => void)[] = [];
+  const zoomListeners: (() => void)[] = [];
 
   function emitViewChange(reason: "user" | "program") {
     if (!callbacks?.onViewChange || !map) return;
@@ -284,8 +289,27 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
     }, PROGRAMMATIC_REASON_TIMEOUT_MS);
   }
 
-  function addOverlays(list: MapMarker[]) {
+  function currentZoom(): number {
+    try {
+      const zoom = map?.getZoom?.();
+      return typeof zoom === "number" && Number.isFinite(zoom) ? zoom : 4;
+    } catch {
+      return 4;
+    }
+  }
+
+  function addPlaceMarker(mapInstance: TiandituMap, namespace: TiandituNamespace, item: MapMarker) {
+    const point = toProviderPosition(item.longitude, item.latitude);
+    const lnglat = new namespace.LngLat(point.longitude, point.latitude);
+    const marker = new namespace.Marker(lnglat);
+    marker.addEventListener("click", () => callbacks?.onMarkerClick(item.placeId));
+    mapInstance.addOverLay(marker);
+    markerPositions.set(item.placeId, lnglat);
+  }
+
+  function renderMarkers() {
     if (!map || !sdk) return;
+    const result = clusterMarkers(mounted, currentZoom());
     try {
       map.clearOverLays?.();
     } catch {
@@ -293,13 +317,27 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
     }
     markerPositions.clear();
 
-    for (const item of list) {
-      const point = toProviderPosition(item.longitude, item.latitude);
-      const lnglat = new sdk.LngLat(point.longitude, point.latitude);
+    for (const entry of result.entries) {
+      if (entry.kind === "place") {
+        addPlaceMarker(map, sdk, entry.marker);
+        continue;
+      }
+      const { cluster } = entry;
+      const lnglat = new sdk.LngLat(cluster.longitude, cluster.latitude);
       const marker = new sdk.Marker(lnglat);
-      marker.addEventListener("click", () => callbacks?.onMarkerClick(item.placeId));
+      marker.addEventListener("click", () => {
+        const nextZoom = Math.min(MAX_CLUSTER_ZOOM, currentZoom() + 2);
+        markProgrammaticMove();
+        map?.centerAndZoom(lnglat, nextZoom);
+      });
       map.addOverLay(marker);
-      markerPositions.set(item.placeId, lnglat);
+      if (sdk.Label) {
+        try {
+          map.addOverLay(new sdk.Label({ text: String(cluster.count), position: lnglat }));
+        } catch {
+          /* provider label is optional */
+        }
+      }
     }
   }
 
@@ -326,6 +364,15 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
         }
       }
 
+      // 缩放跨越聚合边界时重建标记层（T40）。
+      const zoomListener = () => renderMarkers();
+      zoomListeners.push(zoomListener);
+      try {
+        map.addEventListener?.("zoomend", zoomListener);
+      } catch {
+        /* provider events are best effort */
+      }
+
       // The provider measures its container once. A window resize, a font that
       // settles late, or a panel that grows would otherwise leave tiles loaded
       // for the old box. jsdom has no ResizeObserver, so this stays optional.
@@ -343,7 +390,7 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
       if (pendingMarkers.length > 0) {
         mounted = pendingMarkers;
         pendingMarkers = [];
-        addOverlays(mounted);
+        renderMarkers();
         const view = computeView(mounted);
         map.centerAndZoom(new sdk.LngLat(view.longitude, view.latitude), view.zoom);
       }
@@ -355,7 +402,7 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
         pendingMarkers = mounted;
         return;
       }
-      addOverlays(mounted);
+      renderMarkers();
     },
 
     setSelected(placeId: string | null) {
@@ -365,11 +412,17 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
     },
 
     focus(placeId: string, zoom?: number) {
-      const lnglat = markerPositions.get(placeId);
-      if (!map || !lnglat) return;
+      if (!map || !sdk) return;
+      const raw = mounted.find((item) => item.placeId === placeId);
+      const lnglat =
+        markerPositions.get(placeId) ?? (raw ? new sdk.LngLat(raw.longitude, raw.latitude) : null);
+      if (!lnglat) return;
       markProgrammaticMove();
       if (zoom !== undefined) {
         map.centerAndZoom(lnglat, zoom);
+      } else if (!markerPositions.has(placeId)) {
+        // 目标仍在簇内：放大到不再聚合的级别，使其成为独立标记。
+        map.centerAndZoom(lnglat, MAX_CLUSTER_ZOOM);
       } else if (map.panTo) {
         map.panTo(lnglat);
       } else {
@@ -405,6 +458,14 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
         }
       }
       movementListeners.length = 0;
+      for (const listener of zoomListeners) {
+        try {
+          map?.removeEventListener?.("zoomend", listener);
+        } catch {
+          /* provider cleanup is best effort */
+        }
+      }
+      zoomListeners.length = 0;
 
       observer?.disconnect();
       observer = null;

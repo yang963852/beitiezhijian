@@ -16,6 +16,10 @@ class FakeLngLat {
   ) {}
 }
 
+class FakeLabel {
+  constructor(public options: { text: string; position: unknown }) {}
+}
+
 class FakeMarker {
   handlers: (() => void)[] = [];
   addEventListener = vi.fn((type: string, handler: () => void) => {
@@ -24,19 +28,28 @@ class FakeMarker {
 }
 
 class FakeMap {
+  zoom = 4;
+  getZoom = vi.fn(() => this.zoom);
   centerAndZoom = vi.fn();
   addOverLay = vi.fn();
   clearOverLays = vi.fn();
   panTo = vi.fn();
   checkResize = vi.fn();
   destroy = vi.fn();
-  listeners = new Map<string, () => void>();
+  listeners = new Map<string, (() => void)[]>();
   addEventListener = vi.fn((type: string, handler: () => void) => {
-    this.listeners.set(type, handler);
+    const list = this.listeners.get(type) ?? [];
+    list.push(handler);
+    this.listeners.set(type, list);
   });
-  removeEventListener = vi.fn((type: string) => {
-    this.listeners.delete(type);
+  removeEventListener = vi.fn((type: string, handler: () => void) => {
+    const list = (this.listeners.get(type) ?? []).filter((item) => item !== handler);
+    if (list.length) this.listeners.set(type, list);
+    else this.listeners.delete(type);
   });
+  trigger = (type: string) => {
+    for (const handler of this.listeners.get(type) ?? []) handler();
+  };
   getBounds = vi.fn(() => ({
     getWest: () => 108,
     getSouth: () => 30,
@@ -63,6 +76,7 @@ function fakeSdk() {
     Map: CountingMapConstructor,
     LngLat: FakeLngLat,
     Marker: MarkerConstructor,
+    Label: FakeLabel,
   } as unknown as TiandituNamespace;
   return { sdk, map, markers, mapCalls: () => mapCalls };
 }
@@ -150,7 +164,7 @@ describe("setMarkers lifecycle", () => {
     });
     adapter.setMarkers([marker]);
 
-    map.listeners.get("moveend")?.();
+    map.trigger("moveend");
     vi.advanceTimersByTime(300);
     expect(onViewChange).toHaveBeenLastCalledWith(
       { west: 108, south: 30, east: 110, north: 35 },
@@ -158,7 +172,7 @@ describe("setMarkers lifecycle", () => {
     );
 
     adapter.focus("p1", 10);
-    map.listeners.get("zoomend")?.();
+    map.trigger("zoomend");
     vi.advanceTimersByTime(300);
     expect(onViewChange).toHaveBeenLastCalledWith(
       { west: 108, south: 30, east: 110, north: 35 },
@@ -166,6 +180,25 @@ describe("setMarkers lifecycle", () => {
     );
     adapter.destroy();
     vi.useRealTimers();
+  });
+});
+
+describe("clustering integration", () => {
+  it("renders one cluster at low zoom and individual markers at max zoom", async () => {
+    const { sdk, map, markers } = fakeSdk();
+    const adapter = createTiandituAdapter(vi.fn().mockResolvedValue(sdk));
+    await adapter.mount(document.createElement("div"), { onMarkerClick: () => {} });
+
+    adapter.setMarkers([marker, { ...marker, placeId: "p2" }, { ...marker, placeId: "p3" }]);
+    expect(markers).toHaveLength(1); // 一个簇标记
+    expect(map.addOverLay).toHaveBeenCalledWith(
+      expect.objectContaining({ options: expect.objectContaining({ text: "3" }) })
+    );
+
+    map.zoom = 12;
+    map.trigger("zoomend");
+    expect(markers).toHaveLength(4); // 簇 + 三个独立点
+    adapter.destroy();
   });
 });
 
