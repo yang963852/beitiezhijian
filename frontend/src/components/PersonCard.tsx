@@ -81,7 +81,10 @@ export function PersonCard({
 
       {worksPreview.length > 0 && (
         <div className="mt-1 font-kai text-[0.78rem] text-ink-3">
-          <span className="text-ink-4">{t.personWorksPreviewLabel}：</span>
+          <span className="text-ink-4">
+            {t.personWorksPreviewLabel}
+            {t.labelSeparator}
+          </span>
           <span className="inline-flex flex-wrap gap-x-2 gap-y-0.5">
             {worksPreview.map((work) => (
               <Link

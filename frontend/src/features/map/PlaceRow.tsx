@@ -47,9 +47,7 @@ export function PlaceRow({
       </span>
 
       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-3">
-        <span className="font-kai">
-          {place.object_count} {t.objectCountLabel}
-        </span>
+        <span className="font-kai">{t.objectCountLabel(place.object_count)}</span>
         {hasCoords ? (
           <>
             {showCoords && (

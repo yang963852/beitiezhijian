@@ -149,7 +149,9 @@ export function PersonDetailPage() {
         )}
         {person.aliases.length > 0 && (
           <p className="mt-1 font-kai text-sm text-ink-3">
-            {t.personAliasLabel}：{person.aliases.join(" · ")}
+            {t.personAliasLabel}
+            {t.labelSeparator}
+            <span lang="zh-Hans">{person.aliases.join(" · ")}</span>
           </p>
         )}
       </header>
@@ -297,7 +299,8 @@ export function PersonDetailPage() {
                     <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
                   ))}
                 <span className="block text-ink-4">
-                  {t.accessedAtLabel}：
+                  {t.accessedAtLabel}
+                  {t.labelSeparator}
                   <time dateTime={source.accessed_at}>{source.accessed_at}</time>
                 </span>
               </li>

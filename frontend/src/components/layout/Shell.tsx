@@ -87,7 +87,7 @@ export function Shell() {
 
             <button
               type="button"
-              aria-label={`${t.themeLabel}：${theme === "dark" ? t.themeDark : t.themeLight}`}
+              aria-label={`${t.themeLabel}${t.labelSeparator}${theme === "dark" ? t.themeDark : t.themeLight}`}
               aria-pressed={theme === "dark"}
               title={theme === "dark" ? t.themeLight : t.themeDark}
               onClick={toggleTheme}

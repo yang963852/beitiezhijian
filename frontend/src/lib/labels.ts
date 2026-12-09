@@ -128,6 +128,21 @@ export const certaintyEn: Record<string, string> = {
   unknown: "Unknown",
 };
 
+// 考证陈述类型 → 中文标签（与 claims.kind CHECK 约束一致）。
+// 取值含义见 backend/app/models.py 的 claims 注释：文献报道 / 学术观点 / 编辑解读。
+export const claimKindsZh: Record<string, string> = {
+  "source-report": "文献报道",
+  "scholarly-opinion": "学术观点",
+  "editor-interpretation": "编辑解读",
+};
+
+// 考证陈述类型 → 英文标签
+export const claimKindsEn: Record<string, string> = {
+  "source-report": "Source report",
+  "scholarly-opinion": "Scholarly opinion",
+  "editor-interpretation": "Editorial interpretation",
+};
+
 // 实物类型 → 中文标签
 export const objectTypesZh: Record<string, string> = {
   "original-stele": "原碑",

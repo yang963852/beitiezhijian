@@ -15,6 +15,8 @@ import { Badge, BackLink, ErrorNotice, Fact, Loading, Section, Tag } from "../co
 import { MediaFigure } from "../components/MediaFigure";
 import { APPROVED_MEDIA_IDS } from "../config/media";
 import {
+  claimKindsEn,
+  claimKindsZh,
   collectionKindsEn,
   collectionKindsZh,
   labelOf,
@@ -23,6 +25,7 @@ import {
   survivalEn,
   survivalZh,
 } from "../lib/labels";
+import { missingTranslationLabel, pickLocalizedList, pickLocalizedText } from "../lib/localized";
 import { isSafeSourceUrl } from "../lib/url-safety";
 
 export function ObjectDetailPage() {
@@ -44,6 +47,22 @@ export function ObjectDetailPage() {
   const labels = locale === "zh" ? objectTypesZh : objectTypesEn;
   const survival = locale === "zh" ? survivalZh : survivalEn;
   const collectionKinds = locale === "zh" ? collectionKindsZh : collectionKindsEn;
+  const claimKinds = locale === "zh" ? claimKindsZh : claimKindsEn;
+
+  // 双语字段按界面语言选择；缺译回退另一语言并标注（T66）。
+  const collectionNote = pickLocalizedText(obj.collection_note_zh, obj.collection_note_en, locale);
+  const collectionNoteMissing = collectionNote
+    ? missingTranslationLabel(collectionNote.missing, t)
+    : null;
+  const notes = pickLocalizedList(obj.notes_zh, obj.notes_en, locale);
+  const notesMissing = notes ? missingTranslationLabel(notes.missing, t) : null;
+  const collectionPlaceName = obj.collection_place
+    ? locale === "zh"
+      ? obj.collection_place.name_zh
+      : (obj.collection_place.name_en ?? obj.collection_place.name_zh)
+    : null;
+  const collectionPlaceLang =
+    obj.collection_place && locale === "en" && obj.collection_place.name_en ? "en" : "zh-Hans";
 
   return (
     <article className="max-w-[920px] mx-auto">
@@ -85,9 +104,10 @@ export function ObjectDetailPage() {
             <span className="inline-flex flex-wrap items-center gap-1.5">
               <Link
                 to={`/places/${obj.collection_place.id}`}
+                lang={collectionPlaceLang}
                 className="text-accent no-underline hover:underline"
               >
-                {obj.collection_place.name_zh}
+                {collectionPlaceName}
               </Link>
               {obj.collection_place.coords_state === "institution" ? (
                 <Tag variant="ok">{t.institutionVerifiedLabel}</Tag>
@@ -120,8 +140,15 @@ export function ObjectDetailPage() {
       {obj.dimensions_note && (
         <p className="mt-2 font-kai text-xs text-ink-3">{obj.dimensions_note}</p>
       )}
-      {obj.collection_note_zh && (
-        <p className="mt-1 font-kai text-xs text-ink-3">{obj.collection_note_zh}</p>
+      {collectionNote && (
+        <p lang={collectionNote.lang} className="mt-1 font-kai text-xs text-ink-3">
+          {collectionNote.value}
+        </p>
+      )}
+      {collectionNoteMissing && (
+        <p className="mt-1">
+          <Tag variant="warn">{collectionNoteMissing}</Tag>
+        </p>
       )}
 
       {/* ── 图像（T49：权利依据 + 延迟加载 + 失败回退） ── */}
@@ -132,7 +159,9 @@ export function ObjectDetailPage() {
               key={media.id}
               media={media}
               approved={APPROVED_MEDIA_IDS.has(media.id)}
-              alt={`${obj.title_zh}${obj.media.length > 1 ? ` · ${index + 1}` : ""}`}
+              alt={`${locale === "en" && obj.title_en ? obj.title_en : obj.title_zh}${
+                obj.media.length > 1 ? ` · ${index + 1}` : ""
+              }`}
             />
           ))}
         </Section>
@@ -142,39 +171,54 @@ export function ObjectDetailPage() {
       {obj.provenance_events.length > 0 && (
         <Section title={t.eventsLabel}>
           <ol className="timeline list-none mt-3.5 p-0">
-            {obj.provenance_events.map((e) => (
-              <li
-                key={e.id}
-                className="timeline__item relative ml-[5px] py-0 pb-[18px] pl-[18px] border-l border-line last:pb-0 last:border-l-transparent"
-              >
-                <span className="timeline__marker absolute left-[-4px] top-[6px] w-[7px] h-[7px] rounded-full bg-accent" />
-                <span className="flex flex-wrap items-baseline gap-1">
-                  <span className="font-semibold text-[13.5px] tabular-nums">
-                    {e.short_label ?? e.type}
+            {obj.provenance_events.map((e) => {
+              // 事件摘要优先当前语言；short_label/place_wording 仍是中文原文。
+              const summary = pickLocalizedText(e.summary_zh, e.summary_en, locale);
+              const summaryMissing = summary ? missingTranslationLabel(summary.missing, t) : null;
+              return (
+                <li
+                  key={e.id}
+                  className="timeline__item relative ml-[5px] py-0 pb-[18px] pl-[18px] border-l border-line last:pb-0 last:border-l-transparent"
+                >
+                  <span className="timeline__marker absolute left-[-4px] top-[6px] w-[7px] h-[7px] rounded-full bg-accent" />
+                  <span className="flex flex-wrap items-baseline gap-1">
+                    <span lang="zh-Hans" className="font-semibold text-[13.5px] tabular-nums">
+                      {e.short_label ?? e.type}
+                    </span>
                   </span>
-                </span>
-                {(e.summary_zh ?? e.summary_en) && (
-                  <p className="mt-1.5 text-[14px] leading-[1.62] font-reading">
-                    {e.summary_zh ?? e.summary_en}
-                  </p>
-                )}
-                {(e.place_id || e.place_wording) && (
-                  <p className="mt-1 font-kai text-xs text-ink-3">
-                    {t.historicalPlaceLabel}：
-                    {e.place_id ? (
-                      <Link
-                        to={`/places/${e.place_id}`}
-                        className="text-accent no-underline hover:underline"
-                      >
-                        {e.place_wording ?? e.short_label ?? t.historicalPlaceLabel}
-                      </Link>
-                    ) : (
-                      e.place_wording
-                    )}
-                  </p>
-                )}
-              </li>
-            ))}
+                  {summary && (
+                    <p
+                      lang={summary.lang}
+                      className="mt-1.5 text-[14px] leading-[1.62] font-reading"
+                    >
+                      {summary.value}
+                    </p>
+                  )}
+                  {summaryMissing && (
+                    <p className="mt-1">
+                      <Tag variant="warn">{summaryMissing}</Tag>
+                    </p>
+                  )}
+                  {(e.place_id || e.place_wording) && (
+                    <p className="mt-1 font-kai text-xs text-ink-3">
+                      {t.historicalPlaceLabel}
+                      {t.labelSeparator}
+                      {e.place_id ? (
+                        <Link
+                          to={`/places/${e.place_id}`}
+                          lang="zh-Hans"
+                          className="text-accent no-underline hover:underline"
+                        >
+                          {e.place_wording ?? e.short_label ?? t.historicalPlaceLabel}
+                        </Link>
+                      ) : (
+                        <span lang="zh-Hans">{e.place_wording}</span>
+                      )}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </Section>
       )}
@@ -205,7 +249,7 @@ export function ObjectDetailPage() {
               <li key={c.id} className="border-l-2 border-line pl-3">
                 <p className="m-[3px_0] font-reading text-ink">{c.value}</p>
                 <span className="block mt-1 font-kai text-xs text-ink-3">
-                  [{c.kind}] · {c.locator}
+                  [{labelOf(claimKinds, c.kind, c.kind)}] · {c.locator}
                 </span>
               </li>
             ))}
@@ -214,14 +258,21 @@ export function ObjectDetailPage() {
       )}
 
       {/* ── 待考 ────────────────────────────────────────── */}
-      {obj.notes_zh.length > 0 && (
+      {notes && (
         <details className="mt-3.5">
           <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
             {t.notesLabel}
           </summary>
+          {notesMissing && (
+            <p className="mt-2">
+              <Tag variant="warn">{notesMissing}</Tag>
+            </p>
+          )}
           <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
-            {obj.notes_zh.map((n, i) => (
-              <li key={i}>{n}</li>
+            {notes.value.map((n, i) => (
+              <li key={i} lang={notes.lang}>
+                {n}
+              </li>
             ))}
           </ul>
         </details>

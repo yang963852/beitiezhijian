@@ -11,7 +11,7 @@
 
 import { useMemo, useRef } from "react";
 import { useDynasties, usePerson, usePlace, useWorks } from "../api/queries";
-import { useLocale } from "../i18n/use-locale";
+import { useLocale, type Locale } from "../i18n/use-locale";
 import {
   compactParams,
   useListParams,
@@ -46,7 +46,9 @@ const CJK_NUMS = [
   "二十",
 ];
 
-function catalogNumber(index: number): string {
+function catalogNumber(index: number, locale: Locale): string {
+  // 中文目录用汉字序号；英文界面用阿拉伯数字，避免在英文正文中出现汉字编号。
+  if (locale === "en") return String(index + 1);
   return CJK_NUMS[index] ?? String(index + 1);
 }
 
@@ -221,7 +223,7 @@ export function WorksPage() {
               <WorkCard
                 work={work}
                 locale={locale}
-                indexLabel={catalogNumber((page - 1) * limit + index)}
+                indexLabel={catalogNumber((page - 1) * limit + index, locale)}
               />
             </li>
           ))}

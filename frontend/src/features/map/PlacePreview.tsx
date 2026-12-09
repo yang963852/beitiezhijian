@@ -18,7 +18,7 @@ export function PlacePreview({
   placeId: string | null;
   onClose: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const query = usePlace(placeId ?? undefined);
 
   if (!placeId) return null;
@@ -81,9 +81,7 @@ export function PlacePreview({
       </div>
 
       <div className="mt-1 flex flex-wrap items-center gap-1.5 font-kai text-[12px] text-ink-3">
-        <span>
-          {place.object_count} {t.objectCountLabel}
-        </span>
+        <span>{t.objectCountLabel(place.object_count)}</span>
         {place.coords_state === "unknown" ? (
           <Tag variant="warn">{t.noCoordinatesLabel}</Tag>
         ) : place.coords_state === "institution" ? (
@@ -97,9 +95,15 @@ export function PlacePreview({
         <div className="mt-2">
           <p className="m-0 font-kai text-[11.5px] text-ink-4">{t.placeObjects}</p>
           <ul className="mt-1 list-none space-y-0.5 p-0 font-zh text-[13px] text-ink-2">
-            {place.objects.slice(0, 5).map((object) => (
-              <li key={object.id}>{object.title_zh}</li>
-            ))}
+            {place.objects.slice(0, 5).map((object) => {
+              // 中文专名保留；英文界面优先英文题名，缺译回退中文。
+              const title = locale === "en" && object.title_en ? object.title_en : object.title_zh;
+              return (
+                <li key={object.id} lang={title === object.title_zh ? "zh-Hans" : "en"}>
+                  {title}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

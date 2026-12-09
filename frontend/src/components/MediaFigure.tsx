@@ -64,18 +64,24 @@ export function MediaFigure({
       <figcaption className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1.5 text-ink-3 text-xs leading-[1.5]">
         {media.creator && (
           <span>
-            {t.mediaCreditLabel}：{media.creator}
+            {t.mediaCreditLabel}
+            {t.labelSeparator}
+            {media.creator}
           </span>
         )}
         {media.credit && media.credit !== media.creator && <span>{media.credit}</span>}
         {media.license && (
           <span>
-            {t.mediaLicenseLabel}：{media.license}
+            {t.mediaLicenseLabel}
+            {t.labelSeparator}
+            {media.license}
           </span>
         )}
         {media.acquired_at && (
           <span className="basis-full">
-            {t.mediaAcquiredLabel}：{media.acquired_at}
+            {t.mediaAcquiredLabel}
+            {t.labelSeparator}
+            {media.acquired_at}
           </span>
         )}
       </figcaption>

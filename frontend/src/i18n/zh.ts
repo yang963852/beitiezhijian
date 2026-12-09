@@ -11,6 +11,8 @@ export interface Strings {
   navLabel: string;
   colophon: string;
   localeLabel: string;
+  /** 标签与值之间的分隔符：中文用全角冒号，英文用 ":"。 */
+  labelSeparator: string;
   themeLabel: string;
   themeLight: string;
   themeDark: string;
@@ -47,7 +49,7 @@ export interface Strings {
   provinceAll: string;
   cityLabel: string;
   cityAll: string;
-  objectCountLabel: string;
+  objectCountLabel: (count: number) => string;
   noCoordinatesLabel: string;
   institutionVerifiedLabel: string;
   detailLabel: string;
@@ -202,6 +204,7 @@ export const zhStrings: Strings = {
   navLabel: "主导航",
   colophon: "碑帖之间 · 访碑",
   localeLabel: "界面语言",
+  labelSeparator: "：",
   themeLabel: "主题",
   themeLight: "浅色",
   themeDark: "深色",
@@ -238,7 +241,7 @@ export const zhStrings: Strings = {
   provinceAll: "全部省份",
   cityLabel: "城市",
   cityAll: "全部城市",
-  objectCountLabel: "件实物",
+  objectCountLabel: (count) => `${count} 件实物`,
   noCoordinatesLabel: "无坐标",
   institutionVerifiedLabel: "机构核实",
   detailLabel: "详情",

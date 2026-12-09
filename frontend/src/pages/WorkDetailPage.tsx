@@ -20,6 +20,8 @@ import {
   attributionRolesZh,
   certaintyEn,
   certaintyZh,
+  claimKindsEn,
+  claimKindsZh,
   collectionKindsEn,
   collectionKindsZh,
   labelOf,
@@ -28,6 +30,7 @@ import {
   survivalEn,
   survivalZh,
 } from "../lib/labels";
+import { missingTranslationLabel, pickLocalizedList, pickLocalizedText } from "../lib/localized";
 import { formatCompositionDate, formatCompositionDateDetail } from "../lib/dates";
 import { chronologyLocation, workChronology } from "../lib/chronology";
 import { isSafeSourceUrl } from "../lib/url-safety";
@@ -78,19 +81,16 @@ export function WorkDetailPage() {
     return null;
   })();
 
-  // 背景同样按界面语言回退：只有英文时也不能被吞掉。
-  const background = (() => {
-    const zh = work.background_zh?.trim();
-    const en = work.background_en?.trim();
-    if (locale === "zh") {
-      if (zh) return { text: zh, lang: "zh-Hans" as const };
-      if (en) return { text: en, lang: "en" as const };
-    } else {
-      if (en) return { text: en, lang: "en" as const };
-      if (zh) return { text: zh, lang: "zh-Hans" as const };
-    }
-    return null;
-  })();
+  // 背景同样按界面语言回退：只有英文时也不能被吞掉；缺译时明确标注。
+  const background = pickLocalizedText(work.background_zh, work.background_en, locale);
+  const backgroundMissing = background ? missingTranslationLabel(background.missing, t) : null;
+
+  // 编辑按语与待考同样优先当前语言；缺译回退另一语言并标注。
+  const reviewNote = pickLocalizedText(work.review_note_zh, work.review_note_en, locale);
+  const notes = pickLocalizedList(work.notes_zh, work.notes_en, locale);
+  const reviewMissing = reviewNote ? missingTranslationLabel(reviewNote.missing, t) : null;
+  const notesMissing = notes ? missingTranslationLabel(notes.missing, t) : null;
+  const reviewMissingLabel = reviewMissing ?? notesMissing;
 
   const dateText = formatCompositionDate(work.composition_date, locale);
   const dateDetail = formatCompositionDateDetail(work.composition_date, locale);
@@ -99,6 +99,7 @@ export function WorkDetailPage() {
   const chronologyInfo = workChronology(work);
 
   const roleLabels = locale === "zh" ? attributionRolesZh : attributionRolesEn;
+  const claimKindLabels = locale === "zh" ? claimKindsZh : claimKindsEn;
   const certaintyLabels = locale === "zh" ? certaintyZh : certaintyEn;
   const objectTypeLabels = locale === "zh" ? objectTypesZh : objectTypesEn;
   const survivalLabels = locale === "zh" ? survivalZh : survivalEn;
@@ -154,8 +155,13 @@ export function WorkDetailPage() {
             lang={background.lang}
             className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]"
           >
-            {background.text}
+            {background.value}
           </p>
+          {backgroundMissing && (
+            <p className="mt-2">
+              <Tag variant="warn">{backgroundMissing}</Tag>
+            </p>
+          )}
         </Section>
       )}
 
@@ -234,7 +240,7 @@ export function WorkDetailPage() {
               <li key={c.id} className="border-l-2 border-line pl-3">
                 <p className="m-[3px_0] font-reading text-ink">{c.value}</p>
                 <span className="block mt-1 font-kai text-xs text-ink-3">
-                  [{c.kind}] · {c.voice ?? "—"} · {c.locator}
+                  [{labelOf(claimKindLabels, c.kind, c.kind)}] · {c.voice ?? "—"} · {c.locator}
                 </span>
               </li>
             ))}
@@ -255,11 +261,17 @@ export function WorkDetailPage() {
           <ul className="list-none mt-2 p-0 grid gap-1">
             {objectsQuery.data.map((object) => {
               const collectionKind = labelOf(collectionKindLabels, object.collection_kind);
+              // 现藏地名按界面语言选择；缺英文名时保留中文专名。
+              const collectionPlaceName = object.collection_place
+                ? locale === "zh"
+                  ? object.collection_place.name_zh
+                  : (object.collection_place.name_en ?? object.collection_place.name_zh)
+                : null;
               const meta = [
                 labelOf(objectTypeLabels, object.object_type),
                 labelOf(survivalLabels, object.survival_status),
-                object.collection_place
-                  ? t.filterChip(collectionKind, object.collection_place.name_zh)
+                collectionPlaceName
+                  ? t.filterChip(collectionKind, collectionPlaceName)
                   : collectionKind,
               ].filter(Boolean);
               return (
@@ -309,7 +321,8 @@ export function WorkDetailPage() {
                     <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
                   ))}
                 <span className="block text-ink-4">
-                  {t.accessedAtLabel}：
+                  {t.accessedAtLabel}
+                  {t.labelSeparator}
                   <time dateTime={source.accessed_at}>{source.accessed_at}</time>
                 </span>
               </li>
@@ -318,20 +331,30 @@ export function WorkDetailPage() {
         </Section>
       )}
 
-      {(work.review_note_zh || work.notes_zh.length > 0) && (
+      {(reviewNote || notes) && (
         <details className="mt-3.5">
           <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
             {t.reviewNoteLabel} / {t.notesLabel}
           </summary>
-          {work.review_note_zh && (
-            <p className="mt-2 text-sm text-ink-2 bg-accent-wash p-2.5 rounded-sm">
-              {work.review_note_zh}
+          {reviewMissingLabel && (
+            <p className="mt-2">
+              <Tag variant="warn">{reviewMissingLabel}</Tag>
             </p>
           )}
-          {work.notes_zh.length > 0 && (
+          {reviewNote && (
+            <p
+              lang={reviewNote.lang}
+              className="mt-2 text-sm text-ink-2 bg-accent-wash p-2.5 rounded-sm"
+            >
+              {reviewNote.value}
+            </p>
+          )}
+          {notes && (
             <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
-              {work.notes_zh.map((note, index) => (
-                <li key={index}>{note}</li>
+              {notes.value.map((note, index) => (
+                <li key={index} lang={notes.lang}>
+                  {note}
+                </li>
               ))}
             </ul>
           )}

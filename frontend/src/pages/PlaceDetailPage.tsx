@@ -27,6 +27,7 @@ import {
   survivalEn,
   survivalZh,
 } from "../lib/labels";
+import { missingTranslationLabel, pickLocalizedList } from "../lib/localized";
 import { isSafeSourceUrl } from "../lib/url-safety";
 
 /** coordinate_meta 的自由 JSON 值 → 可读文本；对象/数组保留 JSON 结构。 */
@@ -60,6 +61,9 @@ export function PlaceDetailPage() {
   const survival = locale === "zh" ? survivalZh : survivalEn;
   const collectionKinds = locale === "zh" ? collectionKindsZh : collectionKindsEn;
   const hasCoords = place.longitude !== null && place.latitude !== null;
+  // 地点待考优先当前语言；缺译回退另一语言并标注（T66）。
+  const notes = pickLocalizedList(place.notes_zh, place.notes_en, locale);
+  const notesMissing = notes ? missingTranslationLabel(notes.missing, t) : null;
   const stateTag =
     place.coords_state === "institution" ? (
       <Tag variant="ok">{t.institutionVerifiedLabel}</Tag>
@@ -102,7 +106,9 @@ export function PlaceDetailPage() {
         </div>
       ) : (
         <p className="mt-3 font-kai text-xs text-ink-3">
-          {t.coordinateLabel}：{t.noCoordinatesLabel}
+          {t.coordinateLabel}
+          {t.labelSeparator}
+          {t.noCoordinatesLabel}
         </p>
       )}
 
@@ -132,7 +138,9 @@ export function PlaceDetailPage() {
                 <p className="m-0 text-ink-4 text-[11.5px]">{t.coordinateMetaLabel}</p>
                 {Object.entries(place.coordinate_meta).map(([key, value]) => (
                   <p key={key} className="m-0 font-kai text-[12px] text-ink-3">
-                    <span className="text-ink-4">{key}</span>：{metaText(value)}
+                    <span className="text-ink-4">{key}</span>
+                    {t.labelSeparator}
+                    {metaText(value)}
                   </p>
                 ))}
               </div>
@@ -146,7 +154,11 @@ export function PlaceDetailPage() {
         <Fact term={t.kindLabel}>{labelOf(kinds, place.kind)}</Fact>
         {place.province && <Fact term={t.provinceLabel}>{place.province}</Fact>}
         {place.city && <Fact term={t.cityLabel}>{place.city}</Fact>}
-        {place.historical_name && <Fact term={t.historicalNameLabel}>{place.historical_name}</Fact>}
+        {place.historical_name && (
+          <Fact term={t.historicalNameLabel}>
+            <span lang="zh-Hans">{place.historical_name}</span>
+          </Fact>
+        )}
       </dl>
 
       {/* ── 馆藏实物 ────────────────────────────────────── */}
@@ -182,14 +194,21 @@ export function PlaceDetailPage() {
       </Section>
 
       {/* ── 待考 ────────────────────────────────────────── */}
-      {place.notes_zh.length > 0 && (
+      {notes && (
         <details className="mt-3.5">
           <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
             {t.notesLabel}
           </summary>
+          {notesMissing && (
+            <p className="mt-2">
+              <Tag variant="warn">{notesMissing}</Tag>
+            </p>
+          )}
           <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
-            {place.notes_zh.map((note, index) => (
-              <li key={index}>{note}</li>
+            {notes.value.map((note, index) => (
+              <li key={index} lang={notes.lang}>
+                {note}
+              </li>
             ))}
           </ul>
         </details>

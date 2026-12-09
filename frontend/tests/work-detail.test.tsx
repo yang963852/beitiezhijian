@@ -226,7 +226,8 @@ describe("WorkDetailPage", () => {
     renderPage("/works/w1", "en");
 
     expect(await screen.findByText("此碑立于东汉中平二年。")).toBeInTheDocument();
-    expect(screen.getByText("English translation unavailable")).toBeInTheDocument();
+    // 背景与导读都只有中文：两节各自显示缺译标签。
+    expect(screen.getAllByText("English translation unavailable")).toHaveLength(2);
   });
 
   it("marks bilingual attribution names with the correct language", async () => {
