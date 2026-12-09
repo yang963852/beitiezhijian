@@ -93,6 +93,7 @@ export interface Strings {
   accessedAtLabel: string;
   belongsToWorkLabel: string;
   viewOnMap: string;
+  relatedWorksLabel: string;
   historicalPlaceLabel: string;
   coordinateMetaLabel: string;
   placeObjectsHint: string;
@@ -238,6 +239,7 @@ export const zhStrings: Strings = {
   accessedAtLabel: "访问日期",
   belongsToWorkLabel: "所属作品",
   viewOnMap: "在地图中查看",
+  relatedWorksLabel: "查看该地点相关作品",
   historicalPlaceLabel: "历史流传地点",
   coordinateMetaLabel: "坐标元数据",
   placeObjectsHint: "仅列出与本地点关联的实物；每件实物的馆藏状态见行内标注。",

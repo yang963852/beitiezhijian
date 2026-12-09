@@ -106,6 +106,15 @@ export function PlaceDetailPage() {
         </p>
       )}
 
+      <p className="mt-3">
+        <Link
+          to={`/works?place=${place.id}`}
+          className="font-kai text-[13px] text-accent no-underline hover:underline"
+        >
+          {t.relatedWorksLabel} →
+        </Link>
+      </p>
+
       {/* ── 坐标元数据（溯源详情原样展示） ──────────────── */}
       {hasCoords && (
         <details className="mt-3 p-2.5 border border-line rounded-sm bg-surface-sunken">

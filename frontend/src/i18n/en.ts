@@ -91,6 +91,7 @@ export const enStrings: Strings = {
   accessedAtLabel: "Accessed",
   belongsToWorkLabel: "Work",
   viewOnMap: "View on map",
+  relatedWorksLabel: "Works associated with this place",
   historicalPlaceLabel: "Historical location",
   coordinateMetaLabel: "Coordinate metadata",
   placeObjectsHint:

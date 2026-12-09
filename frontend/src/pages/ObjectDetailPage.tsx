@@ -96,14 +96,15 @@ export function ObjectDetailPage() {
               ) : (
                 <Tag variant="warn">{t.noCoordinatesLabel}</Tag>
               )}
-              {obj.collection_place.coords_state !== "unknown" && (
-                <Link
-                  to={`/?place=${obj.collection_place.id}`}
-                  className="font-kai text-[12.5px] text-accent no-underline hover:underline"
-                >
-                  {t.viewOnMap} →
-                </Link>
-              )}
+              {obj.collection_place.coords_state !== "unknown" &&
+                obj.collection_kind !== "unknown" && (
+                  <Link
+                    to={`/?place=${obj.collection_place.id}`}
+                    className="font-kai text-[12.5px] text-accent no-underline hover:underline"
+                  >
+                    {t.viewOnMap} →
+                  </Link>
+                )}
             </span>
           </Fact>
         )}

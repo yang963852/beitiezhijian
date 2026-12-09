@@ -194,6 +194,18 @@ describe("ObjectDetailPage", () => {
     );
   });
 
+  it("does not offer a map link when the collection assertion is unknown", async () => {
+    vi.stubGlobal("fetch", mockApi({ ...objectDetail, collection_kind: "unknown" }));
+    renderPage();
+
+    expect(await screen.findByText("馆藏待考")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /在地图中查看/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "西安碑林博物馆" })).toHaveAttribute(
+      "href",
+      "/places/p1"
+    );
+  });
+
   it("renders no place or map link when there is no collection place", async () => {
     vi.stubGlobal("fetch", mockApi({ ...objectDetail, collection_place: null }));
     renderPage();

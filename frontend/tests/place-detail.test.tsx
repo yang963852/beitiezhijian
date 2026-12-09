@@ -119,6 +119,16 @@ describe("PlaceDetailPage", () => {
     expect(screen.queryByRole("link", { name: /在地图中查看/ })).not.toBeInTheDocument();
   });
 
+  it("links to the works search filtered by this place", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: /查看该地点相关作品/ })).toHaveAttribute(
+      "href",
+      "/works?place=p1"
+    );
+  });
+
   it("lists objects with type, survival and collection status", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();

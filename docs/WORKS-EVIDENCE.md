@@ -7,12 +7,13 @@
 
 ## 总体验证矩阵
 
+> 最终分支含审查修复提交（人物详情 JOIN、未知馆藏定位、地点作品入口），测试总数为 228。
 > 计数校正：T45/T46/T47/T48 任务提交信息中的测试数量为近似值（12→此前写 14、23→21、12→13、7→8）；此前提交中的证据文档与提交信息计数均以本文件与最终分支的实际运行结果为准。
 
 | 检查 | 本机结果 | 说明 |
 | --- | --- | --- |
 | 后端契约/无库测试 | `51 passed, 35 skipped` | 跳过均为 `tests/test_api.py` 的整模块数据库条件；不计为通过 |
-| 前端单元/页面测试 | `226 passed`（25 文件） | 全部使用 fetch mock；不替代真实 API/浏览器 |
+| 前端单元/页面测试 | `228 passed`（25 文件） | 全部使用 fetch mock；不替代真实 API/浏览器 |
 | ESLint / Prettier / `tsc` + Vite build | 通过 | Node 24.23.0（`.nvmrc`） |
 | OpenAPI/类型生成 | 已重新生成 | 由运行中的 FastAPI 规范生成，未手改 |
 | 真实 PostgreSQL 跨页/筛选/耗时 | **未验证** | 无测试库；6 项 T44 集成用例、T47/T48 语料用例均跳过 |
@@ -59,7 +60,7 @@
 (cd backend && DATABASE_URL='postgresql+psycopg://test:test@127.0.0.1:1/test' \
   .venv/bin/python -m pytest -q -rs)   # 51 passed, 35 skipped
 (cd frontend && source ~/.nvm/nvm.sh && nvm use 24 && \
-  npm test && npm run lint && npm run format:check && npm run build)  # 最终分支 226 passed；T44 提交时点 143 passed
+  npm test && npm run lint && npm run format:check && npm run build)  # 最终分支 228 passed；T44 提交时点 143 passed
 ```
 
 - `backend/tests/test_works_contract.py`（18 项，无需数据库）：双形态 OpenAPI、裸数组/信封、`LIMIT/OFFSET`、`EXISTS` 去重、count 查询覆盖全部筛选、T15 排序表达式（`json_typeof`/certainty/range/`COLLATE "C"`）、`sort=id`、批量统计、人物查询无 `DISTINCT`、查询次数。
@@ -165,7 +166,12 @@
   - 地图链接固定 `/?place=<id>`（T09 §5.1；AtlasMap 已有深链选中聚焦）。
 - `labels.ts`：`collectionKindsZh/En`；`survival` 补 `lost`。
 - 新增 `frontend/src/lib/url-safety.ts`（与 T47/T49 共用）。
-- `tests/object-detail.test.tsx`（7 项）、`tests/place-detail.test.tsx`（5 项）。
+- `tests/object-detail.test.tsx`（8 项）、`tests/place-detail.test.tsx`（6 项）；含审查修复新增的未知馆藏定位与地点作品入口用例。
+
+### 审查修复
+
+- `collection_kind="unknown"` 时不再生成地图链接：馆藏断言未知，不能借地点坐标暗示当前馆藏。
+- 地点页增加“查看该地点相关作品”链接（`/works?place=<id>`），让 T46 的地点筛选有可发现入口；书家筛选的入口仍属 T60。
 
 ### 未验证 / 已知限制
 
