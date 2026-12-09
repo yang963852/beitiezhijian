@@ -344,3 +344,67 @@ npm run lint && npm run format:check && npm test && npm run build
 | 可见面拾取，排除背面/遮挡 | `resolveTimelinePick` + 真实 raycast 测试 |
 | 唯一 ID 跳转 | faceIndex→workId 表；组件点击测试 |
 | 截图 | **未验证**（无浏览器/GPU） |
+
+## T55 圆柱旋转与二维视图切换
+
+### 改动
+
+- `frontend/src/features/chronology/gesture.ts`（新增）：纯指针状态机。
+  - 仅主指针、鼠标左键；`pending → dragging/ignored`；
+  - 总位移 ≤5px 视为点击（使用 pointerdown 起点），>5px 水平主导才旋转；
+  - 垂直主导交给页面滚动，不旋转；
+  - `pointercancel` / `lostpointercapture` 复位且保留当前角度，不锁死；
+  - 整宽对应一整圈，角度归一到 [-π, π)。
+- `frontend/src/features/chronology/Timeline3D.tsx`：
+  - 用 pointerdown/move/up/cancel/lostpointercapture 取代 click；
+  - 鼠标按下即捕获，触摸在水平拖动判定后捕获；pointerup 同时监听 window，
+    画布外释放也能复位；
+  - 拖动时同时更新场景组旋转与标签可见性，且只渲染一帧；
+  - 点击（≤5px）才做 raycast 并调用 `onSelectWork`；
+  - 新增 `onRotationChange` 回调（浏览态，页面不写 URL）。
+- `frontend/src/features/chronology/scene.ts`：canvas `touch-action: pan-y`、
+  `user-select:none`，保留纵向页面滚动。
+- `frontend/src/pages/CataloguePage.tsx`：三维容器 grab 光标；切换回二维时
+  同一 `year`/`dynasty` 窗口保留，T52 聚焦逻辑重新定位同一作品；
+  「返回二维列表」按钮可键盘访问。
+- `frontend/src/i18n/zh.ts`、`en.ts`：三维操作提示补充“拖动可旋转”。
+- 测试：`gesture.test.ts`（新增）、`timeline-3d-click.test.tsx` 扩展拖动/
+  取消/旋转回调、`catalogue-3d.test.tsx` 增加切回二维保留年份与焦点。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；36 个测试文件、307 项通过；build 通过
+# 三维 chunk 536,861 B / gzip -9 134,641 B（预算 180 kB）
+```
+
+测试覆盖：
+
+- 点击阈值（≤5px）、水平拖动旋转、垂直拖动不旋转、pointercancel 后可再次点击；
+- 非主指针/右键忽略、拖动中不接受第二指针、角度归一；
+- 组件层：点击选中、取消后仍可点击、拖动不跳转且触发 onRotationChange、
+  空白处不选中；
+- 页面层：三维 ↔ 二维切换后 URL 的 year 不变，列表重新聚焦同一作品。
+
+### 未验证
+
+- 真实鼠标/触摸手势、iOS/Android 页面滚动与 pointer capture 行为未真机验证。
+- 拖动后的可读性、标签避让的实际观感、惯性（明确不实现）未人工验收。
+- 无浏览器截图/录屏。
+
+### 风险与回滚
+
+- 手势冲突时关闭拖动、保留显式二维入口；`pointercancel`/窗口级 pointerup
+  防止锁死。
+- 回滚本任务提交即回到 T54 的仅点击版本；URL/数据契约不变。
+
+### 验收对照
+
+| T55 条款 | 证据 |
+| --- | --- |
+| 按下/移动/释放/取消，点击与拖动区分 | `gesture.ts` 单测 + 组件测试 |
+| 保留页面纵向滚动与退出入口 | `touch-action:pan-y`；返回二维按钮 |
+| 切换保留年代/作品，键盘可访问列表 | URL year/dynasty 不写不改；切回聚焦；按钮可达 |
+| 真实手势 | **未验证** |

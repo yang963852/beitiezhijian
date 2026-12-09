@@ -6,7 +6,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { ThemeProvider } from "../src/theme";
@@ -63,6 +63,16 @@ function mockApi(items: unknown[] = [work]) {
   });
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.search}</output>;
+}
+
+function param(name: string): string | null {
+  const text = screen.getByTestId("location").textContent ?? "";
+  return new URLSearchParams(text).get(name);
+}
+
 function renderPage(initialEntries: string[]) {
   localStorage.setItem("beitie.locale", "zh");
   const queryClient = new QueryClient({
@@ -74,6 +84,7 @@ function renderPage(initialEntries: string[]) {
         <ThemeProvider>
           <MemoryRouter initialEntries={initialEntries}>
             <CataloguePage />
+            <LocationProbe />
           </MemoryRouter>
         </ThemeProvider>
       </LocaleProvider>
@@ -126,6 +137,28 @@ describe("CataloguePage 3D entry", () => {
     await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
 
     expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "618-907");
+  });
+
+  it("returns to the same year and focuses its work after leaving 3D", async () => {
+    const atYear = {
+      ...work,
+      chronology: { kind: "certain", start_year: 779, end_year: 779 },
+    };
+    vi.stubGlobal("fetch", mockApi([atYear]));
+    renderPage(["/chronology?year=779"]);
+
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+    await screen.findByTestId("timeline-stub");
+    await userEvent.click(screen.getByRole("button", { name: "二维列表" }));
+
+    await waitFor(() => {
+      expect(param("year")).toBe("779");
+      expect(screen.getByText("九成宫醴泉铭").closest("li")).toHaveAttribute(
+        "aria-current",
+        "location"
+      );
+    });
   });
 
   it("explains an open-ended dynasty instead of inventing an end year", async () => {

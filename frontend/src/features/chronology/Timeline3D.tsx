@@ -10,6 +10,14 @@ import { Raycaster, Vector2 } from "three";
 import type { Dynasty, WorkSummary } from "../../api/client";
 import type { Locale } from "../../i18n/use-locale";
 import type { Theme } from "../../theme/use-theme";
+import {
+  beginGesture,
+  cancelGesture,
+  createGesture,
+  endGesture,
+  moveGesture,
+  type GestureState,
+} from "./gesture";
 import type { MeasureText } from "./label-atlas";
 import { TimelineLabels } from "./labels";
 import { TimelineScene } from "./scene";
@@ -28,6 +36,8 @@ export interface Timeline3DProps {
   onReady?: () => void;
   onFailure?: (error: Error) => void;
   onSelectWork?: (workId: string) => void;
+  /** 旋转后的绝对角度（弧度）；页面不写 URL（T10/T19）。 */
+  onRotationChange?: (angle: number) => void;
   /** 测试注入 2D canvas；浏览器默认 document.createElement。 */
   createCanvas?: () => HTMLCanvasElement;
   /** 测试注入文字测量。 */
@@ -44,13 +54,14 @@ export function Timeline3D({
   onReady,
   onFailure,
   onSelectWork,
+  onRotationChange,
   createCanvas,
   measureText,
 }: Timeline3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<TimelineScene | null>(null);
   const labelsRef = useRef<TimelineLabels | null>(null);
-  const callbacks = useRef({ onReady, onFailure, onSelectWork });
+  const callbacks = useRef({ onReady, onFailure, onSelectWork, onRotationChange });
   const initial = useRef({
     window: timelineWindow,
     dynasties,
@@ -63,7 +74,7 @@ export function Timeline3D({
   // 在 effect 中更新 ref，避免渲染期间写 ref（react-hooks/refs）。
   // 这两个 effect 声明在挂载 effect 之前，首次挂载时先于场景创建执行。
   useEffect(() => {
-    callbacks.current = { onReady, onFailure, onSelectWork };
+    callbacks.current = { onReady, onFailure, onSelectWork, onRotationChange };
   });
   useEffect(() => {
     initial.current = {
@@ -125,22 +136,122 @@ export function Timeline3D({
 
     const raycaster = new Raycaster();
     const canvas = scene.renderer.domElement;
-    const handleClick = (event: MouseEvent) => {
+    let gesture: GestureState = createGesture();
+    let captured = false;
+
+    const pickAt = (clientX: number, clientY: number): string | null => {
       const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      scene!.camera.updateMatrixWorld(true);
+      scene!.cylinderGroup.updateMatrixWorld(true);
       const ndc = new Vector2(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, scene!.camera);
-      const workId = labels!.pick(raycaster, scene!.cylinderMesh);
-      if (workId) callbacks.current.onSelectWork?.(workId);
+      return labels!.pick(raycaster, scene!.cylinderMesh);
     };
-    canvas.addEventListener("click", handleClick);
+
+    const releaseCapture = (pointerId: number) => {
+      if (!captured) return;
+      captured = false;
+      try {
+        canvas.releasePointerCapture?.(pointerId);
+      } catch {
+        // 指针已失效时忽略；状态已复位。
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.isPrimary === false) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      gesture = beginGesture(gesture, {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        isPrimary: true,
+        button: event.button,
+      });
+      if (gesture.phase === "pending" && event.pointerType !== "touch") {
+        // 鼠标在按下时立即捕获，避免移出画布后丢失 pointerup。
+        try {
+          canvas.setPointerCapture?.(event.pointerId);
+          captured = true;
+        } catch {
+          captured = false;
+        }
+      }
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (gesture.pointerId === null || event.pointerId !== gesture.pointerId) {
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const width = rect.width > 0 ? rect.width : canvas.clientWidth || 1;
+      const result = moveGesture(gesture, {
+        x: event.clientX,
+        y: event.clientY,
+        width,
+      });
+      gesture = result.state;
+      if (result.capture && !captured) {
+        try {
+          canvas.setPointerCapture?.(event.pointerId);
+          captured = true;
+        } catch {
+          captured = false;
+        }
+      }
+      if (result.rotation !== null) {
+        scene!.setRotation(result.rotation);
+        labels!.setRotation(result.rotation);
+        scene!.render();
+        callbacks.current.onRotationChange?.(result.rotation);
+      }
+    };
+
+    const handlePointerUp = (event: PointerEvent) => {
+      if (gesture.pointerId === null || event.pointerId !== gesture.pointerId) {
+        return;
+      }
+      const result = endGesture(gesture);
+      gesture = result.state;
+      releaseCapture(event.pointerId);
+      if (result.click) {
+        const workId = pickAt(result.click.x, result.click.y);
+        if (workId) callbacks.current.onSelectWork?.(workId);
+      }
+    };
+
+    const handlePointerCancel = (event: PointerEvent) => {
+      if (gesture.pointerId !== null && event.pointerId === gesture.pointerId) {
+        gesture = cancelGesture(gesture);
+        releaseCapture(event.pointerId);
+      }
+    };
+
+    const handleLostCapture = () => {
+      gesture = cancelGesture(gesture);
+      captured = false;
+    };
+
+    canvas.addEventListener("pointerdown", handlePointerDown);
+    canvas.addEventListener("pointermove", handlePointerMove);
+    canvas.addEventListener("pointercancel", handlePointerCancel);
+    canvas.addEventListener("lostpointercapture", handleLostCapture);
+    // 指针在画布外释放时也要复位，避免手势锁死。
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
     callbacks.current.onReady?.();
 
     return () => {
-      canvas.removeEventListener("click", handleClick);
+      canvas.removeEventListener("pointerdown", handlePointerDown);
+      canvas.removeEventListener("pointermove", handlePointerMove);
+      canvas.removeEventListener("pointercancel", handlePointerCancel);
+      canvas.removeEventListener("lostpointercapture", handleLostCapture);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
       observer?.disconnect();
       window.removeEventListener("resize", resize);
       labels?.dispose();

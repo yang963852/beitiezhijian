@@ -153,7 +153,7 @@ export const enStrings: Strings = {
   chronology3DEarly: "Early",
   chronology3DLate: "Late",
   chronology3DCaption:
-    "Early years at the bottom, later at the top; switch to the list to read every work.",
+    "Early years at the bottom, later at the top; drag to rotate or switch to the list at any time.",
   chronology3DNoNumeric:
     "No works in this window can be placed on the axis; see the list for date-uncertain works.",
   chronology3DWorks: (numeric, total) => `${numeric} on the axis / ${total} in the window`,

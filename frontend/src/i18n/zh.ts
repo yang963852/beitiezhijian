@@ -319,7 +319,7 @@ export const zhStrings: Strings = {
   chronology3DError: (message) => `三维视图未能加载：${message}`,
   chronology3DEarly: "早",
   chronology3DLate: "晚",
-  chronology3DCaption: "早年在底部，晚年在顶部；可切换到二维列表阅读全部作品。",
+  chronology3DCaption: "早年在底部，晚年在顶部；拖动可旋转，也可随时切换到二维列表。",
   chronology3DNoNumeric: "该窗口没有可上轴的作品；年代待考作品见二维列表。",
   chronology3DWorks: (numeric, total) => `可上轴 ${numeric} 件 / 窗口内 ${total} 件`,
 

@@ -365,7 +365,7 @@ export function CataloguePage() {
             />
           ) : (
             <>
-              <div className="relative h-[min(70vh,640px)] min-h-[360px] overflow-hidden rounded-sm border border-line-soft bg-surface">
+              <div className="relative h-[min(70vh,640px)] min-h-[360px] cursor-grab overflow-hidden rounded-sm border border-line-soft bg-surface active:cursor-grabbing">
                 <Timeline3DBoundary
                   key={timelineAttempt}
                   fallback={

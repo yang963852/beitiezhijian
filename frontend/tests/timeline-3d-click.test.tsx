@@ -107,6 +107,7 @@ beforeEach(() => {
 describe("Timeline3D label selection", () => {
   it("calls onSelectWork with the unique work id when the label is clicked", async () => {
     const onSelectWork = vi.fn();
+    const onRotationChange = vi.fn();
     const onFailure = vi.fn();
     const { unmount } = render(
       <Timeline3D
@@ -117,6 +118,7 @@ describe("Timeline3D label selection", () => {
         theme="light"
         label="三维编年"
         onSelectWork={onSelectWork}
+        onRotationChange={onRotationChange}
         onFailure={onFailure}
         createCanvas={fakeCanvas}
         measureText={(text) => [...text].length * 20}
@@ -152,14 +154,47 @@ describe("Timeline3D label selection", () => {
     camera.updateMatrixWorld(true);
     const labelWorld = new Vector3(0, 0.08, 1.68).project(camera);
     const point = projectClick(labelWorld);
-    canvas.dispatchEvent(
-      new MouseEvent("click", { clientX: point.clientX, clientY: point.clientY, bubbles: true })
-    );
+    const firePointer = (type: string, clientX: number, clientY: number) => {
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX,
+          clientY,
+          bubbles: true,
+        })
+      );
+    };
 
+    // 点击（位移 ≤5px）→ 选中唯一 workId。
+    firePointer("pointerdown", point.clientX, point.clientY);
+    firePointer("pointerup", point.clientX, point.clientY);
     expect(onSelectWork).toHaveBeenCalledWith("w1");
 
+    // pointercancel 不锁死；随后仍可点击。
     onSelectWork.mockClear();
-    canvas.dispatchEvent(new MouseEvent("click", { clientX: 5, clientY: 5, bubbles: true }));
+    firePointer("pointerdown", point.clientX, point.clientY);
+    firePointer("pointercancel", point.clientX, point.clientY);
+    firePointer("pointerdown", point.clientX, point.clientY);
+    firePointer("pointerup", point.clientX, point.clientY);
+    expect(onSelectWork).toHaveBeenCalledWith("w1");
+
+    // 水平拖动只旋转，不触发详情跳转。
+    onSelectWork.mockClear();
+    firePointer("pointerdown", 400, 300);
+    firePointer("pointermove", 500, 300);
+    firePointer("pointerup", 500, 300);
+    expect(onSelectWork).not.toHaveBeenCalled();
+    expect(onRotationChange).toHaveBeenCalled();
+    expect(Math.abs(onRotationChange.mock.calls.at(-1)![0])).toBeGreaterThan(0);
+
+    // 空白处点击不触发。
+    onSelectWork.mockClear();
+    firePointer("pointerdown", 5, 5);
+    firePointer("pointerup", 5, 5);
     expect(onSelectWork).not.toHaveBeenCalled();
 
     unmount();

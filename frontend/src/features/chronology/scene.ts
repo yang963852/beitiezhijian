@@ -97,6 +97,9 @@ export class TimelineScene {
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
+    // 水平拖动由自定义手势处理；垂直手势保留页面滚动（T19 §5.1）。
+    this.renderer.domElement.style.touchAction = "pan-y";
+    this.renderer.domElement.style.userSelect = "none";
     this.renderer.domElement.setAttribute("aria-hidden", "true");
     this.container.appendChild(this.renderer.domElement);
 
