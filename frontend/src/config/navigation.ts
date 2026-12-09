@@ -1,8 +1,9 @@
 /**
- * 导航配置数据：报头三个入口的路由与文案键。
+ * 导航配置数据：四栏目（访碑、编年、书家、笔记）的路由与文案键。
  *
  * 数据与界面分离：Shell 不硬编码导航项，而是从此配置渲染。
- * 调整入口只需修改此文件，无需改动组件逻辑。
+ * `match` 决定栏目归属：详情页不在栏目路径下，也能高亮来源栏目。
+ * 路径匹配规则由 isNavItemActive 统一实现，保证全站只有一个当前项。
  *
  * labelKey 对应 Strings 接口中的字符串字段名（由 i18n 提供文案）。
  * 仅允许字符串字段，排除函数类型（如 loadError）。
@@ -16,16 +17,42 @@ export type StringKey = {
 }[keyof Strings];
 
 export interface NavItem {
-  /** 路由路径；"/" 为首页需 end */
+  /** 路由路径；"/" 为首页需精确匹配 */
   to: string;
-  /** 是否精确匹配（首页需要 end，避免高亮所有路径） */
+  /** 是否只精确匹配自身（首页） */
   end?: boolean;
+  /** 归属该栏目的路径前缀；"/" 只匹配首页本身 */
+  match: readonly string[];
   /** Strings 接口中的字符串字段名，如 "navMap" → t.navMap */
   labelKey: StringKey;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { to: "/", end: true, labelKey: "navMap" },
-  { to: "/catalogue", labelKey: "navCatalogue" },
-  { to: "/library", labelKey: "navNotes" },
+  {
+    to: "/",
+    end: true,
+    match: ["/", "/works", "/objects", "/places"],
+    labelKey: "navMap",
+  },
+  { to: "/chronology", match: ["/chronology"], labelKey: "navChronology" },
+  { to: "/persons", match: ["/persons"], labelKey: "navPersons" },
+  { to: "/notes", match: ["/notes"], labelKey: "navNotes" },
 ] as const;
+
+/**
+ * 路径是否属于某栏目：前缀匹配按路径段，避免 /notes-x 误命中 /notes。
+ * React Router 默认大小写不敏感，因此比较前统一转小写，保证当前项不丢。
+ */
+function matchesPrefix(pathname: string, prefix: string): boolean {
+  const path = pathname.toLowerCase();
+  const base = prefix.toLowerCase();
+  if (base === "/") return path === "/";
+  return path === base || path.startsWith(`${base}/`);
+}
+
+/** 当前路径命中的栏目；无匹配时返回 null（如未知路径）。 */
+export function activeNavItem(pathname: string): NavItem | null {
+  return (
+    NAV_ITEMS.find((item) => item.match.some((prefix) => matchesPrefix(pathname, prefix))) ?? null
+  );
+}

@@ -32,6 +32,15 @@ describe("api client", () => {
     expect(calledWith).toContain("q=");
   });
 
+  it("fetches region options", async () => {
+    const body = { provinces: ["陕西"], cities: { 陕西: ["西安"] } };
+    global.fetch = mockResponse(body);
+    await expect(api.regions()).resolves.toEqual(body);
+    expect(global.fetch).toHaveBeenCalledWith("/api/regions", {
+      headers: { Accept: "application/json" },
+    });
+  });
+
   it("throws ApiError with the backend detail on failure", async () => {
     global.fetch = mockResponse({ detail: "work abc not found" }, { status: 404 });
     await expect(api.work("abc")).rejects.toMatchObject({
@@ -52,5 +61,41 @@ describe("api client", () => {
       status: 422,
       message: "请求参数校验失败",
     });
+  });
+
+  it("converts a network rejection into a localized ApiError without a class name", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(api.dynasties()).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      message: "网络连接失败，请稍后重试。",
+    });
+  });
+
+  it("stringifies ApiError as its message only", async () => {
+    global.fetch = mockResponse({ detail: "work abc not found" }, { status: 404 });
+    const error = await api.work("abc").catch((err: unknown) => err);
+    expect(String(error)).toBe("work abc not found");
+    expect(String(error)).not.toContain("ApiError");
+  });
+
+  it("localizes the network error from the document language", async () => {
+    document.documentElement.lang = "en";
+    global.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(api.dynasties()).rejects.toMatchObject({
+      status: 0,
+      message: "Network request failed. Please try again.",
+    });
+    document.documentElement.lang = "zh-Hans";
+  });
+
+  it("localizes the validation error from the document language", async () => {
+    document.documentElement.lang = "en";
+    global.fetch = mockResponse({ detail: [{ msg: "bad input", loc: ["q"] }] }, { status: 422 });
+    await expect(api.works({ q: "" })).rejects.toMatchObject({
+      status: 422,
+      message: "Invalid request parameters",
+    });
+    document.documentElement.lang = "zh-Hans";
   });
 });

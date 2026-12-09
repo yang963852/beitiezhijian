@@ -38,8 +38,9 @@ from sqlalchemy import (
     String,        # 定长字符串
     Text,          # 长文本
     UniqueConstraint,  # 唯一约束
+    text,          # 原生 SQL 片段（T61 公开列表部分索引）
 )
-from sqlalchemy.dialects.postgresql import ARRAY  # PostgreSQL 数组类型
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB  # PostgreSQL 数组与 JSONB 类型
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column  # ORM 基类与声明式映射
 
 
@@ -274,6 +275,7 @@ class Place(Base):
             name="places_coordinates_complete_check",
         ),
         Index("ix_places_province", "province"),  # 按省份查询索引
+        Index("ix_places_city", "city"),  # 按城市查询索引（T31）
     )
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)          # 如 "place-xian-beilin-museum"
@@ -282,6 +284,9 @@ class Place(Base):
     historical_name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # 历史旧称
     kind: Mapped[str] = mapped_column(String(32), nullable=False)           # 地点类型
     province: Mapped[Optional[str]] = mapped_column(Text, nullable=True)    # 所属省份
+    # 所属城市（地级）：可空。只在有可追溯来源时填写，不得按地名推测；
+    # 未补齐语料前保持 NULL，接口视为"未知"。
+    city: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     longitude: Mapped[Optional[float]] = mapped_column(Numeric(10, 6), nullable=True)  # 经度
     latitude: Mapped[Optional[float]] = mapped_column(Numeric(10, 6), nullable=True)   # 纬度
     coordinate_meta: Mapped[Optional[dict]] = mapped_column(
@@ -364,6 +369,9 @@ class Person(Base):
     dynasty_source: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)  # 朝代判定依据
     zh: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 人物简介（中文）
     en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 人物简介（英文）
+    # T58：结构化生卒信息。JSONB 块只在有来源依据时填写，缺省 NULL，
+    # 页面显示“生卒待考”；不推断、不回填，唯一事实源仍是本列。
+    life_dates: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     notes_zh: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     notes_en: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
 
@@ -506,7 +514,12 @@ class Claim(Base):
 # 古代书论章节等阅读笔记，当前尚未接入核心业务（API 不暴露）。
 
 class Note(Base):
-    """阅读笔记表：古代书论章节等阅读笔记，当前尚未接入核心业务。"""
+    """阅读笔记表：古代书论章节等阅读笔记。
+
+    T61/T17 §3：公开状态与校对状态、排序号分离。visibility 默认 private，
+    published_at 是真实发布日期（不是 order），summary_* 由编辑提供；
+    旧记录升级后保持私有，不自动公开。
+    """
 
     __tablename__ = "notes"
     __table_args__ = (
@@ -517,6 +530,20 @@ class Note(Base):
         CheckConstraint(
             "state IN ('draft', 'reviewed')", name="notes_state_check"
         ),
+        CheckConstraint(
+            "visibility IN ('private', 'public')", name="notes_visibility_check"
+        ),
+        # 公开必须已校对且有真实日期；正文是否为空不阻止公开（T17 §3.1）。
+        CheckConstraint(
+            "visibility = 'private' OR (state = 'reviewed' AND published_at IS NOT NULL)",
+            name="notes_public_ready_check",
+        ),
+        Index(
+            "ix_notes_public_list",
+            "published_at",
+            "id",
+            postgresql_where=text("visibility = 'public' AND state = 'reviewed'"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)
@@ -524,10 +551,18 @@ class Note(Base):
     title_en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)   # 标题（英文）
     category: Mapped[str] = mapped_column(String(32), nullable=False)      # 笔记类别
     period: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)  # 所属时期
-    order: Mapped[int] = mapped_column(Integer, nullable=False)            # 排序序号
+    order: Mapped[int] = mapped_column(Integer, nullable=False)            # 排序序号（内部，不公开）
     state: Mapped[str] = mapped_column(String(16), nullable=False)          # 校对状态
-    zh: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 笔记正文（中文）
-    en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 笔记正文（英文）
+    visibility: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="private", server_default="private"
+    )  # 公开开关（T17 §3.1）：默认 private
+    published_at: Mapped[Optional[date]] = mapped_column(
+        Date, nullable=True
+    )  # 真实发布日期；不是 order
+    summary_zh: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # 编辑摘要（中文）
+    summary_en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # 编辑摘要（英文）
+    zh: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 笔记正文（中文，Markdown）
+    en: Mapped[Optional[str]] = mapped_column(Text, nullable=True)         # 笔记正文（英文，Markdown）
     people_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)  # 关联人物 ID
     works_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)   # 关联作品 ID
     objects_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list) # 关联实物 ID

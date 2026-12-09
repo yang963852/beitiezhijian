@@ -1,143 +1,200 @@
 /**
- * 笔记：按时代编次浏览历代书家。
+ * 书家图录（T59）：按时代编次浏览历代书家。
  *
- * 布局与编年一致：桌面多栏、移动单列；每朝代一个区段，
- * 书家行显示姓名与别号，点击进入书家详情。
- * 书家详情内的作品目录链接到作品页。
+ * 数据流：URL 参数 q / dynasty / scope / page → usePeople（默认 calligrapher）
+ *         → PersonSummary（含 works_preview）→ 按朝代分组 → PersonCard。
  *
- * 数据流：useDynasties() + usePeople() → 按朝代分组 → 渲染。
+ * 服务端已按“朝代 sort_order → 中文名 → ID”排序；本页只按返回顺序分组，
+ * 不重新排序。URL 是筛选的唯一来源，文本输入首键 push、其后 replace，
+ * 明确选择与翻页 push（T10 §4）。
  */
 
-import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useRef } from "react";
 import { useDynasties, usePeople } from "../api/queries";
+import type { PersonSummary } from "../api/client";
 import { useLocale } from "../i18n/use-locale";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { PERSONS_PARAM_SPEC, useListParams, type PersonsParams } from "../lib/url-params";
+import { PersonCard } from "../components/PersonCard";
+import { Pagination } from "../components/Pagination";
+import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
+
+const PAGE_LIMIT = 100;
+
+interface PersonGroup {
+  key: string;
+  dynastyName: string | null;
+  people: PersonSummary[];
+}
 
 export function LibraryPage() {
   const { t, locale } = useLocale();
-  const dynastiesQuery = useDynasties();
-  const peopleQuery = usePeople();
+  const { values, set } = useListParams<PersonsParams>(PERSONS_PARAM_SPEC);
 
-  /** 朝代 → 书家列表，按朝代 sort_order 排列 */
-  const grouped = useMemo(() => {
-    const people = peopleQuery.data ?? [];
-    const byDynasty = new Map<string, typeof people>();
-    for (const p of people) {
-      const key = p.dynasty_id ?? "__undated__";
-      const list = byDynasty.get(key);
-      if (list) list.push(p);
-      else byDynasty.set(key, [p]);
-    }
-    const order = new Map<string, number>();
-    for (const d of dynastiesQuery.data ?? []) order.set(d.id, d.sort_order);
-    const dated = (dynastiesQuery.data ?? [])
-      .filter((d) => byDynasty.has(d.id))
-      .map((d) => ({ dynasty: d, people: byDynasty.get(d.id)! }));
-    const undated = byDynasty.get("__undated__");
-    return {
-      groups: [...dated].sort(
-        (a, b) => (order.get(a.dynasty.id) ?? 0) - (order.get(b.dynasty.id) ?? 0)
-      ),
-      undated: undated ?? [],
+  const q = values.q ?? "";
+  const dynasty = values.dynasty ?? "";
+  // T59 默认书家图录；显式 ?scope=all 保留 T16 的全人物查询契约。
+  const scope = values.scope ?? "calligrapher";
+  const page = values.page ?? 1;
+
+  // 文本编辑会话：首键 push 一个返回点，其后逐键 replace。
+  const editPushed = useRef(false);
+
+  const params = useMemo(() => {
+    const out: Record<string, string | number> = {
+      scope,
+      page,
+      limit: PAGE_LIMIT,
     };
-  }, [dynastiesQuery.data, peopleQuery.data]);
+    if (q) out.q = q;
+    if (dynasty) out.dynasty = dynasty;
+    return out;
+  }, [q, dynasty, scope, page]);
 
-  if (dynastiesQuery.isError) {
-    return (
-      <ErrorNotice
-        message={String(dynastiesQuery.error)}
-        onRetry={() => dynastiesQuery.refetch()}
-      />
-    );
-  }
-  if (peopleQuery.isError) {
-    return (
-      <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
-    );
-  }
+  const dynastiesQuery = useDynasties();
+  const peopleQuery = usePeople(params);
 
-  const total = (peopleQuery.data ?? []).length;
+  const data = peopleQuery.data;
+  const total = data?.total ?? 0;
+  const totalPages = data?.paged ? Math.max(1, Math.ceil(total / PAGE_LIMIT)) : 1;
+
+  /** 按服务端顺序分组；未知朝代统一放入末尾“时代待考”。 */
+  const groups = useMemo<PersonGroup[]>(() => {
+    const items = data?.items ?? [];
+    const dynastyNames = new Map(
+      (dynastiesQuery.data ?? []).map((d) => [d.id, locale === "zh" ? d.zh : d.en])
+    );
+    const order: string[] = [];
+    const byDynasty = new Map<string, PersonSummary[]>();
+    for (const person of items) {
+      const key = person.dynasty_id ?? "__undated__";
+      const list = byDynasty.get(key);
+      if (list) {
+        list.push(person);
+      } else {
+        byDynasty.set(key, [person]);
+        order.push(key);
+      }
+    }
+    // 服务端已把无朝代人物排在最后；这里再兜底一次，避免分页/缓存顺序
+    // 异常时“时代待考”组跑到有朝代的组前面。
+    const orderedKeys = [
+      ...order.filter((key) => key !== "__undated__"),
+      ...(byDynasty.has("__undated__") ? ["__undated__"] : []),
+    ];
+    return orderedKeys.map((key) => ({
+      key,
+      dynastyName: key === "__undated__" ? null : (dynastyNames.get(key) ?? null),
+      people: byDynasty.get(key) ?? [],
+    }));
+  }, [data, dynastiesQuery.data, locale]);
+
+  function goToPage(next: number) {
+    const target = Math.min(Math.max(next, 1), totalPages);
+    // 第一页是默认值，URL 中省略 page。
+    set({ page: target <= 1 ? undefined : target }, { history: "push" });
+  }
 
   return (
     <div className="max-w-[920px] mx-auto">
       <header className="px-1 mb-4">
         <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
-          {t.notesTitle}
+          {t.personsTitle}
         </h1>
-        <p className="font-kai text-sm text-ink-3">{t.notesHint}</p>
+        <p className="font-kai text-sm text-ink-3 mb-1">{t.personsHint}</p>
+        {data && (
+          <p className="font-kai text-xs text-ink-4 mt-0">
+            {scope === "all" ? t.personsTotalAll(total) : t.personsTotal(total)}
+          </p>
+        )}
       </header>
 
-      {peopleQuery.isLoading || dynastiesQuery.isLoading ? <Loading /> : null}
+      {/* ── 朝代筛选 + 姓名检索 ───────────────────────────── */}
+      <div className="flex flex-wrap gap-2 py-3 mb-2">
+        <select
+          value={dynasty}
+          onChange={(event) =>
+            set({ dynasty: event.target.value || undefined }, { history: "push" })
+          }
+          aria-label={t.dynastyLabel}
+          className="min-h-[44px] lg:min-h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
+        >
+          <option value="">{t.dynastyAll}</option>
+          {dynastiesQuery.data?.map((d) => (
+            <option key={d.id} value={d.id}>
+              {locale === "zh" ? d.zh : d.en}
+            </option>
+          ))}
+        </select>
+        <input
+          value={q}
+          onChange={(event) => {
+            const next = event.target.value || undefined;
+            if (!editPushed.current) {
+              editPushed.current = true;
+              set({ q: next }, { history: "push" });
+            } else {
+              set({ q: next });
+            }
+          }}
+          onFocus={() => {
+            editPushed.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder={t.searchPersons}
+          aria-label={t.searchPersons}
+          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+        />
+      </div>
 
-      {total === 0 && !peopleQuery.isLoading && <Empty label={t.noPeople} />}
+      {peopleQuery.isLoading && <Loading />}
+      {peopleQuery.isError && (
+        <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
+      )}
+      {dynastiesQuery.isError && (
+        <ErrorNotice
+          message={String(dynastiesQuery.error)}
+          onRetry={() => dynastiesQuery.refetch()}
+        />
+      )}
+      {data && groups.length === 0 && page > 1 && total > 0 && (
+        <div role="status" className="py-3">
+          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
+            {t.backToFirstPage}
+          </Button>
+        </div>
+      )}
+      {!peopleQuery.isLoading && !peopleQuery.isError && total === 0 && (
+        <Empty label={t.noPeople} />
+      )}
 
-      {total > 0 && (
-        <nav className="grid gap-6" aria-label={t.notesTitle}>
-          {grouped.groups.map(({ dynasty, people }) => (
-            <section key={dynasty.id}>
+      {groups.length > 0 && (
+        <nav className="grid gap-6" aria-label={t.personsTitle}>
+          {groups.map((group) => (
+            <section key={group.key}>
               <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
-                {locale === "zh" ? dynasty.zh : dynasty.en}
-                <span className="ml-2 align-middle text-xs font-kai text-ink-4 border-0 bg-transparent">
-                  {people.length} {t.peopleCountLabel}
-                </span>
+                {group.key === "__undated__"
+                  ? t.periodUnknownLabel
+                  : (group.dynastyName ??
+                    (dynastiesQuery.isLoading ? t.loading : t.dynastyNameUnavailable))}
               </h2>
-              <ul className="list-none p-0 m-0 grid gap-1">
-                {people.map((p) => (
-                  <li key={p.id}>
-                    <Link
-                      to={`/person/${p.id}`}
-                      className="block py-[9px] px-1 border-b border-line-soft last:border-b-0 hover:bg-surface-hover rounded-sm transition-colors"
-                    >
-                      <span
-                        lang="zh-Hans"
-                        className="font-zh font-medium text-[15px] text-ink leading-[1.5] block"
-                      >
-                        {p.title_zh}
-                      </span>
-                      {p.aliases.length > 0 && (
-                        <span className="block mt-0.5 font-kai text-xs text-ink-3">
-                          {p.aliases.join(" · ")}
-                        </span>
-                      )}
-                    </Link>
+              <ul className="list-none p-0 m-0">
+                {group.people.map((person) => (
+                  <li key={person.id}>
+                    <PersonCard person={person} locale={locale} showDynasty={false} />
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-
-          {grouped.undated.length > 0 && (
-            <section>
-              <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
-                {locale === "zh" ? "时代待考" : "Period uncertain"}
-              </h2>
-              <ul className="list-none p-0 m-0 grid gap-1">
-                {grouped.undated.map((p) => (
-                  <li key={p.id}>
-                    <Link
-                      to={`/person/${p.id}`}
-                      className="block py-[9px] px-1 border-b border-line-soft last:border-b-0 hover:bg-surface-hover rounded-sm transition-colors"
-                    >
-                      <span
-                        lang="zh-Hans"
-                        className="font-zh font-medium text-[15px] text-ink leading-[1.5] block"
-                      >
-                        {p.title_zh}
-                      </span>
-                      {p.aliases.length > 0 && (
-                        <span className="block mt-0.5 font-kai text-xs text-ink-3">
-                          {p.aliases.join(" · ")}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </nav>
       )}
+
+      {data?.paged && <Pagination page={page} totalPages={totalPages} onChange={goToPage} />}
     </div>
   );
 }

@@ -8,11 +8,20 @@ export interface Strings {
   brand: string;
   navMap: string;
   navWorks: string;
+  navLabel: string;
   colophon: string;
   localeLabel: string;
+  /** 标签与值之间的分隔符：中文用全角冒号，英文用 ":"。 */
+  labelSeparator: string;
+  themeLabel: string;
+  themeLight: string;
+  themeDark: string;
+  settingsLabel: string;
   loading: string;
   empty: string;
   loadError: (message: string) => string;
+  routeLoadErrorTitle: string;
+  routeLoadError: string;
   backHome: string;
   retry: string;
   backToWorks: string;
@@ -21,11 +30,37 @@ export interface Strings {
 
   placesTitle: string;
   mapHint: string;
+  mapSelectHint: string;
+  mapLoading: string;
+  mapMissingKey: string;
+  mapMissingCoordinates: string;
+  mapNoCoordinatesHint: string;
+  mapMissingKeyHint: string;
+  mapScriptError: string;
+  mapTimeout: string;
+  mapSdkError: string;
+  mapAttribution: string;
+  showPlaces: string;
+  hidePlaces: string;
   searchPlaces: string;
   kindLabel: string;
   kindAll: string;
   provinceLabel: string;
   provinceAll: string;
+  cityLabel: string;
+  cityAll: string;
+  objectCountLabel: (count: number) => string;
+  noCoordinatesLabel: string;
+  institutionVerifiedLabel: string;
+  detailLabel: string;
+  selectedPlaceLabel: string;
+  closePreviewLabel: string;
+  locateMe: string;
+  locating: string;
+  locateFailed: string;
+  searchThisArea: string;
+  clearAreaSearch: string;
+  areaSearchActive: string;
   noPlaces: string;
 
   worksTitle: string;
@@ -36,16 +71,40 @@ export interface Strings {
   studyTie: string;
   searchWorks: string;
   noWorks: string;
+  pagePrevious: string;
+  pageNext: string;
+  pageStatus: (page: number, totalPages: number) => string;
+  emptyPage: string;
+  backToFirstPage: string;
+  filtersActiveLabel: string;
+  clearFilterFor: (label: string, value: string) => string;
+  filterChip: (label: string, value: string) => string;
 
   workTitle: string;
+  workDateLabel: string;
   backgroundLabel: string;
   guideLabel: string;
+  guideMissingEn: string;
+  guideMissingZh: string;
   scriptLabel: string;
   objectsLabel: string;
   survivingLabel: string;
   attributionLabel: string;
   claimsLabel: string;
   sourcesLabel: string;
+  accessedAtLabel: string;
+  belongsToWorkLabel: string;
+  viewOnMap: string;
+  relatedWorksLabel: string;
+  historicalPlaceLabel: string;
+  coordinateMetaLabel: string;
+  placeObjectsHint: string;
+  mediaNotApproved: string;
+  mediaNotPublic: string;
+  mediaLoadFailed: string;
+  mediaCreditLabel: string;
+  mediaLicenseLabel: string;
+  mediaAcquiredLabel: string;
   noObjects: string;
 
   placeObjects: string;
@@ -65,34 +124,96 @@ export interface Strings {
   mediaLabel: string;
 
   navCatalogue: string;
+  navChronology: string;
+  navPersons: string;
   navNotes: string;
 
   catalogueTitle: string;
   catalogueHint: string;
   dynastyCountLabel: string;
   noDynastyWorks: string;
+  chronologyYearFocus: (year: number, radius: number) => string;
+  chronologyClearYear: string;
+  chronologyPendingLabel: string;
+  chronologyTotal: (total: number) => string;
+  chronologySearch: string;
+  chronologyFilterYear: (year: number) => string;
+  chronologyPageCount: (count: number) => string;
+  chronologyViewYear: (year: number) => string;
+  chronologyViewApproximateYear: (year: number) => string;
+  chronologyViewDynasty: string;
+  chronologyYearNotOnPage: (year: number) => string;
+  chronologyViewModeLabel: string;
+  chronologyView2D: string;
+  chronologyView3D: string;
+  chronologyBackToList: string;
+  chronology3DNoWindow: string;
+  chronology3DOpenEnded: string;
+  chronology3DLoading: string;
+  chronology3DLabel: string;
+  chronology3DError: (message: string) => string;
+  chronology3DWebglUnavailable: string;
+  chronology3DContextLost: string;
+  chronology3DLowFps: string;
+  chronology3DEarly: string;
+  chronology3DLate: string;
+  chronology3DCaption: string;
+  chronology3DNoNumeric: string;
+  chronology3DWorks: (numeric: number, total: number) => string;
 
   notesTitle: string;
   notesHint: string;
+  searchNotes: string;
+  notesTotal: (total: number) => string;
+  noNotes: string;
+  noMatchingNotes: string;
+  noteNoBody: string;
+  noteMissingEn: string;
+  noteMissingZh: string;
+  personsTitle: string;
+  personsHint: string;
   peopleCountLabel: string;
+  searchPersons: string;
+  personsTotal: (total: number) => string;
+  personsTotalAll: (total: number) => string;
+  dynastyNameUnavailable: string;
+  personWorksPreviewLabel: string;
+  personObjectCount: (count: number) => string;
   noPeople: string;
 
   personTitle: string;
+  personRecordTitle: string;
+  draftLabel: string;
   personDynastyLabel: string;
   personAliasLabel: string;
+  personBioLabel: string;
+  personLifeLabel: string;
+  personRolesLabel: string;
+  personPrimaryWorksLabel: string;
+  personOtherWorksLabel: string;
+  personWorksEmpty: string;
   personWorksLabel: string;
   personObjectsLabel: string;
+  periodUnknownLabel: string;
 }
 
 export const zhStrings: Strings = {
   brand: "碑帖之间",
   navMap: "访碑",
   navWorks: "碑帖作品",
+  navLabel: "主导航",
   colophon: "碑帖之间 · 访碑",
   localeLabel: "界面语言",
+  labelSeparator: "：",
+  themeLabel: "主题",
+  themeLight: "浅色",
+  themeDark: "深色",
+  settingsLabel: "设置",
   loading: "加载中…",
   empty: "暂无内容。",
   loadError: (message) => `数据加载失败：${message}`,
+  routeLoadErrorTitle: "页面资源未能载入",
+  routeLoadError: "页面资源未能载入，重新载入后再试。",
   backHome: "返回地图",
   backToWorks: "作品列表",
   retry: "重新加载",
@@ -101,11 +222,37 @@ export const zhStrings: Strings = {
 
   placesTitle: "收藏地点",
   mapHint: "点击地图标记或列表查看馆藏实物。",
+  mapSelectHint: "点击左侧地点或地图标记查看馆藏实物。",
+  mapLoading: "地图加载中…",
+  mapMissingKey: "未配置地图密钥",
+  mapMissingCoordinates: "无坐标地点",
+  mapNoCoordinatesHint: "无坐标地点，地图不可用。",
+  mapMissingKeyHint: "未配置地图密钥，地点列表仍可浏览。",
+  mapScriptError: "地图脚本加载失败。",
+  mapTimeout: "地图服务响应超时。",
+  mapSdkError: "地图暂时不可用。",
+  mapAttribution: "天地图",
+  showPlaces: "展开地点列表",
+  hidePlaces: "收起地点列表",
   searchPlaces: "搜索地点",
   kindLabel: "地点类型",
   kindAll: "全部类型",
   provinceLabel: "省份",
   provinceAll: "全部省份",
+  cityLabel: "城市",
+  cityAll: "全部城市",
+  objectCountLabel: (count) => `${count} 件实物`,
+  noCoordinatesLabel: "无坐标",
+  institutionVerifiedLabel: "机构核实",
+  detailLabel: "详情",
+  selectedPlaceLabel: "已选地点",
+  closePreviewLabel: "关闭预览",
+  locateMe: "定位我的位置",
+  locating: "定位中…",
+  locateFailed: "无法获取位置，请手动选择省市。",
+  searchThisArea: "搜索此区域",
+  clearAreaSearch: "退出区域搜索",
+  areaSearchActive: "当前显示区域搜索结果",
   noPlaces: "没有符合条件的地点。",
 
   worksTitle: "碑帖作品",
@@ -116,16 +263,40 @@ export const zhStrings: Strings = {
   studyTie: "帖",
   searchWorks: "搜索作品",
   noWorks: "没有符合条件的作品。",
+  pagePrevious: "上一页",
+  pageNext: "下一页",
+  pageStatus: (page, totalPages) => `第 ${page} / ${totalPages} 页`,
+  emptyPage: "这一页没有结果。",
+  backToFirstPage: "回到第一页",
+  filtersActiveLabel: "当前筛选",
+  clearFilterFor: (label, value) => `清除${label}筛选：${value}`,
+  filterChip: (label, value) => `${label}：${value}`,
 
   workTitle: "作品",
+  workDateLabel: "创作年代",
   backgroundLabel: "作品背景",
   guideLabel: "导读",
+  guideMissingEn: "暂无英文译本",
+  guideMissingZh: "暂无中文文本",
   scriptLabel: "书体",
   objectsLabel: "传世实物",
   survivingLabel: "现存",
   attributionLabel: "撰书者",
   claimsLabel: "考证",
   sourcesLabel: "文献来源",
+  accessedAtLabel: "访问日期",
+  belongsToWorkLabel: "所属作品",
+  viewOnMap: "在地图中查看",
+  relatedWorksLabel: "查看该地点相关作品",
+  historicalPlaceLabel: "历史流传地点",
+  coordinateMetaLabel: "坐标元数据",
+  placeObjectsHint: "仅列出与本地点关联的实物；每件实物的馆藏状态见行内标注。",
+  mediaNotApproved: "图像尚未通过公开审核，暂不加载。",
+  mediaNotPublic: "未提供公开授权依据，暂不加载图像。",
+  mediaLoadFailed: "图像加载失败。",
+  mediaCreditLabel: "署名",
+  mediaLicenseLabel: "许可",
+  mediaAcquiredLabel: "获取日期",
   noObjects: "暂无实物记录。",
 
   placeObjects: "馆藏实物",
@@ -145,21 +316,75 @@ export const zhStrings: Strings = {
   mediaLabel: "图像",
 
   navCatalogue: "编年",
+  navChronology: "编年",
+  navPersons: "书家",
   navNotes: "笔记",
 
   catalogueTitle: "编年",
   catalogueHint: "按时代浏览全部碑帖作品，从先秦到当代。",
   dynastyCountLabel: "件",
   noDynastyWorks: "该朝代暂无作品记录。",
+  chronologyYearFocus: (year, radius) => `已定位到 ${year} 年，显示前后 ${radius} 年`,
+  chronologyClearYear: "查看全部年代",
+  chronologyPendingLabel: "年代待考 / 仅朝代",
+  chronologyTotal: (total) => `共 ${total} 件`,
+  chronologySearch: "搜索编年",
+  chronologyFilterYear: (year) => `年份：${year}`,
+  chronologyPageCount: (count) => `本页 ${count} 件`,
+  chronologyViewYear: (year) => `在编年中定位 ${year} 年`,
+  chronologyViewApproximateYear: (year) => `在编年中查看约 ${year} 年`,
+  chronologyViewDynasty: "在编年中查看该朝代",
+  chronologyYearNotOnPage: (year) => `当前页未找到 ${year} 年的作品，可翻页或查看全部年代。`,
+  chronologyViewModeLabel: "阅读方式",
+  chronologyView2D: "二维列表",
+  chronologyView3D: "三维视图",
+  chronologyBackToList: "返回二维列表",
+  chronology3DNoWindow: "请先选择朝代，或从作品详情按年份进入编年，再查看三维视图。",
+  chronology3DOpenEnded: "该朝代没有确定结束年，无法建立三维窗口；请从作品年份进入。",
+  chronology3DLoading: "正在加载三维编年…",
+  chronology3DLabel: "三维编年圆柱：早年在底部，晚年在顶部",
+  chronology3DError: (message) => `三维视图未能加载：${message}`,
+  chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，已使用二维列表。",
+  chronology3DContextLost: "三维上下文丢失，已回到二维列表；可手动重试。",
+  chronology3DLowFps: "三维帧率不足，已回到二维列表；可手动重试。",
+  chronology3DEarly: "早",
+  chronology3DLate: "晚",
+  chronology3DCaption: "早年在底部，晚年在顶部；拖动可旋转，也可随时切换到二维列表。",
+  chronology3DNoNumeric: "该窗口没有可上轴的作品；年代待考作品见二维列表。",
+  chronology3DWorks: (numeric, total) => `可上轴 ${numeric} 件 / 窗口内 ${total} 件`,
 
   notesTitle: "笔记",
-  notesHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
+  notesHint: "按发布时间阅读作者文章。",
+  searchNotes: "搜索笔记",
+  notesTotal: (total) => `共 ${total} 篇`,
+  noNotes: "暂无公开笔记。",
+  noMatchingNotes: "没有符合条件的笔记。",
+  noteNoBody: "暂无正文。",
+  noteMissingEn: "暂无英文译文",
+  noteMissingZh: "暂无中文正文",
+  personsTitle: "书家",
+  personsHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
   peopleCountLabel: "位书家",
+  searchPersons: "搜索书家",
+  personsTotal: (total) => `共 ${total} 位书家`,
+  personsTotalAll: (total) => `共 ${total} 位人物`,
+  dynastyNameUnavailable: "朝代名称暂不可用",
+  personWorksPreviewLabel: "署名作品",
+  personObjectCount: (count) => `另有 ${count} 件实物署名`,
   noPeople: "没有符合条件的书家。",
 
   personTitle: "书家",
+  personRecordTitle: "人物",
+  draftLabel: "草稿",
   personDynastyLabel: "所属时代",
   personAliasLabel: "别号",
+  personBioLabel: "简介",
+  personLifeLabel: "生卒",
+  personRolesLabel: "署名角色",
+  personPrimaryWorksLabel: "主要署名作品",
+  personOtherWorksLabel: "其他关联",
+  personWorksEmpty: "暂无作品记录。",
   personWorksLabel: "署名的作品",
   personObjectsLabel: "署名的实物",
+  periodUnknownLabel: "时代待考",
 };

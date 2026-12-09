@@ -1,1 +1,3138 @@
-{"openapi": "3.1.0", "info": {"title": "碑帖之间 API", "version": "1.0.0"}, "paths": {"/api/health": {"get": {"summary": "Health", "operationId": "health_api_health_get", "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"additionalProperties": true, "type": "object", "title": "Response Health Api Health Get"}}}}}}}, "/api/dynasties": {"get": {"summary": "List Dynasties", "operationId": "list_dynasties_api_dynasties_get", "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"items": {"$ref": "#/components/schemas/Dynasty"}, "type": "array", "title": "Response List Dynasties Api Dynasties Get"}}}}}}}, "/api/works": {"get": {"summary": "List Works", "operationId": "list_works_api_works_get", "parameters": [{"name": "dynasty", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dynasty"}}, {"name": "category", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string", "pattern": "^(bei|tie)$"}, {"type": "null"}], "title": "Category"}}, {"name": "q", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Q"}}, {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "maximum": 500, "minimum": 1, "default": 100, "title": "Limit"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/WorkSummary"}, "title": "Response List Works Api Works Get"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/works/{work_id}": {"get": {"summary": "Get Work", "operationId": "get_work_api_works__work_id__get", "parameters": [{"name": "work_id", "in": "path", "required": true, "schema": {"type": "string", "title": "Work Id"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkDetail"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/objects": {"get": {"summary": "List Objects", "operationId": "list_objects_api_objects_get", "parameters": [{"name": "work_id", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Work Id"}}, {"name": "object_type", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Object Type"}}, {"name": "place_id", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Place Id"}}, {"name": "survival", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Survival"}}, {"name": "q", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Q"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ObjectSummary"}, "title": "Response List Objects Api Objects Get"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/objects/{object_id}": {"get": {"summary": "Get Object", "operationId": "get_object_api_objects__object_id__get", "parameters": [{"name": "object_id", "in": "path", "required": true, "schema": {"type": "string", "title": "Object Id"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ObjectDetail"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/places": {"get": {"summary": "List Places", "operationId": "list_places_api_places_get", "parameters": [{"name": "province", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Province"}}, {"name": "kind", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Kind"}}, {"name": "q", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Q"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PlaceSummary"}, "title": "Response List Places Api Places Get"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/places/{place_id}": {"get": {"summary": "Get Place", "operationId": "get_place_api_places__place_id__get", "parameters": [{"name": "place_id", "in": "path", "required": true, "schema": {"type": "string", "title": "Place Id"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PlaceDetail"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/places/{place_id}/objects": {"get": {"summary": "Get Place Objects", "operationId": "get_place_objects_api_places__place_id__objects_get", "parameters": [{"name": "place_id", "in": "path", "required": true, "schema": {"type": "string", "title": "Place Id"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ObjectSummary"}, "title": "Response Get Place Objects Api Places  Place Id  Objects Get"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/sources/{source_id}": {"get": {"summary": "Get Source", "operationId": "get_source_api_sources__source_id__get", "parameters": [{"name": "source_id", "in": "path", "required": true, "schema": {"type": "string", "title": "Source Id"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Source"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/people": {"get": {"summary": "List People", "operationId": "list_people_api_people_get", "parameters": [{"name": "q", "in": "query", "required": false, "schema": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Q"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/PersonSummary"}, "title": "Response List People Api People Get"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/people/{person_id}": {"get": {"summary": "Get Person", "operationId": "get_person_api_people__person_id__get", "parameters": [{"name": "person_id", "in": "path", "required": true, "schema": {"type": "string", "title": "Person Id"}}], "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PersonDetail"}}}}, "422": {"description": "Validation Error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}}}}}}, "/api/stats": {"get": {"summary": "Stats", "operationId": "stats_api_stats_get", "responses": {"200": {"description": "Successful Response", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Stats"}}}}}}}}, "components": {"schemas": {"Attribution": {"properties": {"role": {"type": "string", "title": "Role"}, "name_zh": {"type": "string", "title": "Name Zh"}, "name_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Name En"}, "person_id": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Person Id"}, "certainty": {"type": "string", "title": "Certainty"}, "note_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Note Zh"}, "note_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Note En"}}, "type": "object", "required": ["role", "name_zh", "certainty"], "title": "Attribution"}, "Claim": {"properties": {"id": {"type": "string", "title": "Id"}, "kind": {"type": "string", "title": "Kind"}, "predicate": {"type": "string", "title": "Predicate"}, "value": {"type": "string", "title": "Value"}, "voice": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Voice"}, "person_id": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Person Id"}, "stance": {"type": "string", "title": "Stance"}, "certainty": {"type": "string", "title": "Certainty"}, "locator": {"type": "string", "title": "Locator"}, "note_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Note Zh"}, "note_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Note En"}, "sources": {"items": {"$ref": "#/components/schemas/Source"}, "type": "array", "title": "Sources", "default": []}}, "type": "object", "required": ["id", "kind", "predicate", "value", "stance", "certainty", "locator"], "title": "Claim"}, "Dynasty": {"properties": {"id": {"type": "string", "title": "Id"}, "zh": {"type": "string", "title": "Zh"}, "en": {"type": "string", "title": "En"}, "start_year": {"type": "integer", "title": "Start Year"}, "end_year": {"anyOf": [{"type": "integer"}, {"type": "null"}], "title": "End Year"}, "sort_order": {"type": "integer", "title": "Sort Order"}}, "type": "object", "required": ["id", "zh", "en", "start_year", "sort_order"], "title": "Dynasty"}, "HTTPValidationError": {"properties": {"detail": {"items": {"$ref": "#/components/schemas/ValidationError"}, "type": "array", "title": "Detail"}}, "type": "object", "title": "HTTPValidationError"}, "Media": {"properties": {"id": {"type": "string", "title": "Id"}, "asset_path_or_url": {"type": "string", "title": "Asset Path Or Url"}, "width": {"anyOf": [{"type": "integer"}, {"type": "null"}], "title": "Width"}, "height": {"anyOf": [{"type": "integer"}, {"type": "null"}], "title": "Height"}, "creator": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Creator"}, "license": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "License"}, "credit": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Credit"}, "rights_evidence": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Rights Evidence"}, "acquired_at": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Acquired At"}}, "type": "object", "required": ["id", "asset_path_or_url"], "title": "Media"}, "ObjectDetail": {"properties": {"id": {"type": "string", "title": "Id"}, "work_id": {"type": "string", "title": "Work Id"}, "object_type": {"type": "string", "title": "Object Type"}, "title_zh": {"type": "string", "title": "Title Zh"}, "title_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Title En"}, "production_date": {"additionalProperties": true, "type": "object", "title": "Production Date"}, "catalog_number": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Catalog Number"}, "survival_status": {"type": "string", "title": "Survival Status"}, "collection_kind": {"type": "string", "title": "Collection Kind"}, "collection_place": {"anyOf": [{"$ref": "#/components/schemas/PlaceSummary"}, {"type": "null"}]}, "dimensions_raw": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dimensions Raw"}, "dimensions_note": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dimensions Note"}, "collection_note_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Collection Note Zh"}, "collection_note_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Collection Note En"}, "provenance_events": {"items": {"$ref": "#/components/schemas/ProvenanceEvent"}, "type": "array", "title": "Provenance Events", "default": []}, "relationships": {"items": {"$ref": "#/components/schemas/ObjectRelationship"}, "type": "array", "title": "Relationships", "default": []}, "media": {"items": {"$ref": "#/components/schemas/Media"}, "type": "array", "title": "Media", "default": []}, "claims": {"items": {"$ref": "#/components/schemas/Claim"}, "type": "array", "title": "Claims", "default": []}, "review_state": {"type": "string", "title": "Review State"}, "notes_zh": {"items": {"type": "string"}, "type": "array", "title": "Notes Zh", "default": []}, "notes_en": {"items": {"type": "string"}, "type": "array", "title": "Notes En", "default": []}, "sources": {"items": {"$ref": "#/components/schemas/Source"}, "type": "array", "title": "Sources", "default": []}}, "type": "object", "required": ["id", "work_id", "object_type", "title_zh", "production_date", "survival_status", "collection_kind", "review_state"], "title": "ObjectDetail"}, "ObjectRelationship": {"properties": {"type": {"type": "string", "title": "Type"}, "to_object_id": {"type": "string", "title": "To Object Id"}, "note_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Note En"}}, "type": "object", "required": ["type", "to_object_id"], "title": "ObjectRelationship"}, "ObjectSummary": {"properties": {"id": {"type": "string", "title": "Id"}, "work_id": {"type": "string", "title": "Work Id"}, "object_type": {"type": "string", "title": "Object Type"}, "title_zh": {"type": "string", "title": "Title Zh"}, "title_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Title En"}, "production_date": {"additionalProperties": true, "type": "object", "title": "Production Date"}, "catalog_number": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Catalog Number"}, "survival_status": {"type": "string", "title": "Survival Status"}, "collection_kind": {"type": "string", "title": "Collection Kind"}, "collection_place": {"anyOf": [{"$ref": "#/components/schemas/PlaceSummary"}, {"type": "null"}]}}, "type": "object", "required": ["id", "work_id", "object_type", "title_zh", "production_date", "survival_status", "collection_kind"], "title": "ObjectSummary"}, "PersonDetail": {"properties": {"id": {"type": "string", "title": "Id"}, "title_zh": {"type": "string", "title": "Title Zh"}, "title_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Title En"}, "aliases": {"items": {"type": "string"}, "type": "array", "title": "Aliases", "default": []}, "dynasty_id": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dynasty Id"}, "state": {"type": "string", "title": "State"}, "zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Zh"}, "en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "En"}, "works": {"items": {"$ref": "#/components/schemas/WorkSummary"}, "type": "array", "title": "Works", "default": []}, "objects": {"items": {"$ref": "#/components/schemas/ObjectSummary"}, "type": "array", "title": "Objects", "default": []}}, "type": "object", "required": ["id", "title_zh", "state"], "title": "PersonDetail"}, "PersonSummary": {"properties": {"id": {"type": "string", "title": "Id"}, "title_zh": {"type": "string", "title": "Title Zh"}, "title_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Title En"}, "aliases": {"items": {"type": "string"}, "type": "array", "title": "Aliases", "default": []}, "dynasty_id": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dynasty Id"}, "state": {"type": "string", "title": "State"}}, "type": "object", "required": ["id", "title_zh", "state"], "title": "PersonSummary"}, "PlaceDetail": {"properties": {"id": {"type": "string", "title": "Id"}, "name_zh": {"type": "string", "title": "Name Zh"}, "name_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Name En"}, "kind": {"type": "string", "title": "Kind"}, "province": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Province"}, "longitude": {"anyOf": [{"type": "number"}, {"type": "null"}], "title": "Longitude"}, "latitude": {"anyOf": [{"type": "number"}, {"type": "null"}], "title": "Latitude"}, "historical_name": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Historical Name"}, "coordinate_meta": {"anyOf": [{"additionalProperties": true, "type": "object"}, {"type": "null"}], "title": "Coordinate Meta"}, "notes_zh": {"items": {"type": "string"}, "type": "array", "title": "Notes Zh", "default": []}, "notes_en": {"items": {"type": "string"}, "type": "array", "title": "Notes En", "default": []}, "object_count": {"type": "integer", "title": "Object Count", "default": 0}, "objects": {"items": {"$ref": "#/components/schemas/ObjectSummary"}, "type": "array", "title": "Objects", "default": []}, "sources": {"items": {"$ref": "#/components/schemas/Source"}, "type": "array", "title": "Sources", "default": []}}, "type": "object", "required": ["id", "name_zh", "kind"], "title": "PlaceDetail"}, "PlaceSummary": {"properties": {"id": {"type": "string", "title": "Id"}, "name_zh": {"type": "string", "title": "Name Zh"}, "name_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Name En"}, "kind": {"type": "string", "title": "Kind"}, "province": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Province"}, "longitude": {"anyOf": [{"type": "number"}, {"type": "null"}], "title": "Longitude"}, "latitude": {"anyOf": [{"type": "number"}, {"type": "null"}], "title": "Latitude"}}, "type": "object", "required": ["id", "name_zh", "kind"], "title": "PlaceSummary"}, "ProvenanceEvent": {"properties": {"id": {"type": "string", "title": "Id"}, "type": {"type": "string", "title": "Type"}, "date": {"additionalProperties": true, "type": "object", "title": "Date"}, "place_id": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Place Id"}, "place_wording": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Place Wording"}, "short_label": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Short Label"}, "summary_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Summary Zh"}, "summary_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Summary En"}, "certainty": {"type": "string", "title": "Certainty"}, "sources": {"items": {"$ref": "#/components/schemas/Source"}, "type": "array", "title": "Sources", "default": []}}, "type": "object", "required": ["id", "type", "date", "certainty"], "title": "ProvenanceEvent"}, "Source": {"properties": {"id": {"type": "string", "title": "Id"}, "kind": {"type": "string", "title": "Kind"}, "title": {"type": "string", "title": "Title"}, "publisher": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Publisher"}, "url": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Url"}, "publication_date": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Publication Date"}, "accessed_at": {"type": "string", "format": "date", "title": "Accessed At"}, "locator": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Locator"}, "note": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Note"}}, "type": "object", "required": ["id", "kind", "title", "accessed_at"], "title": "Source"}, "Stats": {"properties": {"works": {"type": "integer", "title": "Works"}, "objects": {"type": "integer", "title": "Objects"}, "places": {"type": "integer", "title": "Places"}, "sources": {"type": "integer", "title": "Sources"}, "people": {"type": "integer", "title": "People"}, "events": {"type": "integer", "title": "Events"}, "notes": {"type": "integer", "title": "Notes"}, "media": {"type": "integer", "title": "Media"}}, "type": "object", "required": ["works", "objects", "places", "sources", "people", "events", "notes", "media"], "title": "Stats"}, "ValidationError": {"properties": {"loc": {"items": {"anyOf": [{"type": "string"}, {"type": "integer"}]}, "type": "array", "title": "Location"}, "msg": {"type": "string", "title": "Message"}, "type": {"type": "string", "title": "Error Type"}, "input": {"title": "Input"}, "ctx": {"type": "object", "title": "Context"}}, "type": "object", "required": ["loc", "msg", "type"], "title": "ValidationError"}, "WorkDetail": {"properties": {"id": {"type": "string", "title": "Id"}, "title_zh": {"type": "string", "title": "Title Zh"}, "title_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Title En"}, "study_category": {"type": "string", "title": "Study Category"}, "dynasty_id": {"type": "string", "title": "Dynasty Id"}, "dynasty_qualifier": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dynasty Qualifier"}, "composition_date": {"additionalProperties": true, "type": "object", "title": "Composition Date"}, "script": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Script"}, "object_count": {"type": "integer", "title": "Object Count", "default": 0}, "surviving_object_count": {"type": "integer", "title": "Surviving Object Count", "default": 0}, "aliases": {"items": {"type": "string"}, "type": "array", "title": "Aliases", "default": []}, "background_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Background Zh"}, "background_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Background En"}, "guide_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Guide Zh"}, "guide_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Guide En"}, "review_state": {"type": "string", "title": "Review State"}, "review_note_zh": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Review Note Zh"}, "review_note_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Review Note En"}, "notes_zh": {"items": {"type": "string"}, "type": "array", "title": "Notes Zh", "default": []}, "notes_en": {"items": {"type": "string"}, "type": "array", "title": "Notes En", "default": []}, "attributions": {"items": {"$ref": "#/components/schemas/Attribution"}, "type": "array", "title": "Attributions", "default": []}, "claims": {"items": {"$ref": "#/components/schemas/Claim"}, "type": "array", "title": "Claims", "default": []}, "sources": {"items": {"$ref": "#/components/schemas/Source"}, "type": "array", "title": "Sources", "default": []}}, "type": "object", "required": ["id", "title_zh", "study_category", "dynasty_id", "composition_date", "review_state"], "title": "WorkDetail"}, "WorkSummary": {"properties": {"id": {"type": "string", "title": "Id"}, "title_zh": {"type": "string", "title": "Title Zh"}, "title_en": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Title En"}, "study_category": {"type": "string", "title": "Study Category"}, "dynasty_id": {"type": "string", "title": "Dynasty Id"}, "dynasty_qualifier": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Dynasty Qualifier"}, "composition_date": {"additionalProperties": true, "type": "object", "title": "Composition Date"}, "script": {"anyOf": [{"type": "string"}, {"type": "null"}], "title": "Script"}, "object_count": {"type": "integer", "title": "Object Count", "default": 0}, "surviving_object_count": {"type": "integer", "title": "Surviving Object Count", "default": 0}}, "type": "object", "required": ["id", "title_zh", "study_category", "dynasty_id", "composition_date"], "title": "WorkSummary"}}}}
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "碑帖之间 API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "健康检查端点，用于部署后验证服务可用性。",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dynasties": {
+      "get": {
+        "summary": "List Dynasties",
+        "description": "朝代表：按 sort_order 排序返回全部朝代。",
+        "operationId": "list_dynasties_api_dynasties_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Dynasty"
+                  },
+                  "type": "array",
+                  "title": "Response List Dynasties Api Dynasties Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/works": {
+      "get": {
+        "summary": "List Works",
+        "description": "作品检索：朝代、碑/帖、书家、现藏地点、关键词、年代，可选分页。\n\n- 不传 page：返回裸数组，既有调用方零改动；\n- 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。\n- 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因\n  多角色署名或多件实物而重复。\n- year_start/year_end 是 T15 §5 的年份窗口（闭区间，全有或全无）；\n  date_kind 精确筛选五个派生类型。dynasty/unknown 没有数值锚点，\n  不参与任何年份窗口，只能通过 date_kind 或朝代浏览访问。\n- 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。",
+        "operationId": "list_works_api_works_get",
+        "parameters": [
+          {
+            "name": "dynasty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dynasty"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(bei|tie)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person"
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "year_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Start"
+            }
+          },
+          {
+            "name": "year_end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year End"
+            }
+          },
+          {
+            "name": "date_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["certain", "approximate", "range", "dynasty", "unknown"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date Kind"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^id$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkSummary"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkPage"
+                    }
+                  ],
+                  "title": "Response List Works Api Works Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/works/{work_id}": {
+      "get": {
+        "summary": "Get Work",
+        "description": "作品详情：背景、署名、考证、传世实物、文献来源。",
+        "operationId": "get_work_api_works__work_id__get",
+        "parameters": [
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Work Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/objects": {
+      "get": {
+        "summary": "List Objects",
+        "description": "实物检索：支持按作品、类型、馆藏地、存世状态筛选。\n\n每条结果附带关联的馆藏地点摘要（collection_place）。",
+        "operationId": "list_objects_api_objects_get",
+        "parameters": [
+          {
+            "name": "work_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Work Id"
+            }
+          },
+          {
+            "name": "object_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Type"
+            }
+          },
+          {
+            "name": "place_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place Id"
+            }
+          },
+          {
+            "name": "survival",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Survival"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObjectSummary"
+                  },
+                  "title": "Response List Objects Api Objects Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/objects/{object_id}": {
+      "get": {
+        "summary": "Get Object",
+        "description": "实物详情：馆藏、尺寸、流传时间线、关联、图像、考证、来源。",
+        "operationId": "get_object_api_objects__object_id__get",
+        "parameters": [
+          {
+            "name": "object_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Object Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/regions": {
+      "get": {
+        "summary": "Get Regions",
+        "description": "已收录省市级联选项（T14 §3）。\n\n完全从 places 表派生：provinces 为非空省份去重排序；cities 以省名为键，\n值是该省非空城市去重排序。city 数据未补齐时 cities 为 {}，接口仍返回 200。",
+        "operationId": "get_regions_api_regions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places": {
+      "get": {
+        "summary": "List Places",
+        "description": "地点列表：支持省/市/类型/关键词与矩形范围；条件按 AND 组合。",
+        "operationId": "list_places_api_places_get",
+        "parameters": [
+          {
+            "name": "province",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Province"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "west",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "West"
+            }
+          },
+          {
+            "name": "south",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "South"
+            }
+          },
+          {
+            "name": "east",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "East"
+            }
+          },
+          {
+            "name": "north",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "North"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceSummary"
+                  },
+                  "title": "Response List Places Api Places Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{place_id}": {
+      "get": {
+        "summary": "Get Place",
+        "description": "地点详情：馆藏实物列表、坐标元数据、文献来源。",
+        "operationId": "get_place_api_places__place_id__get",
+        "parameters": [
+          {
+            "name": "place_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Place Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{place_id}/objects": {
+      "get": {
+        "summary": "Get Place Objects",
+        "description": "某地点的馆藏实物列表（按中文标题排序）。",
+        "operationId": "get_place_objects_api_places__place_id__objects_get",
+        "parameters": [
+          {
+            "name": "place_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Place Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObjectSummary"
+                  },
+                  "title": "Response Get Place Objects Api Places  Place Id  Objects Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}": {
+      "get": {
+        "summary": "Get Source",
+        "description": "文献来源详情：标题、URL、访问日期等元数据。",
+        "operationId": "get_source_api_sources__source_id__get",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people": {
+      "get": {
+        "summary": "List People",
+        "description": "人物列表（T16 §3）：姓名/朝代/书家范围筛选，可选分页。\n\n- 不传 page：返回裸数组，旧客户端零改动；显式传 limit 时按 limit 截断。\n- 传 page：返回 {items,total,page,limit} 信封，默认每页 100。\n- scope=all 保留全部人物（含 related/none）；scope=calligrapher 只收窄\n  到至少一条显式书写者署名的人物，争议署名仍保留。",
+        "operationId": "list_people_api_people_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "dynasty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dynasty"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["all", "calligrapher"],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PersonSummary"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/PersonPage"
+                    }
+                  ],
+                  "title": "Response List People Api People Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{person_id}": {
+      "get": {
+        "summary": "Get Person",
+        "description": "人物详情（T16 §5）：署名作品/实物、角色、确定度与人物级来源。",
+        "operationId": "get_person_api_people__person_id__get",
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Person Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes": {
+      "get": {
+        "summary": "List Notes",
+        "description": "公开笔记目录（T17 §4.1）：按真实发布日期倒序，只搜标题。\n\n响应始终为分页信封，且不包含正文、visibility、state、order、category、\nperiod 或关联 ID；未公开记录不会进入 total。",
+        "operationId": "list_notes_api_notes_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{note_id}": {
+      "get": {
+        "summary": "Get Note",
+        "description": "公开笔记详情（T17 §4.2）：复用列表的公开谓词。\n\n私有、草稿、无日期、未来日期与不存在的 ID 统一返回 404，\n不泄露标题、日期、正文或“存在但未公开”的差异。",
+        "operationId": "get_note_api_notes__note_id__get",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "summary": "Stats",
+        "description": "统计端点：各表的记录总数，用于首页展示。\n\nnotes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。",
+        "operationId": "stats_api_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Attribution": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "name_zh": {
+            "type": "string",
+            "title": "Name Zh"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          },
+          "note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Zh"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "type": "object",
+        "required": ["role", "name_zh", "certainty"],
+        "title": "Attribution",
+        "description": "署名归属响应模型。"
+      },
+      "AttributionRef": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          },
+          "name_zh": {
+            "type": "string",
+            "title": "Name Zh"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Zh"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "type": "object",
+        "required": ["role", "certainty", "name_zh"],
+        "title": "AttributionRef",
+        "description": "人物详情中单条署名的展示引用（T16 §5.2）。\n\n只保留展示所需字段；人物 ID 由所在链接隐含，不重复返回。"
+      },
+      "ChronologyBlock": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["certain", "approximate", "range", "dynasty", "unknown"],
+            "title": "Kind",
+            "default": "unknown"
+          },
+          "start_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          }
+        },
+        "type": "object",
+        "title": "ChronologyBlock",
+        "description": "作品创作年代的规范化投影（T15 §4.1）。\n\n由 composition_date 派生，不是数据库列；composition_date 仍是唯一\n事实源。certain/approximate 时 start_year == end_year；range 的\nstart_year/end_year 可为 null 表示该侧无界；dynasty/unknown 两者均为 null。"
+      },
+      "Claim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "predicate": {
+            "type": "string",
+            "title": "Predicate"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
+          "person_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Id"
+          },
+          "stance": {
+            "type": "string",
+            "title": "Stance"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          },
+          "locator": {
+            "type": "string",
+            "title": "Locator"
+          },
+          "note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Zh"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "kind", "predicate", "value", "stance", "certainty", "locator"],
+        "title": "Claim",
+        "description": "考证主张响应模型，附带文献来源列表。"
+      },
+      "Dynasty": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "zh": {
+            "type": "string",
+            "title": "Zh"
+          },
+          "en": {
+            "type": "string",
+            "title": "En"
+          },
+          "start_year": {
+            "type": "integer",
+            "title": "Start Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order"
+          }
+        },
+        "type": "object",
+        "required": ["id", "zh", "en", "start_year", "sort_order"],
+        "title": "Dynasty",
+        "description": "朝代响应模型。"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LifeDateEstimate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["certain", "approximate", "range", "unknown"],
+            "title": "Kind",
+            "default": "unknown"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
+          "note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Zh"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LifeDateEstimate",
+        "description": "单侧生卒年估计（T58）。\n\nkind 与作品 composition_date 的 certainty 语义对齐，但作为人物字段单独\n校验：certain/approximate 必须有 year；range 至少一端且不倒置；unknown\n不携带年份。0 与超出 JavaScript 安全整数范围的值均无效。"
+      },
+      "Media": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "asset_path_or_url": {
+            "type": "string",
+            "title": "Asset Path Or Url"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creator"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit"
+          },
+          "rights_evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rights Evidence"
+          },
+          "acquired_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired At"
+          }
+        },
+        "type": "object",
+        "required": ["id", "asset_path_or_url"],
+        "title": "Media",
+        "description": "图像媒体响应模型。"
+      },
+      "NoteDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Published At"
+          },
+          "zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zh"
+          },
+          "en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "En"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "published_at"],
+        "title": "NoteDetail",
+        "description": "公开笔记详情（T17 §4.2）：只含标题、日期与双语 Markdown 源文本。\n\n不返回摘要、校对/公开状态、内部排序号、分类、时期或关联 ID；\nzh/en 为 Markdown 源文本，允许为 null（由前端区分缺译与暂无正文）。"
+      },
+      "NotePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoteSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": ["total", "page", "limit"],
+        "title": "NotePage",
+        "description": "公开笔记分页信封（T17 §4.1）：新端点始终返回信封。"
+      },
+      "NoteSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Published At"
+          },
+          "summary_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary Zh"
+          },
+          "summary_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary En"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "published_at"],
+        "title": "NoteSummary",
+        "description": "公开笔记摘要（T17 §4.1）：不返回正文、校对/公开状态或内部排序号。"
+      },
+      "ObjectDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "work_id": {
+            "type": "string",
+            "title": "Work Id"
+          },
+          "object_type": {
+            "type": "string",
+            "title": "Object Type"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "production_date": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Production Date"
+          },
+          "catalog_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Number"
+          },
+          "survival_status": {
+            "type": "string",
+            "title": "Survival Status"
+          },
+          "collection_kind": {
+            "type": "string",
+            "title": "Collection Kind"
+          },
+          "collection_place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dimensions_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions Raw"
+          },
+          "dimensions_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions Note"
+          },
+          "collection_note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Note Zh"
+          },
+          "collection_note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Note En"
+          },
+          "provenance_events": {
+            "items": {
+              "$ref": "#/components/schemas/ProvenanceEvent"
+            },
+            "type": "array",
+            "title": "Provenance Events",
+            "default": []
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectRelationship"
+            },
+            "type": "array",
+            "title": "Relationships",
+            "default": []
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/Media"
+            },
+            "type": "array",
+            "title": "Media",
+            "default": []
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims",
+            "default": []
+          },
+          "review_state": {
+            "type": "string",
+            "title": "Review State"
+          },
+          "notes_zh": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes Zh",
+            "default": []
+          },
+          "notes_en": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes En",
+            "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "work_id",
+          "object_type",
+          "title_zh",
+          "production_date",
+          "survival_status",
+          "collection_kind",
+          "review_state"
+        ],
+        "title": "ObjectDetail",
+        "description": "实物详情：继承 ObjectSummary，增加流传、关联、图像、考证、来源等。"
+      },
+      "ObjectRelationship": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "to_object_id": {
+            "type": "string",
+            "title": "To Object Id"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "type": "object",
+        "required": ["type", "to_object_id"],
+        "title": "ObjectRelationship",
+        "description": "实物关系响应模型。"
+      },
+      "ObjectSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "work_id": {
+            "type": "string",
+            "title": "Work Id"
+          },
+          "object_type": {
+            "type": "string",
+            "title": "Object Type"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "production_date": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Production Date"
+          },
+          "catalog_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Number"
+          },
+          "survival_status": {
+            "type": "string",
+            "title": "Survival Status"
+          },
+          "collection_kind": {
+            "type": "string",
+            "title": "Collection Kind"
+          },
+          "collection_place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "work_id",
+          "object_type",
+          "title_zh",
+          "production_date",
+          "survival_status",
+          "collection_kind"
+        ],
+        "title": "ObjectSummary",
+        "description": "实物摘要（列表项）。"
+      },
+      "PersonDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases",
+            "default": []
+          },
+          "dynasty_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dynasty Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "calligrapher_state": {
+            "type": "string",
+            "enum": ["documented", "approximate", "disputed", "related", "none"],
+            "title": "Calligrapher State",
+            "default": "none"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles",
+            "default": []
+          },
+          "attributed_work_count": {
+            "type": "integer",
+            "title": "Attributed Work Count",
+            "default": 0
+          },
+          "attributed_object_count": {
+            "type": "integer",
+            "title": "Attributed Object Count",
+            "default": 0
+          },
+          "works_preview": {
+            "items": {
+              "$ref": "#/components/schemas/WorkPreview"
+            },
+            "type": "array",
+            "title": "Works Preview",
+            "default": []
+          },
+          "zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zh"
+          },
+          "en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "En"
+          },
+          "life_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonLifeDates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/WorkSummary"
+            },
+            "type": "array",
+            "title": "Works",
+            "default": []
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectSummary"
+            },
+            "type": "array",
+            "title": "Objects",
+            "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "work_links": {
+            "items": {
+              "$ref": "#/components/schemas/PersonWorkLink"
+            },
+            "type": "array",
+            "title": "Work Links",
+            "default": []
+          },
+          "object_links": {
+            "items": {
+              "$ref": "#/components/schemas/PersonObjectLink"
+            },
+            "type": "array",
+            "title": "Object Links",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "state"],
+        "title": "PersonDetail",
+        "description": "人物详情：继承 PersonSummary，增加简介、署名作品/实物与来源。"
+      },
+      "PersonLifeDates": {
+        "properties": {
+          "birth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LifeDateEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "death": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LifeDateEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PersonLifeDates",
+        "description": "人物生卒信息（T58）：仅在有来源依据时填写，缺省保持 NULL。"
+      },
+      "PersonObjectLink": {
+        "properties": {
+          "object": {
+            "$ref": "#/components/schemas/ObjectSummary"
+          },
+          "attributions": {
+            "items": {
+              "$ref": "#/components/schemas/AttributionRef"
+            },
+            "type": "array",
+            "title": "Attributions",
+            "default": []
+          },
+          "primary_attribution": {
+            "type": "boolean",
+            "title": "Primary Attribution",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["object"],
+        "title": "PersonObjectLink",
+        "description": "人物—实物关联：同一实物的多条署名合并在一处（T16 §5.2–§5.4）。"
+      },
+      "PersonPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": ["total", "page", "limit"],
+        "title": "PersonPage",
+        "description": "人物分页信封（T16 §3.2）：仅在请求带 page 参数时返回。"
+      },
+      "PersonSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases",
+            "default": []
+          },
+          "dynasty_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dynasty Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "calligrapher_state": {
+            "type": "string",
+            "enum": ["documented", "approximate", "disputed", "related", "none"],
+            "title": "Calligrapher State",
+            "default": "none"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles",
+            "default": []
+          },
+          "attributed_work_count": {
+            "type": "integer",
+            "title": "Attributed Work Count",
+            "default": 0
+          },
+          "attributed_object_count": {
+            "type": "integer",
+            "title": "Attributed Object Count",
+            "default": 0
+          },
+          "works_preview": {
+            "items": {
+              "$ref": "#/components/schemas/WorkPreview"
+            },
+            "type": "array",
+            "title": "Works Preview",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "state"],
+        "title": "PersonSummary",
+        "description": "人物摘要（列表项）。\n\ncalligrapher_state 等派生字段有安全默认值，旧客户端可忽略（T16 §4.1）。"
+      },
+      "PersonWorkLink": {
+        "properties": {
+          "work": {
+            "$ref": "#/components/schemas/WorkSummary"
+          },
+          "attributions": {
+            "items": {
+              "$ref": "#/components/schemas/AttributionRef"
+            },
+            "type": "array",
+            "title": "Attributions",
+            "default": []
+          },
+          "primary_attribution": {
+            "type": "boolean",
+            "title": "Primary Attribution",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["work"],
+        "title": "PersonWorkLink",
+        "description": "人物—作品关联：同一作品的多条署名合并在一处（T16 §5.2–§5.4）。"
+      },
+      "PlaceDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name_zh": {
+            "type": "string",
+            "title": "Name Zh"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "object_count": {
+            "type": "integer",
+            "title": "Object Count",
+            "default": 0
+          },
+          "coords_state": {
+            "type": "string",
+            "enum": ["institution", "secondary", "unknown"],
+            "title": "Coords State",
+            "default": "unknown"
+          },
+          "historical_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historical Name"
+          },
+          "coordinate_meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinate Meta"
+          },
+          "notes_zh": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes Zh",
+            "default": []
+          },
+          "notes_en": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes En",
+            "default": []
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectSummary"
+            },
+            "type": "array",
+            "title": "Objects",
+            "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "name_zh", "kind"],
+        "title": "PlaceDetail",
+        "description": "地点详情：继承 PlaceSummary，增加馆藏实物列表和文献来源。"
+      },
+      "PlaceSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name_zh": {
+            "type": "string",
+            "title": "Name Zh"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "object_count": {
+            "type": "integer",
+            "title": "Object Count",
+            "default": 0
+          },
+          "coords_state": {
+            "type": "string",
+            "enum": ["institution", "secondary", "unknown"],
+            "title": "Coords State",
+            "default": "unknown"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name_zh", "kind"],
+        "title": "PlaceSummary",
+        "description": "地点摘要（列表项）：用于地图标记和列表浏览。"
+      },
+      "ProvenanceEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "date": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Date"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "place_wording": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Wording"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
+          "summary_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary Zh"
+          },
+          "summary_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary En"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "type", "date", "certainty"],
+        "title": "ProvenanceEvent",
+        "description": "流传事件响应模型，附带文献来源列表。"
+      },
+      "RegionOptions": {
+        "properties": {
+          "provinces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Provinces",
+            "default": []
+          },
+          "cities": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Cities",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "RegionOptions",
+        "description": "已收录地点的省市选项（T14 §3）：从地点数据派生，不是行政区划全集。"
+      },
+      "Source": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "accessed_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Accessed At"
+          },
+          "locator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locator"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": ["id", "kind", "title", "accessed_at"],
+        "title": "Source",
+        "description": "文献来源响应模型。"
+      },
+      "Stats": {
+        "properties": {
+          "works": {
+            "type": "integer",
+            "title": "Works"
+          },
+          "objects": {
+            "type": "integer",
+            "title": "Objects"
+          },
+          "places": {
+            "type": "integer",
+            "title": "Places"
+          },
+          "sources": {
+            "type": "integer",
+            "title": "Sources"
+          },
+          "people": {
+            "type": "integer",
+            "title": "People"
+          },
+          "events": {
+            "type": "integer",
+            "title": "Events"
+          },
+          "notes": {
+            "type": "integer",
+            "title": "Notes"
+          },
+          "media": {
+            "type": "integer",
+            "title": "Media"
+          }
+        },
+        "type": "object",
+        "required": ["works", "objects", "places", "sources", "people", "events", "notes", "media"],
+        "title": "Stats",
+        "description": "统计响应模型：各表记录总数。"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": ["loc", "msg", "type"],
+        "title": "ValidationError"
+      },
+      "WorkDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "study_category": {
+            "type": "string",
+            "title": "Study Category"
+          },
+          "dynasty_id": {
+            "type": "string",
+            "title": "Dynasty Id"
+          },
+          "dynasty_qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dynasty Qualifier"
+          },
+          "composition_date": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Composition Date"
+          },
+          "chronology": {
+            "$ref": "#/components/schemas/ChronologyBlock",
+            "default": {
+              "kind": "unknown"
+            }
+          },
+          "script": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Script"
+          },
+          "object_count": {
+            "type": "integer",
+            "title": "Object Count",
+            "default": 0
+          },
+          "surviving_object_count": {
+            "type": "integer",
+            "title": "Surviving Object Count",
+            "default": 0
+          },
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceSummary"
+            },
+            "type": "array",
+            "title": "Collections",
+            "default": []
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases",
+            "default": []
+          },
+          "background_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background Zh"
+          },
+          "background_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background En"
+          },
+          "guide_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide Zh"
+          },
+          "guide_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide En"
+          },
+          "review_state": {
+            "type": "string",
+            "title": "Review State"
+          },
+          "review_note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note Zh"
+          },
+          "review_note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note En"
+          },
+          "notes_zh": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes Zh",
+            "default": []
+          },
+          "notes_en": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes En",
+            "default": []
+          },
+          "attributions": {
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array",
+            "title": "Attributions",
+            "default": []
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims",
+            "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title_zh",
+          "study_category",
+          "dynasty_id",
+          "composition_date",
+          "review_state"
+        ],
+        "title": "WorkDetail",
+        "description": "作品详情：继承 WorkSummary，增加背景、署名、考证、来源等。"
+      },
+      "WorkPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": ["total", "page", "limit"],
+        "title": "WorkPage",
+        "description": "作品分页信封（T13 §4.1）：仅在请求带 page 参数时返回。\n\n不传 page 时列表端点保持裸数组，兼容既有客户端。"
+      },
+      "WorkPreview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "role", "certainty"],
+        "title": "WorkPreview",
+        "description": "人物卡片上的作品预览（T16 §4.1）。\n\n只表示“该人物在这件作品上有署名”，不是代表作，也不按作品价值排序。"
+      },
+      "WorkSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "study_category": {
+            "type": "string",
+            "title": "Study Category"
+          },
+          "dynasty_id": {
+            "type": "string",
+            "title": "Dynasty Id"
+          },
+          "dynasty_qualifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dynasty Qualifier"
+          },
+          "composition_date": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Composition Date"
+          },
+          "chronology": {
+            "$ref": "#/components/schemas/ChronologyBlock",
+            "default": {
+              "kind": "unknown"
+            }
+          },
+          "script": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Script"
+          },
+          "object_count": {
+            "type": "integer",
+            "title": "Object Count",
+            "default": 0
+          },
+          "surviving_object_count": {
+            "type": "integer",
+            "title": "Surviving Object Count",
+            "default": 0
+          },
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceSummary"
+            },
+            "type": "array",
+            "title": "Collections",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "study_category", "dynasty_id", "composition_date"],
+        "title": "WorkSummary",
+        "description": "作品摘要（列表项）：含实物统计与馆藏地点集合。\n\ncollections 为全作品口径（T13 §3.2）：按 place 筛选时也不收窄，\n统计与地点集合始终是作品自身的真值。集合按 place.id 排序，包含\n全部非空 collection_place_id（含 last-known 等历史著录地点），\n因此 UI 必须结合 ObjectSummary.collection_kind 判断“现藏”语义；\nPlaceSummary.object_count 是该地点的全量实物数，不是本作品在该地的件数。"
+      }
+    }
+  }
+}

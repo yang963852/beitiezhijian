@@ -11,7 +11,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Health */
+    /**
+     * Health
+     * @description 健康检查端点，用于部署后验证服务可用性。
+     */
     get: operations["health_api_health_get"];
     put?: never;
     post?: never;
@@ -28,7 +31,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Dynasties */
+    /**
+     * List Dynasties
+     * @description 朝代表：按 sort_order 排序返回全部朝代。
+     */
     get: operations["list_dynasties_api_dynasties_get"];
     put?: never;
     post?: never;
@@ -45,7 +51,19 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Works */
+    /**
+     * List Works
+     * @description 作品检索：朝代、碑/帖、书家、现藏地点、关键词、年代，可选分页。
+     *
+     *     - 不传 page：返回裸数组，既有调用方零改动；
+     *     - 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。
+     *     - 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因
+     *       多角色署名或多件实物而重复。
+     *     - year_start/year_end 是 T15 §5 的年份窗口（闭区间，全有或全无）；
+     *       date_kind 精确筛选五个派生类型。dynasty/unknown 没有数值锚点，
+     *       不参与任何年份窗口，只能通过 date_kind 或朝代浏览访问。
+     *     - 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。
+     */
     get: operations["list_works_api_works_get"];
     put?: never;
     post?: never;
@@ -62,7 +80,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Work */
+    /**
+     * Get Work
+     * @description 作品详情：背景、署名、考证、传世实物、文献来源。
+     */
     get: operations["get_work_api_works__work_id__get"];
     put?: never;
     post?: never;
@@ -79,7 +100,12 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Objects */
+    /**
+     * List Objects
+     * @description 实物检索：支持按作品、类型、馆藏地、存世状态筛选。
+     *
+     *     每条结果附带关联的馆藏地点摘要（collection_place）。
+     */
     get: operations["list_objects_api_objects_get"];
     put?: never;
     post?: never;
@@ -96,8 +122,34 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Object */
+    /**
+     * Get Object
+     * @description 实物详情：馆藏、尺寸、流传时间线、关联、图像、考证、来源。
+     */
     get: operations["get_object_api_objects__object_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/regions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Regions
+     * @description 已收录省市级联选项（T14 §3）。
+     *
+     *     完全从 places 表派生：provinces 为非空省份去重排序；cities 以省名为键，
+     *     值是该省非空城市去重排序。city 数据未补齐时 cities 为 {}，接口仍返回 200。
+     */
+    get: operations["get_regions_api_regions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -113,7 +165,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Places */
+    /**
+     * List Places
+     * @description 地点列表：支持省/市/类型/关键词与矩形范围；条件按 AND 组合。
+     */
     get: operations["list_places_api_places_get"];
     put?: never;
     post?: never;
@@ -130,7 +185,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Place */
+    /**
+     * Get Place
+     * @description 地点详情：馆藏实物列表、坐标元数据、文献来源。
+     */
     get: operations["get_place_api_places__place_id__get"];
     put?: never;
     post?: never;
@@ -147,7 +205,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Place Objects */
+    /**
+     * Get Place Objects
+     * @description 某地点的馆藏实物列表（按中文标题排序）。
+     */
     get: operations["get_place_objects_api_places__place_id__objects_get"];
     put?: never;
     post?: never;
@@ -164,7 +225,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Source */
+    /**
+     * Get Source
+     * @description 文献来源详情：标题、URL、访问日期等元数据。
+     */
     get: operations["get_source_api_sources__source_id__get"];
     put?: never;
     post?: never;
@@ -181,7 +245,15 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List People */
+    /**
+     * List People
+     * @description 人物列表（T16 §3）：姓名/朝代/书家范围筛选，可选分页。
+     *
+     *     - 不传 page：返回裸数组，旧客户端零改动；显式传 limit 时按 limit 截断。
+     *     - 传 page：返回 {items,total,page,limit} 信封，默认每页 100。
+     *     - scope=all 保留全部人物（含 related/none）；scope=calligrapher 只收窄
+     *       到至少一条显式书写者署名的人物，争议署名仍保留。
+     */
     get: operations["list_people_api_people_get"];
     put?: never;
     post?: never;
@@ -198,8 +270,57 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Person */
+    /**
+     * Get Person
+     * @description 人物详情（T16 §5）：署名作品/实物、角色、确定度与人物级来源。
+     */
     get: operations["get_person_api_people__person_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/notes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Notes
+     * @description 公开笔记目录（T17 §4.1）：按真实发布日期倒序，只搜标题。
+     *
+     *     响应始终为分页信封，且不包含正文、visibility、state、order、category、
+     *     period 或关联 ID；未公开记录不会进入 total。
+     */
+    get: operations["list_notes_api_notes_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/notes/{note_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Note
+     * @description 公开笔记详情（T17 §4.2）：复用列表的公开谓词。
+     *
+     *     私有、草稿、无日期、未来日期与不存在的 ID 统一返回 404，
+     *     不泄露标题、日期、正文或“存在但未公开”的差异。
+     */
+    get: operations["get_note_api_notes__note_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -215,7 +336,12 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Stats */
+    /**
+     * Stats
+     * @description 统计端点：各表的记录总数，用于首页展示。
+     *
+     *     notes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。
+     */
     get: operations["stats_api_stats_get"];
     put?: never;
     post?: never;
@@ -229,7 +355,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /** Attribution */
+    /**
+     * Attribution
+     * @description 署名归属响应模型。
+     */
     Attribution: {
       /** Role */
       role: string;
@@ -246,7 +375,50 @@ export interface components {
       /** Note En */
       note_en?: string | null;
     };
-    /** Claim */
+    /**
+     * AttributionRef
+     * @description 人物详情中单条署名的展示引用（T16 §5.2）。
+     *
+     *     只保留展示所需字段；人物 ID 由所在链接隐含，不重复返回。
+     */
+    AttributionRef: {
+      /** Role */
+      role: string;
+      /** Certainty */
+      certainty: string;
+      /** Name Zh */
+      name_zh: string;
+      /** Name En */
+      name_en?: string | null;
+      /** Note Zh */
+      note_zh?: string | null;
+      /** Note En */
+      note_en?: string | null;
+    };
+    /**
+     * ChronologyBlock
+     * @description 作品创作年代的规范化投影（T15 §4.1）。
+     *
+     *     由 composition_date 派生，不是数据库列；composition_date 仍是唯一
+     *     事实源。certain/approximate 时 start_year == end_year；range 的
+     *     start_year/end_year 可为 null 表示该侧无界；dynasty/unknown 两者均为 null。
+     */
+    ChronologyBlock: {
+      /**
+       * Kind
+       * @default unknown
+       * @enum {string}
+       */
+      kind: "certain" | "approximate" | "range" | "dynasty" | "unknown";
+      /** Start Year */
+      start_year?: number | null;
+      /** End Year */
+      end_year?: number | null;
+    };
+    /**
+     * Claim
+     * @description 考证主张响应模型，附带文献来源列表。
+     */
     Claim: {
       /** Id */
       id: string;
@@ -276,7 +448,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** Dynasty */
+    /**
+     * Dynasty
+     * @description 朝代响应模型。
+     */
     Dynasty: {
       /** Id */
       id: string;
@@ -296,7 +471,36 @@ export interface components {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
     };
-    /** Media */
+    /**
+     * LifeDateEstimate
+     * @description 单侧生卒年估计（T58）。
+     *
+     *     kind 与作品 composition_date 的 certainty 语义对齐，但作为人物字段单独
+     *     校验：certain/approximate 必须有 year；range 至少一端且不倒置；unknown
+     *     不携带年份。0 与超出 JavaScript 安全整数范围的值均无效。
+     */
+    LifeDateEstimate: {
+      /**
+       * Kind
+       * @default unknown
+       * @enum {string}
+       */
+      kind: "certain" | "approximate" | "range" | "unknown";
+      /** Year */
+      year?: number | null;
+      /** End Year */
+      end_year?: number | null;
+      /** Raw */
+      raw?: string | null;
+      /** Note Zh */
+      note_zh?: string | null;
+      /** Note En */
+      note_en?: string | null;
+    };
+    /**
+     * Media
+     * @description 图像媒体响应模型。
+     */
     Media: {
       /** Id */
       id: string;
@@ -317,7 +521,72 @@ export interface components {
       /** Acquired At */
       acquired_at?: string | null;
     };
-    /** ObjectDetail */
+    /**
+     * NoteDetail
+     * @description 公开笔记详情（T17 §4.2）：只含标题、日期与双语 Markdown 源文本。
+     *
+     *     不返回摘要、校对/公开状态、内部排序号、分类、时期或关联 ID；
+     *     zh/en 为 Markdown 源文本，允许为 null（由前端区分缺译与暂无正文）。
+     */
+    NoteDetail: {
+      /** Id */
+      id: string;
+      /** Title Zh */
+      title_zh: string;
+      /** Title En */
+      title_en?: string | null;
+      /**
+       * Published At
+       * Format: date
+       */
+      published_at: string;
+      /** Zh */
+      zh?: string | null;
+      /** En */
+      en?: string | null;
+    };
+    /**
+     * NotePage
+     * @description 公开笔记分页信封（T17 §4.1）：新端点始终返回信封。
+     */
+    NotePage: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["NoteSummary"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Limit */
+      limit: number;
+    };
+    /**
+     * NoteSummary
+     * @description 公开笔记摘要（T17 §4.1）：不返回正文、校对/公开状态或内部排序号。
+     */
+    NoteSummary: {
+      /** Id */
+      id: string;
+      /** Title Zh */
+      title_zh: string;
+      /** Title En */
+      title_en?: string | null;
+      /**
+       * Published At
+       * Format: date
+       */
+      published_at: string;
+      /** Summary Zh */
+      summary_zh?: string | null;
+      /** Summary En */
+      summary_en?: string | null;
+    };
+    /**
+     * ObjectDetail
+     * @description 实物详情：继承 ObjectSummary，增加流传、关联、图像、考证、来源等。
+     */
     ObjectDetail: {
       /** Id */
       id: string;
@@ -386,7 +655,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** ObjectRelationship */
+    /**
+     * ObjectRelationship
+     * @description 实物关系响应模型。
+     */
     ObjectRelationship: {
       /** Type */
       type: string;
@@ -395,7 +667,10 @@ export interface components {
       /** Note En */
       note_en?: string | null;
     };
-    /** ObjectSummary */
+    /**
+     * ObjectSummary
+     * @description 实物摘要（列表项）。
+     */
     ObjectSummary: {
       /** Id */
       id: string;
@@ -419,7 +694,10 @@ export interface components {
       collection_kind: string;
       collection_place?: components["schemas"]["PlaceSummary"] | null;
     };
-    /** PersonDetail */
+    /**
+     * PersonDetail
+     * @description 人物详情：继承 PersonSummary，增加简介、署名作品/实物与来源。
+     */
     PersonDetail: {
       /** Id */
       id: string;
@@ -436,10 +714,37 @@ export interface components {
       dynasty_id?: string | null;
       /** State */
       state: string;
+      /**
+       * Calligrapher State
+       * @default none
+       * @enum {string}
+       */
+      calligrapher_state: "documented" | "approximate" | "disputed" | "related" | "none";
+      /**
+       * Roles
+       * @default []
+       */
+      roles: string[];
+      /**
+       * Attributed Work Count
+       * @default 0
+       */
+      attributed_work_count: number;
+      /**
+       * Attributed Object Count
+       * @default 0
+       */
+      attributed_object_count: number;
+      /**
+       * Works Preview
+       * @default []
+       */
+      works_preview: components["schemas"]["WorkPreview"][];
       /** Zh */
       zh?: string | null;
       /** En */
       en?: string | null;
+      life_dates?: components["schemas"]["PersonLifeDates"] | null;
       /**
        * Works
        * @default []
@@ -450,8 +755,70 @@ export interface components {
        * @default []
        */
       objects: components["schemas"]["ObjectSummary"][];
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components["schemas"]["Source"][];
+      /**
+       * Work Links
+       * @default []
+       */
+      work_links: components["schemas"]["PersonWorkLink"][];
+      /**
+       * Object Links
+       * @default []
+       */
+      object_links: components["schemas"]["PersonObjectLink"][];
     };
-    /** PersonSummary */
+    /**
+     * PersonLifeDates
+     * @description 人物生卒信息（T58）：仅在有来源依据时填写，缺省保持 NULL。
+     */
+    PersonLifeDates: {
+      birth?: components["schemas"]["LifeDateEstimate"] | null;
+      death?: components["schemas"]["LifeDateEstimate"] | null;
+    };
+    /**
+     * PersonObjectLink
+     * @description 人物—实物关联：同一实物的多条署名合并在一处（T16 §5.2–§5.4）。
+     */
+    PersonObjectLink: {
+      object: components["schemas"]["ObjectSummary"];
+      /**
+       * Attributions
+       * @default []
+       */
+      attributions: components["schemas"]["AttributionRef"][];
+      /**
+       * Primary Attribution
+       * @default false
+       */
+      primary_attribution: boolean;
+    };
+    /**
+     * PersonPage
+     * @description 人物分页信封（T16 §3.2）：仅在请求带 page 参数时返回。
+     */
+    PersonPage: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["PersonSummary"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Limit */
+      limit: number;
+    };
+    /**
+     * PersonSummary
+     * @description 人物摘要（列表项）。
+     *
+     *     calligrapher_state 等派生字段有安全默认值，旧客户端可忽略（T16 §4.1）。
+     */
     PersonSummary: {
       /** Id */
       id: string;
@@ -468,8 +835,54 @@ export interface components {
       dynasty_id?: string | null;
       /** State */
       state: string;
+      /**
+       * Calligrapher State
+       * @default none
+       * @enum {string}
+       */
+      calligrapher_state: "documented" | "approximate" | "disputed" | "related" | "none";
+      /**
+       * Roles
+       * @default []
+       */
+      roles: string[];
+      /**
+       * Attributed Work Count
+       * @default 0
+       */
+      attributed_work_count: number;
+      /**
+       * Attributed Object Count
+       * @default 0
+       */
+      attributed_object_count: number;
+      /**
+       * Works Preview
+       * @default []
+       */
+      works_preview: components["schemas"]["WorkPreview"][];
     };
-    /** PlaceDetail */
+    /**
+     * PersonWorkLink
+     * @description 人物—作品关联：同一作品的多条署名合并在一处（T16 §5.2–§5.4）。
+     */
+    PersonWorkLink: {
+      work: components["schemas"]["WorkSummary"];
+      /**
+       * Attributions
+       * @default []
+       */
+      attributions: components["schemas"]["AttributionRef"][];
+      /**
+       * Primary Attribution
+       * @default false
+       */
+      primary_attribution: boolean;
+    };
+    /**
+     * PlaceDetail
+     * @description 地点详情：继承 PlaceSummary，增加馆藏实物列表和文献来源。
+     */
     PlaceDetail: {
       /** Id */
       id: string;
@@ -481,10 +894,23 @@ export interface components {
       kind: string;
       /** Province */
       province?: string | null;
+      /** City */
+      city?: string | null;
       /** Longitude */
       longitude?: number | null;
       /** Latitude */
       latitude?: number | null;
+      /**
+       * Object Count
+       * @default 0
+       */
+      object_count: number;
+      /**
+       * Coords State
+       * @default unknown
+       * @enum {string}
+       */
+      coords_state: "institution" | "secondary" | "unknown";
       /** Historical Name */
       historical_name?: string | null;
       /** Coordinate Meta */
@@ -502,11 +928,6 @@ export interface components {
        */
       notes_en: string[];
       /**
-       * Object Count
-       * @default 0
-       */
-      object_count: number;
-      /**
        * Objects
        * @default []
        */
@@ -517,7 +938,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** PlaceSummary */
+    /**
+     * PlaceSummary
+     * @description 地点摘要（列表项）：用于地图标记和列表浏览。
+     */
     PlaceSummary: {
       /** Id */
       id: string;
@@ -529,12 +953,28 @@ export interface components {
       kind: string;
       /** Province */
       province?: string | null;
+      /** City */
+      city?: string | null;
       /** Longitude */
       longitude?: number | null;
       /** Latitude */
       latitude?: number | null;
+      /**
+       * Object Count
+       * @default 0
+       */
+      object_count: number;
+      /**
+       * Coords State
+       * @default unknown
+       * @enum {string}
+       */
+      coords_state: "institution" | "secondary" | "unknown";
     };
-    /** ProvenanceEvent */
+    /**
+     * ProvenanceEvent
+     * @description 流传事件响应模型，附带文献来源列表。
+     */
     ProvenanceEvent: {
       /** Id */
       id: string;
@@ -562,7 +1002,28 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** Source */
+    /**
+     * RegionOptions
+     * @description 已收录地点的省市选项（T14 §3）：从地点数据派生，不是行政区划全集。
+     */
+    RegionOptions: {
+      /**
+       * Provinces
+       * @default []
+       */
+      provinces: string[];
+      /**
+       * Cities
+       * @default {}
+       */
+      cities: {
+        [key: string]: string[];
+      };
+    };
+    /**
+     * Source
+     * @description 文献来源响应模型。
+     */
     Source: {
       /** Id */
       id: string;
@@ -586,7 +1047,10 @@ export interface components {
       /** Note */
       note?: string | null;
     };
-    /** Stats */
+    /**
+     * Stats
+     * @description 统计响应模型：各表记录总数。
+     */
     Stats: {
       /** Works */
       works: number;
@@ -618,7 +1082,10 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>;
     };
-    /** WorkDetail */
+    /**
+     * WorkDetail
+     * @description 作品详情：继承 WorkSummary，增加背景、署名、考证、来源等。
+     */
     WorkDetail: {
       /** Id */
       id: string;
@@ -636,6 +1103,12 @@ export interface components {
       composition_date: {
         [key: string]: unknown;
       };
+      /**
+       * @default {
+       *       "kind": "unknown"
+       *     }
+       */
+      chronology: components["schemas"]["ChronologyBlock"];
       /** Script */
       script?: string | null;
       /**
@@ -648,6 +1121,11 @@ export interface components {
        * @default 0
        */
       surviving_object_count: number;
+      /**
+       * Collections
+       * @default []
+       */
+      collections: components["schemas"]["PlaceSummary"][];
       /**
        * Aliases
        * @default []
@@ -693,7 +1171,53 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** WorkSummary */
+    /**
+     * WorkPage
+     * @description 作品分页信封（T13 §4.1）：仅在请求带 page 参数时返回。
+     *
+     *     不传 page 时列表端点保持裸数组，兼容既有客户端。
+     */
+    WorkPage: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["WorkSummary"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Limit */
+      limit: number;
+    };
+    /**
+     * WorkPreview
+     * @description 人物卡片上的作品预览（T16 §4.1）。
+     *
+     *     只表示“该人物在这件作品上有署名”，不是代表作，也不按作品价值排序。
+     */
+    WorkPreview: {
+      /** Id */
+      id: string;
+      /** Title Zh */
+      title_zh: string;
+      /** Title En */
+      title_en?: string | null;
+      /** Role */
+      role: string;
+      /** Certainty */
+      certainty: string;
+    };
+    /**
+     * WorkSummary
+     * @description 作品摘要（列表项）：含实物统计与馆藏地点集合。
+     *
+     *     collections 为全作品口径（T13 §3.2）：按 place 筛选时也不收窄，
+     *     统计与地点集合始终是作品自身的真值。集合按 place.id 排序，包含
+     *     全部非空 collection_place_id（含 last-known 等历史著录地点），
+     *     因此 UI 必须结合 ObjectSummary.collection_kind 判断“现藏”语义；
+     *     PlaceSummary.object_count 是该地点的全量实物数，不是本作品在该地的件数。
+     */
     WorkSummary: {
       /** Id */
       id: string;
@@ -711,6 +1235,12 @@ export interface components {
       composition_date: {
         [key: string]: unknown;
       };
+      /**
+       * @default {
+       *       "kind": "unknown"
+       *     }
+       */
+      chronology: components["schemas"]["ChronologyBlock"];
       /** Script */
       script?: string | null;
       /**
@@ -723,6 +1253,11 @@ export interface components {
        * @default 0
        */
       surviving_object_count: number;
+      /**
+       * Collections
+       * @default []
+       */
+      collections: components["schemas"]["PlaceSummary"][];
     };
   };
   responses: never;
@@ -780,8 +1315,15 @@ export interface operations {
       query?: {
         dynasty?: string | null;
         category?: string | null;
+        person?: string | null;
+        place?: string | null;
         q?: string | null;
+        year_start?: number | null;
+        year_end?: number | null;
+        date_kind?: ("certain" | "approximate" | "range" | "dynasty" | "unknown") | null;
+        page?: number | null;
         limit?: number;
+        sort?: string | null;
       };
       header?: never;
       path?: never;
@@ -795,7 +1337,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["WorkSummary"][];
+          "application/json":
+            components["schemas"]["WorkSummary"][] | components["schemas"]["WorkPage"];
         };
       };
       /** @description Validation Error */
@@ -906,12 +1449,37 @@ export interface operations {
       };
     };
   };
+  get_regions_api_regions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RegionOptions"];
+        };
+      };
+    };
+  };
   list_places_api_places_get: {
     parameters: {
       query?: {
         province?: string | null;
+        city?: string | null;
         kind?: string | null;
         q?: string | null;
+        west?: number | null;
+        south?: number | null;
+        east?: number | null;
+        north?: number | null;
       };
       header?: never;
       path?: never;
@@ -1036,6 +1604,10 @@ export interface operations {
     parameters: {
       query?: {
         q?: string | null;
+        dynasty?: string | null;
+        scope?: "all" | "calligrapher";
+        page?: number | null;
+        limit?: number | null;
       };
       header?: never;
       path?: never;
@@ -1049,7 +1621,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PersonSummary"][];
+          "application/json":
+            components["schemas"]["PersonSummary"][] | components["schemas"]["PersonPage"];
         };
       };
       /** @description Validation Error */
@@ -1081,6 +1654,70 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PersonDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_notes_api_notes_get: {
+    parameters: {
+      query?: {
+        q?: string | null;
+        page?: number;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotePage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_note_api_notes__note_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        note_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NoteDetail"];
         };
       };
       /** @description Validation Error */

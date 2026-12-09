@@ -1,18 +1,41 @@
 /**
- * 书家详情：简介、署名的作品与实物。
+ * 书家详情（T60）：生平、生卒、主要署名作品、其他关联、实物与来源。
  *
- * 布局与作品详情一致：徽章 → 标题 → 事实表 → 分节段落。
- * 作品与实物列表链接到各自详情页。
+ * 契约要点（T16 §5）：
+ * - 只有 primary_attribution=true 的作品进入“主要署名作品”；
+ * - 争议署名与其它角色放在“其他关联”，并保留原始角色/确定度标签；
+ * - 不把自动关联写成“代表作”；
+ * - 缺生卒信息显示“生卒待考”，不从简介或朝代起止年推断；
+ * - 书家 → 作品 → 实物、书家 → 编年、书家 → 返回图录均可走通。
  *
- * 数据流：useParams() 获取 :personId → usePerson(personId)
+ * 数据流：useParams() 获取 :personId → usePerson(personId)；
  *         useDynasties() 把 dynasty_id 映射为朝代名。
  */
 
 import { Link, useParams } from "react-router-dom";
+import { ApiError, type AttributionRef } from "../api/client";
 import { useDynasties, usePerson } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { Badge, BackLink, Empty, ErrorNotice, Fact, Loading, Section } from "../components/ui";
+import { Badge, BackLink, Empty, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import { WorkCard } from "../components/WorkCard";
+import { formatPersonLifeDates } from "../lib/dates";
+import { isSafeSourceUrl } from "../lib/url-safety";
+import {
+  attributionRolesEn,
+  attributionRolesZh,
+  calligrapherStatesEn,
+  calligrapherStatesZh,
+  certaintyEn,
+  certaintyZh,
+  collectionKindsEn,
+  collectionKindsZh,
+  labelOf,
+  objectTypesEn,
+  objectTypesZh,
+  survivalEn,
+  survivalZh,
+} from "../lib/labels";
 
 export function PersonDetailPage() {
   const { t, locale } = useLocale();
@@ -20,101 +43,273 @@ export function PersonDetailPage() {
   const query = usePerson(personId);
   const dynastiesQuery = useDynasties();
 
-  if (!personId) return <NotFoundPage />;
-  if (query.isError)
+  if (!personId) return <NotFoundPage backTo="/persons" backLabel={t.navPersons} />;
+  if (query.isError) {
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return <NotFoundPage backTo="/persons" backLabel={t.navPersons} />;
+    }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
+  }
   if (!query.data) return <Loading />;
   const person = query.data;
 
   const dynastyName = (() => {
     if (!person.dynasty_id) return null;
-    const d = (dynastiesQuery.data ?? []).find((x) => x.id === person.dynasty_id);
-    return d ? (locale === "zh" ? d.zh : d.en) : person.dynasty_id;
+    const dynasty = (dynastiesQuery.data ?? []).find((item) => item.id === person.dynasty_id);
+    return dynasty ? (locale === "zh" ? dynasty.zh : dynasty.en) : null;
   })();
+
+  const stateLabels = locale === "zh" ? calligrapherStatesZh : calligrapherStatesEn;
+  const roleLabels = locale === "zh" ? attributionRolesZh : attributionRolesEn;
+  const certaintyLabels = locale === "zh" ? certaintyZh : certaintyEn;
+  const objectTypeLabels = locale === "zh" ? objectTypesZh : objectTypesEn;
+  const survivalLabels = locale === "zh" ? survivalZh : survivalEn;
+  const collectionKindLabels = locale === "zh" ? collectionKindsZh : collectionKindsEn;
+
+  const isCalligrapher = ["documented", "approximate", "disputed"].includes(
+    person.calligrapher_state
+  );
+  const primaryName = locale === "en" && person.title_en ? person.title_en : person.title_zh;
+  const secondaryName = primaryName === person.title_zh ? person.title_en : person.title_zh;
+
+  const workLinks = person.work_links ?? [];
+  const primaryWorks = workLinks.filter((link) => link.primary_attribution);
+  const otherWorks = workLinks.filter((link) => !link.primary_attribution);
+  const roles = person.roles ?? [];
+  const sources = person.sources ?? [];
+  // T58 验收：缺来源不显示确定结论。生卒信息只有在人物级来源存在时展示，
+  // 否则回退为“生卒待考”；数据仍保留在 API 中，待编辑补来源后再呈现。
+  const lifeDates = formatPersonLifeDates(sources.length > 0 ? person.life_dates : null, locale);
+  const objectLinks = person.object_links ?? [];
+  const objectItems =
+    objectLinks.length > 0
+      ? objectLinks
+      : (person.objects ?? []).map((object) => ({
+          object,
+          attributions: [] as AttributionRef[],
+          primary_attribution: false,
+        }));
+
+  const attributionText = (attributions: AttributionRef[]) =>
+    attributions
+      .map(
+        (attribution) =>
+          `${labelOf(roleLabels, attribution.role)} · ${labelOf(
+            certaintyLabels,
+            attribution.certainty,
+            attribution.certainty
+          )}`
+      )
+      .join(locale === "zh" ? "；" : "; ");
+
+  const renderWorks = (links: typeof workLinks) => (
+    <ul className="list-none mt-2 p-0">
+      {links.map((link) => (
+        <li key={link.work.id}>
+          <WorkCard work={link.work} locale={locale} showDate />
+          <p className="mt-0.5 mb-2 font-kai text-xs text-ink-3">
+            {attributionText(link.attributions)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <article className="max-w-[920px] mx-auto">
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
-          <Badge>{t.personTitle}</Badge>
-          {person.state === "draft" && <Badge variant="draft">{t.reviewNoteLabel}</Badge>}
+          <Badge>{isCalligrapher ? t.personTitle : t.personRecordTitle}</Badge>
+          <Tag
+            variant={
+              person.calligrapher_state === "documented"
+                ? "ok"
+                : person.calligrapher_state === "none"
+                  ? "default"
+                  : "warn"
+            }
+          >
+            {labelOf(stateLabels, person.calligrapher_state)}
+          </Tag>
+          {person.state === "draft" && <Badge variant="draft">{t.draftLabel}</Badge>}
         </p>
         <h1
-          lang="zh-Hans"
+          lang={primaryName === person.title_zh ? "zh-Hans" : "en"}
           className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
         >
-          {person.title_zh}
+          {primaryName}
         </h1>
-        {person.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">
-            {person.title_en}
+        {secondaryName && (
+          <p
+            lang={secondaryName === person.title_zh ? "zh-Hans" : "en"}
+            className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]"
+          >
+            {secondaryName}
           </p>
         )}
         {person.aliases.length > 0 && (
           <p className="mt-1 font-kai text-sm text-ink-3">
-            {t.personAliasLabel}：{person.aliases.join(" · ")}
+            {t.personAliasLabel}
+            {t.labelSeparator}
+            <span lang="zh-Hans">{person.aliases.join(" · ")}</span>
           </p>
         )}
       </header>
 
+      {dynastiesQuery.isError && (
+        <ErrorNotice
+          message={String(dynastiesQuery.error)}
+          onRetry={() => dynastiesQuery.refetch()}
+        />
+      )}
+
       <dl className="mt-5 pt-4 border-t border-line-soft">
-        {dynastyName && <Fact term={t.personDynastyLabel}>{dynastyName}</Fact>}
+        <Fact term={t.personDynastyLabel}>
+          {dynastyName ??
+            (person.dynasty_id
+              ? dynastiesQuery.isLoading
+                ? t.loading
+                : t.dynastyNameUnavailable
+              : t.periodUnknownLabel)}
+          {person.dynasty_id && (
+            <span className="block mt-0.5">
+              <Link
+                to={`/chronology?dynasty=${encodeURIComponent(person.dynasty_id)}`}
+                className="font-kai text-xs text-accent no-underline hover:underline"
+              >
+                {t.chronologyViewDynasty}
+              </Link>
+            </span>
+          )}
+        </Fact>
+        <Fact term={t.personLifeLabel}>{lifeDates}</Fact>
+        {roles.length > 0 && (
+          <Fact term={t.personRolesLabel}>
+            {roles.map((role) => labelOf(roleLabels, role)).join(" · ")}
+          </Fact>
+        )}
       </dl>
 
       {(person.zh || person.en) && (
-        <Section title={locale === "zh" ? "简介" : "Biography"}>
-          {person.zh && (
-            <p lang="zh-Hans" className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]">
-              {person.zh}
-            </p>
-          )}
-          {person.en && (
-            <p lang="en" className="mt-2 max-w-[72ch] text-ink-3 text-[14px] leading-[1.7]">
-              {person.en}
-            </p>
-          )}
+        <Section title={t.personBioLabel}>
+          {(locale === "zh"
+            ? [
+                { text: person.zh, lang: "zh-Hans" as const, className: "text-ink-2" },
+                { text: person.en, lang: "en" as const, className: "text-ink-3" },
+              ]
+            : [
+                { text: person.en, lang: "en" as const, className: "text-ink-2" },
+                { text: person.zh, lang: "zh-Hans" as const, className: "text-ink-3" },
+              ]
+          )
+            .filter((entry) => entry.text)
+            .map((entry) => (
+              <p
+                key={entry.lang}
+                lang={entry.lang}
+                className={`mt-2 max-w-[72ch] text-[14.5px] leading-[1.75] ${entry.className}`}
+              >
+                {entry.text}
+              </p>
+            ))}
         </Section>
       )}
 
-      <Section title={t.personWorksLabel}>
-        {person.works.length === 0 ? (
-          <Empty label={t.noWorks} />
-        ) : (
-          <ul className="list-none mt-2 p-0 grid gap-1">
-            {person.works.map((w) => (
-              <li key={w.id}>
-                <Link
-                  to={`/work/${w.id}`}
-                  className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
-                >
-                  {w.title_zh}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      {workLinks.length === 0 && (
+        <Section title={t.personWorksLabel}>
+          <Empty label={t.personWorksEmpty} />
+        </Section>
+      )}
+
+      {primaryWorks.length > 0 && (
+        <Section title={t.personPrimaryWorksLabel}>{renderWorks(primaryWorks)}</Section>
+      )}
+
+      {otherWorks.length > 0 && (
+        <Section title={t.personOtherWorksLabel}>{renderWorks(otherWorks)}</Section>
+      )}
 
       <Section title={t.personObjectsLabel}>
-        {person.objects.length === 0 ? (
+        {objectItems.length === 0 ? (
           <Empty label={t.noObjects} />
         ) : (
           <ul className="list-none mt-2 p-0 grid gap-1">
-            {person.objects.map((o) => (
-              <li key={o.id}>
-                <Link
-                  to={`/object/${o.id}`}
-                  className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
-                >
-                  {o.title_zh}
-                </Link>
-              </li>
-            ))}
+            {objectItems.map((item) => {
+              const placeName = item.object.collection_place
+                ? locale === "zh"
+                  ? item.object.collection_place.name_zh
+                  : (item.object.collection_place.name_en ?? item.object.collection_place.name_zh)
+                : null;
+              const meta = [
+                labelOf(objectTypeLabels, item.object.object_type),
+                labelOf(survivalLabels, item.object.survival_status),
+                placeName
+                  ? `${labelOf(collectionKindLabels, item.object.collection_kind)} · ${placeName}`
+                  : labelOf(collectionKindLabels, item.object.collection_kind),
+              ].filter(Boolean);
+              return (
+                <li key={item.object.id} className="border-b border-line-soft last:border-b-0">
+                  <Link
+                    to={`/objects/${item.object.id}`}
+                    className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
+                  >
+                    <span lang="zh-Hans" className="block text-[15px] text-ink">
+                      {item.object.title_zh}
+                    </span>
+                    {item.object.title_en && (
+                      <span lang="en" className="block font-sans text-xs text-ink-3">
+                        {item.object.title_en}
+                      </span>
+                    )}
+                    <span className="block mt-0.5 font-kai text-[0.78rem] text-ink-3">
+                      {meta.join(" · ")}
+                    </span>
+                  </Link>
+                  {item.attributions.length > 0 && (
+                    <p className="mt-0.5 mb-2 font-kai text-xs text-ink-3">
+                      {attributionText(item.attributions)}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Section>
 
-      <BackLink to="/library" label={t.notesTitle} />
+      {sources.length > 0 && (
+        <Section title={t.sourcesLabel}>
+          <ul className="list-none mt-2 p-0 grid gap-2.5">
+            {sources.map((source) => (
+              <li key={source.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
+                <span className="text-ink">{source.title}</span>
+                {source.publisher && <span> · {source.publisher}</span>}
+                {source.locator && <span> · {source.locator}</span>}
+                {source.url &&
+                  (isSafeSourceUrl(source.url) ? (
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent no-underline hover:underline ml-1"
+                    >
+                      {source.url}
+                    </a>
+                  ) : (
+                    <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
+                  ))}
+                <span className="block text-ink-4">
+                  {t.accessedAtLabel}
+                  {t.labelSeparator}
+                  <time dateTime={source.accessed_at}>{source.accessed_at}</time>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <BackLink to="/persons" label={t.navPersons} />
     </article>
   );
 }
