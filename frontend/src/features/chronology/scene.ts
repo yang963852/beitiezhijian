@@ -196,16 +196,10 @@ export class TimelineScene {
     if (this.disposed) return;
     this.disposed = true;
 
-    this.scene.traverse((object) => {
-      const mesh = object as Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const material = mesh.material;
-      if (Array.isArray(material)) {
-        for (const entry of material) entry.dispose();
-      } else if (material) {
-        material.dispose();
-      }
-    });
+    // 单所有权：场景只释放圆柱自身的几何/材质/纹理；标签层由
+    // TimelineLabels.dispose() 释放，避免遍历子节点造成重复释放。
+    this.geometry.dispose();
+    this.material.dispose();
     this.texture?.dispose();
     this.texture = null;
 

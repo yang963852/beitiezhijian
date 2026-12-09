@@ -496,3 +496,11 @@ npm run lint && npm run format:check && npm test && npm run build
 | 无 WebGL/上下文丢失/低帧回退 | 预检/contextlost/低帧页面测试 |
 | 桌面 30 FPS 记录 | **未验证**（无浏览器/GPU） |
 | 低性能设备回到同年份列表 | 页面低帧回退测试；真实设备未验证 |
+
+### T56 审查修正（同一任务后续提交）
+
+- 场景只释放圆柱自身的几何/材质/纹理；标签层由 `TimelineLabels.dispose()`
+  单独释放，避免遍历子节点造成双重释放。
+- 标签/区间条显式 `renderOrder`（条 1、标签 2），透明网格不写深度。
+- 每次进入三维创建新的 React.lazy 类型，避免 lazy 永久缓存失败的 promise；
+  浏览器 ESM 层仍可能缓存失败，用户可刷新页面（已在注释中说明）。

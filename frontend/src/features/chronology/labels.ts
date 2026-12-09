@@ -194,6 +194,9 @@ export class TimelineLabels {
     );
     this.labelMesh.frustumCulled = false;
     this.barMesh.frustumCulled = false;
+    // 透明对象不写深度；显式顺序保证细条不会覆盖标签文字。
+    this.barMesh.renderOrder = 1;
+    this.labelMesh.renderOrder = 2;
     this.parent.add(this.labelMesh, this.barMesh);
     this.rebuild();
 

@@ -41,7 +41,11 @@ import { Empty, ErrorNotice, Loading } from "../components/ui";
 const PAGE_LIMIT = 100;
 
 // 三维主包只在进入三维模式时加载（T19 F1）；二维列表不 import three。
-const Timeline3DView = lazy(() => import("../features/chronology/Timeline3D"));
+// 每次进入三维创建新的 lazy 类型，避免 React.lazy 永久缓存失败的 promise；
+// 浏览器 ESM 层仍可能缓存失败，用户可重试或刷新页面。
+function createTimeline3DView() {
+  return lazy(() => import("../features/chronology/Timeline3D"));
+}
 
 /** 捕获动态 import / 场景初始化异常，保留二维列表并提供重试。 */
 class Timeline3DBoundary extends Component<
@@ -100,6 +104,7 @@ export function CataloguePage() {
   const [view, setView] = useState<"list" | "3d">("list");
   const [timelineError, setTimelineError] = useState<string | null>(null);
   const [timelineAttempt, setTimelineAttempt] = useState(0);
+  const [Timeline3DView, setTimeline3DView] = useState(createTimeline3DView);
 
   const timelineFailureText =
     timelineError === null
@@ -120,6 +125,8 @@ export function CataloguePage() {
       setView("list");
       return;
     }
+    // 新 lazy 类型：让一次失败后的重试重新调用 import()。
+    setTimeline3DView(() => createTimeline3DView());
     setTimelineAttempt((attempt) => attempt + 1);
     setView("3d");
   };
