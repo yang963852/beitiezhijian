@@ -44,15 +44,16 @@ const CJK_NUMS = [
 ];
 
 export function WorksPage() {
-  const { t } = useLocale();
-  const { values, set, pushCurrent } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
+  const { t, locale } = useLocale();
+  const { values, set } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
 
   const dynasty = values.dynasty ?? "";
   const category = values.category ?? "";
   const q = values.q ?? "";
 
-  // 文本输入逐键 replace；失焦时把最终态 push 成一条历史。
-  const qAtFocus = useRef(q);
+  // 文本编辑会话：首键 push 一个返回点，其后逐键 replace。
+  // 这样后退能回到输入前的筛选，且历史里不会出现半截关键词或重复终态。
+  const editPushed = useRef(false);
 
   const params = useMemo(() => compactParams(values), [values]);
   const dynastiesQuery = useDynasties();
@@ -94,21 +95,29 @@ export function WorksPage() {
           <option value="">{t.dynastyAll}</option>
           {dynastiesQuery.data?.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.zh}
+              {locale === "zh" ? d.zh : d.en}
             </option>
           ))}
         </select>
         <input
           value={q}
-          onChange={(e) => set({ q: e.target.value || undefined })}
-          onFocus={() => {
-            qAtFocus.current = q;
+          onChange={(e) => {
+            const next = e.target.value || undefined;
+            if (!editPushed.current) {
+              editPushed.current = true;
+              set({ q: next }, { history: "push" });
+            } else {
+              set({ q: next });
+            }
           }}
-          onBlur={() => {
-            if (q !== qAtFocus.current) pushCurrent();
+          onFocus={() => {
+            editPushed.current = false;
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.currentTarget.blur();
+            }
           }}
           placeholder={t.searchWorks}
           aria-label={t.searchWorks}

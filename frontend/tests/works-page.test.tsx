@@ -3,7 +3,7 @@
  */
 
 import type { ReactNode } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
@@ -190,19 +190,51 @@ describe("WorksPage filter flow", () => {
     await waitFor(() => expect(param("dynasty")).toBeNull());
   });
 
-  it("typing uses replace and blur pushes the terminal state, never a partial keyword", async () => {
+  it("the first keystroke creates a return point; back restores the unfiltered list", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();
 
     const input = screen.getByLabelText("搜索作品");
     await userEvent.type(input, "石门");
-    // Blur happens before the back click; only one terminal entry is pushed.
+    expect(param("q")).toBe("石门");
+
     await userEvent.click(screen.getByRole("button", { name: "back" }));
 
     await waitFor(() => {
-      expect(param("q")).toBe("石门");
+      expect(param("q")).toBeNull();
       expect(param("q")).not.toBe("石");
     });
+  });
+
+  it("filter -> keyword -> back restores the previous explicit filter", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage();
+
+    await screen.findByRole("option", { name: "唐" });
+    await userEvent.selectOptions(screen.getByLabelText("朝代"), "tang");
+    await waitFor(() => expect(param("dynasty")).toBe("tang"));
+
+    await userEvent.type(screen.getByLabelText("搜索作品"), "石门");
+    expect(param("q")).toBe("石门");
+
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => {
+      expect(param("dynasty")).toBe("tang");
+      expect(param("q")).toBeNull();
+    });
+  });
+
+  it("does not blur on Enter while an IME composition is active", () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage();
+
+    const input = screen.getByLabelText("搜索作品");
+    input.focus();
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(input).toHaveFocus();
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).not.toHaveFocus();
   });
 
   it("cleans invalid known params, keeps unknown ones and skips page on filter change", async () => {

@@ -114,8 +114,6 @@ export interface ListParamsController<T extends object> {
   values: T;
   /** 写入若干参数；未提供的键不变。默认 replace。 */
   set: (updates: ParamUpdates<T>, options?: WriteOptions) => void;
-  /** 把当前查询串压入历史（文本失焦/回车确认终态）。 */
-  pushCurrent: () => void;
 }
 
 /**
@@ -164,11 +162,7 @@ export function useListParams<T extends object>(spec: ParamSpec<T>): ListParamsC
     [setSearchParams, spec]
   );
 
-  const pushCurrent = useCallback(() => {
-    setSearchParams((prev) => new URLSearchParams(prev), { replace: false });
-  }, [setSearchParams]);
-
-  return { values, set, pushCurrent };
+  return { values, set };
 }
 
 /* ── 作品页参数契约（T10 §3.3） ─────────────────────────────────────── */
