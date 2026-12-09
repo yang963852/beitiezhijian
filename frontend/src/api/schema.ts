@@ -11,7 +11,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Health */
+    /**
+     * Health
+     * @description 健康检查端点，用于部署后验证服务可用性。
+     */
     get: operations["health_api_health_get"];
     put?: never;
     post?: never;
@@ -28,7 +31,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Dynasties */
+    /**
+     * List Dynasties
+     * @description 朝代表：按 sort_order 排序返回全部朝代。
+     */
     get: operations["list_dynasties_api_dynasties_get"];
     put?: never;
     post?: never;
@@ -45,7 +51,13 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Works */
+    /**
+     * List Works
+     * @description 作品检索：支持按朝代、类别（碑/帖）、关键词筛选。
+     *
+     *     category 参数通过 pattern 约束只接受 'bei' 或 'tie'。
+     *     limit 限制返回条数（1-500），用于防止一次性返回过大数据。
+     */
     get: operations["list_works_api_works_get"];
     put?: never;
     post?: never;
@@ -62,7 +74,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Work */
+    /**
+     * Get Work
+     * @description 作品详情：背景、署名、考证、传世实物、文献来源。
+     */
     get: operations["get_work_api_works__work_id__get"];
     put?: never;
     post?: never;
@@ -79,7 +94,12 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Objects */
+    /**
+     * List Objects
+     * @description 实物检索：支持按作品、类型、馆藏地、存世状态筛选。
+     *
+     *     每条结果附带关联的馆藏地点摘要（collection_place）。
+     */
     get: operations["list_objects_api_objects_get"];
     put?: never;
     post?: never;
@@ -96,7 +116,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Object */
+    /**
+     * Get Object
+     * @description 实物详情：馆藏、尺寸、流传时间线、关联、图像、考证、来源。
+     */
     get: operations["get_object_api_objects__object_id__get"];
     put?: never;
     post?: never;
@@ -113,7 +136,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List Places */
+    /**
+     * List Places
+     * @description 地点列表：用于地图标记和列表浏览，支持按省份、类型、关键词筛选。
+     */
     get: operations["list_places_api_places_get"];
     put?: never;
     post?: never;
@@ -130,7 +156,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Place */
+    /**
+     * Get Place
+     * @description 地点详情：馆藏实物列表、坐标元数据、文献来源。
+     */
     get: operations["get_place_api_places__place_id__get"];
     put?: never;
     post?: never;
@@ -147,7 +176,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Place Objects */
+    /**
+     * Get Place Objects
+     * @description 某地点的馆藏实物列表（按中文标题排序）。
+     */
     get: operations["get_place_objects_api_places__place_id__objects_get"];
     put?: never;
     post?: never;
@@ -164,7 +196,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Source */
+    /**
+     * Get Source
+     * @description 文献来源详情：标题、URL、访问日期等元数据。
+     */
     get: operations["get_source_api_sources__source_id__get"];
     put?: never;
     post?: never;
@@ -181,7 +216,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** List People */
+    /**
+     * List People
+     * @description 人物列表：书家、学者等，支持关键词搜索。
+     */
     get: operations["list_people_api_people_get"];
     put?: never;
     post?: never;
@@ -198,7 +236,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get Person */
+    /**
+     * Get Person
+     * @description 人物详情：通过 attributions 表反查该人物署名的作品与实物。
+     */
     get: operations["get_person_api_people__person_id__get"];
     put?: never;
     post?: never;
@@ -215,7 +256,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Stats */
+    /**
+     * Stats
+     * @description 统计端点：各表的记录总数，用于首页展示。
+     */
     get: operations["stats_api_stats_get"];
     put?: never;
     post?: never;
@@ -229,7 +273,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /** Attribution */
+    /**
+     * Attribution
+     * @description 署名归属响应模型。
+     */
     Attribution: {
       /** Role */
       role: string;
@@ -246,7 +293,10 @@ export interface components {
       /** Note En */
       note_en?: string | null;
     };
-    /** Claim */
+    /**
+     * Claim
+     * @description 考证主张响应模型，附带文献来源列表。
+     */
     Claim: {
       /** Id */
       id: string;
@@ -276,7 +326,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** Dynasty */
+    /**
+     * Dynasty
+     * @description 朝代响应模型。
+     */
     Dynasty: {
       /** Id */
       id: string;
@@ -296,7 +349,10 @@ export interface components {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
     };
-    /** Media */
+    /**
+     * Media
+     * @description 图像媒体响应模型。
+     */
     Media: {
       /** Id */
       id: string;
@@ -317,7 +373,10 @@ export interface components {
       /** Acquired At */
       acquired_at?: string | null;
     };
-    /** ObjectDetail */
+    /**
+     * ObjectDetail
+     * @description 实物详情：继承 ObjectSummary，增加流传、关联、图像、考证、来源等。
+     */
     ObjectDetail: {
       /** Id */
       id: string;
@@ -386,7 +445,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** ObjectRelationship */
+    /**
+     * ObjectRelationship
+     * @description 实物关系响应模型。
+     */
     ObjectRelationship: {
       /** Type */
       type: string;
@@ -395,7 +457,10 @@ export interface components {
       /** Note En */
       note_en?: string | null;
     };
-    /** ObjectSummary */
+    /**
+     * ObjectSummary
+     * @description 实物摘要（列表项）。
+     */
     ObjectSummary: {
       /** Id */
       id: string;
@@ -419,7 +484,10 @@ export interface components {
       collection_kind: string;
       collection_place?: components["schemas"]["PlaceSummary"] | null;
     };
-    /** PersonDetail */
+    /**
+     * PersonDetail
+     * @description 人物详情：继承 PersonSummary，增加简介、署名作品与实物列表。
+     */
     PersonDetail: {
       /** Id */
       id: string;
@@ -451,7 +519,10 @@ export interface components {
        */
       objects: components["schemas"]["ObjectSummary"][];
     };
-    /** PersonSummary */
+    /**
+     * PersonSummary
+     * @description 人物摘要（列表项）。
+     */
     PersonSummary: {
       /** Id */
       id: string;
@@ -469,7 +540,10 @@ export interface components {
       /** State */
       state: string;
     };
-    /** PlaceDetail */
+    /**
+     * PlaceDetail
+     * @description 地点详情：继承 PlaceSummary，增加馆藏实物列表和文献来源。
+     */
     PlaceDetail: {
       /** Id */
       id: string;
@@ -517,7 +591,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** PlaceSummary */
+    /**
+     * PlaceSummary
+     * @description 地点摘要（列表项）：用于地图标记和列表浏览。
+     */
     PlaceSummary: {
       /** Id */
       id: string;
@@ -534,7 +611,10 @@ export interface components {
       /** Latitude */
       latitude?: number | null;
     };
-    /** ProvenanceEvent */
+    /**
+     * ProvenanceEvent
+     * @description 流传事件响应模型，附带文献来源列表。
+     */
     ProvenanceEvent: {
       /** Id */
       id: string;
@@ -562,7 +642,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** Source */
+    /**
+     * Source
+     * @description 文献来源响应模型。
+     */
     Source: {
       /** Id */
       id: string;
@@ -586,7 +669,10 @@ export interface components {
       /** Note */
       note?: string | null;
     };
-    /** Stats */
+    /**
+     * Stats
+     * @description 统计响应模型：各表记录总数。
+     */
     Stats: {
       /** Works */
       works: number;
@@ -618,7 +704,10 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>;
     };
-    /** WorkDetail */
+    /**
+     * WorkDetail
+     * @description 作品详情：继承 WorkSummary，增加背景、署名、考证、来源等。
+     */
     WorkDetail: {
       /** Id */
       id: string;
@@ -693,7 +782,10 @@ export interface components {
        */
       sources: components["schemas"]["Source"][];
     };
-    /** WorkSummary */
+    /**
+     * WorkSummary
+     * @description 作品摘要（列表项）：含实物统计。
+     */
     WorkSummary: {
       /** Id */
       id: string;
