@@ -174,6 +174,10 @@ export const enStrings: Strings = {
   personsTitle: "Calligraphers",
   personsHint: "Browse the calligraphers of every era; open a stele from their works.",
   peopleCountLabel: "calligraphers",
+  searchPersons: "Search calligraphers",
+  personsTotal: (total) => `${total} calligraphers`,
+  personWorksPreviewLabel: "Credited works",
+  personObjectCount: (count) => `${count} object attributions`,
   noPeople: "No calligraphers match the filters.",
 
   personTitle: "Calligrapher",

@@ -208,6 +208,20 @@ export const CHRONOLOGY_PARAM_SPEC: ParamSpec<ChronologyParams> = {
   page: positiveIntCodec(1, 100_000),
 };
 
+/* ── 书家页参数契约（T10 §3.4 / T16 §3） ───────────────────────────── */
+
+export interface PersonsParams {
+  q?: string;
+  dynasty?: string;
+  page?: number;
+}
+
+export const PERSONS_PARAM_SPEC: ParamSpec<PersonsParams> = {
+  q: stringCodec,
+  dynasty: stringCodec,
+  page: positiveIntCodec(1, 100_000),
+};
+
 /* ── 访碑页参数契约（T10 §3.1 / T14 §5） ───────────────────────────── */
 
 export type BoundsTuple = readonly [number, number, number, number];

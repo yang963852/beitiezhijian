@@ -167,6 +167,10 @@ export interface Strings {
   personsTitle: string;
   personsHint: string;
   peopleCountLabel: string;
+  searchPersons: string;
+  personsTotal: (total: number) => string;
+  personWorksPreviewLabel: string;
+  personObjectCount: (count: number) => string;
   noPeople: string;
 
   personTitle: string;
@@ -341,6 +345,10 @@ export const zhStrings: Strings = {
   personsTitle: "书家",
   personsHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
   peopleCountLabel: "位书家",
+  searchPersons: "搜索书家",
+  personsTotal: (total) => `共 ${total} 位书家`,
+  personWorksPreviewLabel: "署名作品",
+  personObjectCount: (count) => `另有 ${count} 件实物署名`,
   noPeople: "没有符合条件的书家。",
 
   personTitle: "书家",

@@ -83,6 +83,26 @@ export const attributionRolesEn: Record<string, string> = {
   unknown: "Unknown",
 };
 
+// 书家身份五档 → 中文标签（T16 §2.3）。
+// documented/approximate/disputed 只表示存在相应确定度的显式书写者署名，
+// 不表示人物一定是代表作书家或艺术水平最高者。
+export const calligrapherStatesZh: Record<string, string> = {
+  documented: "有据署名",
+  approximate: "大致署名",
+  disputed: "争议署名",
+  related: "其他关联",
+  none: "未见署名",
+};
+
+// 书家身份五档 → 英文标签
+export const calligrapherStatesEn: Record<string, string> = {
+  documented: "Documented",
+  approximate: "Approximate",
+  disputed: "Disputed",
+  related: "Related",
+  none: "No attribution",
+};
+
 // 署名/考证确定度 → 中文标签。
 // 数据库 CHECK 使用 documented/approximate/disputed/unknown；T16 §6.2 已确认
 // 四值文案，并明确 disputed/unknown 可以链接人物页，但必须带确定度标签。
