@@ -80,7 +80,7 @@ export function CataloguePage() {
       {total > 0 && (
         <>
           {/* 朝代标尺：跟随阅读位置（scroll-driven 无 JS，仅桌面 sticky） */}
-          <div className="hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line bg-[#f9f3e6]/95 backdrop-blur[1px]">
+          <div className="glass hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line">
             {grouped.map(({ dynasty }) => (
               <span
                 key={dynasty.id}
@@ -121,7 +121,7 @@ export function CataloguePage() {
                             {hasStone && (
                               <span
                                 aria-label={locale === "zh" ? "存世原石" : "surviving original"}
-                                className="shrink-0 grid place-items-center w-[1.35rem] h-[1.35rem] rounded-[3px] bg-accent text-[#faf3e3] font-kai text-[0.72rem] font-semibold leading-none"
+                                className="shrink-0 grid place-items-center w-[1.35rem] h-[1.35rem] rounded-sm bg-accent text-on-accent font-kai text-[0.72rem] font-semibold leading-none"
                               >
                                 石
                               </span>

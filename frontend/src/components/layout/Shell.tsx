@@ -18,13 +18,13 @@ export function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ── 报头 ─────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-4 border-b-[3px] border-line border-double bg-[#f9f3e6] pt-[0.45rem] px-[1rem] sm:px-[2rem] lg:px-[3rem]">
+      <header className="glass sticky top-0 z-40 flex items-center justify-between gap-4 border-b-[3px] border-line border-double pt-[0.45rem] px-[1rem] sm:px-[2rem] lg:px-[3rem]">
         {/* 品牌：印章方块 + 站名 + 副标题 */}
         <NavLink
           to="/"
           className="flex items-center gap-2 min-w-0 text-ink font-zh text-[1.32rem] font-semibold tracking-[0.2em] whitespace-nowrap"
         >
-          <span className="grid place-items-center w-[1.7rem] h-[1.7rem] flex-none rounded-xs bg-accent text-[#faf3e3] font-kai text-[0.95rem] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]">
+          <span className="grid place-items-center w-[1.7rem] h-[1.7rem] flex-none rounded-xs bg-accent text-on-accent font-kai text-[0.95rem] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]">
             碑
           </span>
           {t.brand}

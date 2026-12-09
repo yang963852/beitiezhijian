@@ -19,7 +19,8 @@ export function ObjectDetailPage() {
   const query = useObject(objectId);
 
   if (!objectId) return <NotFoundPage />;
-  if (query.isError) return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
+  if (query.isError)
+    return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
   if (!query.data) return <Loading />;
   const obj = query.data;
   const labels = locale === "zh" ? objectTypesZh : objectTypesEn;
@@ -35,11 +36,16 @@ export function ObjectDetailPage() {
             {labelOf(survival, obj.survival_status)}
           </Tag>
         </p>
-        <h1 lang="zh-Hans" className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0">
+        <h1
+          lang="zh-Hans"
+          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+        >
           {obj.title_zh}
         </h1>
         {obj.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">{obj.title_en}</p>
+          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">
+            {obj.title_en}
+          </p>
         )}
       </header>
 
@@ -47,7 +53,10 @@ export function ObjectDetailPage() {
       <dl className="mt-5 pt-4 border-t border-line-soft">
         {obj.collection_place && (
           <Fact term={t.collectionLabel}>
-            <Link to={`/place/${obj.collection_place.id}`} className="text-accent no-underline hover:underline">
+            <Link
+              to={`/place/${obj.collection_place.id}`}
+              className="text-accent no-underline hover:underline"
+            >
               {obj.collection_place.name_zh}
             </Link>
           </Fact>
@@ -61,8 +70,12 @@ export function ObjectDetailPage() {
         <Fact term={t.typeLabel}>{labelOf(labels, obj.object_type)}</Fact>
       </dl>
 
-      {obj.dimensions_note && <p className="mt-2 font-kai text-xs text-ink-3">{obj.dimensions_note}</p>}
-      {obj.collection_note_zh && <p className="mt-1 font-kai text-xs text-ink-3">{obj.collection_note_zh}</p>}
+      {obj.dimensions_note && (
+        <p className="mt-2 font-kai text-xs text-ink-3">{obj.dimensions_note}</p>
+      )}
+      {obj.collection_note_zh && (
+        <p className="mt-1 font-kai text-xs text-ink-3">{obj.collection_note_zh}</p>
+      )}
 
       {/* ── 图像 ────────────────────────────────────────── */}
       {obj.media.length > 0 && (
@@ -91,15 +104,22 @@ export function ObjectDetailPage() {
         <Section title={t.eventsLabel}>
           <ol className="timeline list-none mt-3.5 p-0">
             {obj.provenance_events.map((e) => (
-              <li key={e.id} className="timeline__item relative ml-[5px] py-0 pb-[18px] pl-[18px] border-l border-line last:pb-0 last:border-l-transparent">
-                  <span className="timeline__marker absolute left-[-4px] top-[6px] w-[7px] h-[7px] rounded-full bg-accent shadow-[0_0_0_3px_rgba(143,47,34,0.12)]" />
-                  <span className="flex flex-wrap items-baseline gap-1">
-                    <span className="font-semibold text-[13.5px] tabular-nums">{e.short_label ?? e.type}</span>
+              <li
+                key={e.id}
+                className="timeline__item relative ml-[5px] py-0 pb-[18px] pl-[18px] border-l border-line last:pb-0 last:border-l-transparent"
+              >
+                <span className="timeline__marker absolute left-[-4px] top-[6px] w-[7px] h-[7px] rounded-full bg-accent" />
+                <span className="flex flex-wrap items-baseline gap-1">
+                  <span className="font-semibold text-[13.5px] tabular-nums">
+                    {e.short_label ?? e.type}
                   </span>
-                  {(e.summary_zh ?? e.summary_en) && (
-                    <p className="mt-1.5 text-[14px] leading-[1.62] font-reading">{e.summary_zh ?? e.summary_en}</p>
-                  )}
-                </li>
+                </span>
+                {(e.summary_zh ?? e.summary_en) && (
+                  <p className="mt-1.5 text-[14px] leading-[1.62] font-reading">
+                    {e.summary_zh ?? e.summary_en}
+                  </p>
+                )}
+              </li>
             ))}
           </ol>
         </Section>
@@ -111,7 +131,10 @@ export function ObjectDetailPage() {
           <ul className="list-none mt-2 p-0 grid gap-1">
             {obj.relationships.map((r) => (
               <li key={r.to_object_id}>
-                <Link to={`/object/${r.to_object_id}`} className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm">
+                <Link
+                  to={`/object/${r.to_object_id}`}
+                  className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
+                >
                   {r.type}
                 </Link>
               </li>
@@ -139,23 +162,34 @@ export function ObjectDetailPage() {
       {/* ── 待考 ────────────────────────────────────────── */}
       {obj.notes_zh.length > 0 && (
         <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">{t.notesLabel}</summary>
+          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
+            {t.notesLabel}
+          </summary>
           <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
-          {obj.notes_zh.map((n, i) => <li key={i}>{n}</li>)}
-        </ul>
-      </details>
+            {obj.notes_zh.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {/* ── 文献来源 ────────────────────────────────────── */}
       {obj.sources.length > 0 && (
         <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">{t.sourcesLabel}</summary>
+          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
+            {t.sourcesLabel}
+          </summary>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {obj.sources.map((s) => (
               <li key={s.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
                 <span className="text-ink">{s.title}</span>
                 {s.url && (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-accent no-underline hover:underline ml-1">
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent no-underline hover:underline ml-1"
+                  >
                     {s.url}
                   </a>
                 )}

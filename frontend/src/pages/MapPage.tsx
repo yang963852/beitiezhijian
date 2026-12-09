@@ -61,7 +61,7 @@ export function MapPage() {
             onChange={(e) => setFilter("q", e.target.value)}
             placeholder={t.searchPlaces}
             aria-label={t.searchPlaces}
-            className="w-full h-[38px] px-3 rounded-sm bg-surface-sunken border border-transparent text-sm font-zh focus:border-accent focus:bg-surface focus:shadow-[0_0_0_3px_rgba(143,47,34,0.16)] outline-none transition-all"
+            className="focus-accent w-full h-[38px] px-3 rounded-sm bg-surface-sunken border border-transparent text-sm font-zh transition-all"
           />
           <select
             value={kind}

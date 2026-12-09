@@ -1,0 +1,3 @@
+# 构建产物与依赖不参与格式检查
+dist/
+node_modules/

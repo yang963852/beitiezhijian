@@ -31,9 +31,11 @@ export function Button({
     "active:translate-y-[0.5px] disabled:opacity-50 disabled:pointer-events-none";
   const variants = {
     default: "border-line bg-surface text-ink hover:bg-surface-hover",
-    primary: "border-accent bg-accent text-[#faf3e3] hover:bg-accent-strong",
-    quiet: "border-transparent bg-transparent text-accent hover:bg-accent-wash",
-    ghost: "px-2 border-transparent bg-transparent text-accent hover:bg-accent-wash",
+    primary: "border-accent bg-accent text-on-accent hover:bg-accent-strong",
+    quiet:
+      "border-transparent bg-transparent text-accent hover:bg-accent-wash hover:text-accent-strong",
+    ghost:
+      "px-2 border-transparent bg-transparent text-accent hover:bg-accent-wash hover:text-accent-strong",
   };
   return (
     <button className={`${base} ${variants[variant]} ${className}`} {...props}>
@@ -139,7 +141,7 @@ export function Pane({
 } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`min-w-0 bg-surface border border-black/5 rounded-lg shadow-sm ${className}`}
+      className={`min-w-0 bg-surface border border-line-soft rounded-lg shadow-sm ${className}`}
       {...props}
     >
       {title && (
@@ -227,13 +229,17 @@ export function ErrorNotice({
   const { t } = useLocale();
   return (
     <div
-      className="rounded-sm bg-accent-wash p-3 border border-accent/20 text-accent text-sm"
+      className="rounded-sm bg-accent-wash p-3 border border-accent/20 text-ink text-sm"
       role="alert"
     >
       <p>{t.loadError(message)}</p>
       {onRetry && (
         <p className="mt-1">
-          <button type="button" onClick={onRetry} className="font-kai text-accent hover:underline">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="font-kai text-accent-strong hover:underline"
+          >
             {retryLabel ?? t.retry}
           </button>
         </p>
