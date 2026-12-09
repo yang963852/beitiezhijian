@@ -1,5 +1,5 @@
 import { DEFAULT_VIEW } from "./config";
-import type { MapMarker } from "./types";
+import type { MapBounds, MapMarker } from "./types";
 
 /** 地图视野：中心点经纬度 + 缩放级别 */
 export interface MapView {
@@ -49,5 +49,17 @@ export function computeView(markers: MapMarker[]): MapView {
 
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(Math.log2(360 / span) - 0.7)));
 
+  return { longitude: centerLongitude, latitude: centerLatitude, zoom };
+}
+
+/** 由矩形计算中心与缩放（T18 §2.1 bounds 优先级 / T42）。 */
+export function viewForBounds(bounds: MapBounds): MapView {
+  const centerLongitude = (bounds.west + bounds.east) / 2;
+  const centerLatitude = (bounds.south + bounds.north) / 2;
+  const latitudeScale = Math.max(0.2, Math.cos((centerLatitude * Math.PI) / 180));
+  const longitudeSpan = (bounds.east - bounds.west) * latitudeScale;
+  const latitudeSpan = bounds.north - bounds.south;
+  const span = Math.max(longitudeSpan, latitudeSpan, 0.01);
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(Math.log2(360 / span) - 0.7)));
   return { longitude: centerLongitude, latitude: centerLatitude, zoom };
 }

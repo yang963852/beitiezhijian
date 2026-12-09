@@ -3,7 +3,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { MapPage } from "../src/pages/MapPage";
@@ -78,7 +78,7 @@ const places = [
     city: "西安",
     longitude: 108.95,
     latitude: 34.23,
-    object_count: 12,
+    object_count: 2,
     coords_state: "secondary",
   },
   {
@@ -107,6 +107,15 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
 }
 
+function BackButton() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      back
+    </button>
+  );
+}
+
 function renderPage(
   initialEntries: string[] = ["/"],
   mapOptions?: {
@@ -123,6 +132,7 @@ function renderPage(
         <MemoryRouter initialEntries={initialEntries}>
           <MapPage {...mapOptions} />
           <LocationProbe />
+          <BackButton />
         </MemoryRouter>
       </LocaleProvider>
     </QueryClientProvider>
@@ -217,7 +227,7 @@ describe("MapPage layout", () => {
     const citySelect = screen.getByLabelText("城市");
     expect(citySelect).not.toBeDisabled();
     expect(screen.getByRole("option", { name: "西安" })).toBeInTheDocument();
-    expect(screen.getByText(/12 件实物/)).toBeInTheDocument();
+    expect(screen.getByText("2 件实物")).toBeInTheDocument();
     expect(screen.getByText("无坐标")).toBeInTheDocument();
   });
 
@@ -234,6 +244,20 @@ describe("MapPage layout", () => {
       expect(params.get("city")).toBeNull();
       expect(params.get("q")).toBe("碑");
       expect(screen.getByLabelText("城市")).toBeDisabled();
+    });
+  });
+
+  it("clears only the city and keeps the province", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?province=%E9%99%95%E8%A5%BF&city=%E8%A5%BF%E5%AE%89"]);
+
+    await screen.findByText("西安碑林博物馆");
+    await userEvent.selectOptions(screen.getByLabelText("城市"), "");
+
+    await waitFor(() => {
+      const params = new URLSearchParams(locationSearch());
+      expect(params.get("province")).toBe("陕西");
+      expect(params.get("city")).toBeNull();
     });
   });
 
@@ -255,7 +279,7 @@ describe("MapPage layout", () => {
 
     expect(await screen.findByRole("heading", { name: "西安碑林博物馆" })).toBeInTheDocument();
     expect(screen.getByText("曹全碑拓本")).toBeInTheDocument();
-    expect(screen.getByText("2 件实物")).toBeInTheDocument();
+    expect(screen.getAllByText("2 件实物")).toHaveLength(2);
     expect(screen.getByRole("region", { name: "已选地点" })).toBeInTheDocument();
   });
 
@@ -270,7 +294,132 @@ describe("MapPage layout", () => {
       expect(new URLSearchParams(locationSearch()).get("place")).toBe("p1");
       expect(screen.getByRole("region", { name: "已选地点" })).toBeInTheDocument();
       expect(screen.getByText("曹全碑拓本")).toBeInTheDocument();
+      // 列表行与预览显示同一 object_count（fixture 中均为 2）。
+      expect(screen.getAllByText("2 件实物")).toHaveLength(2);
     });
+  });
+
+  it("focuses on list click but not on marker click", async () => {
+    let callbacks: MapCallbacks | null = null;
+    const adapter: MapAdapter = {
+      mount: vi.fn((_container, nextCallbacks: MapCallbacks) => {
+        callbacks = nextCallbacks;
+        return Promise.resolve();
+      }),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/"], { mapConfigured: true, mapAdapterFactory: factory });
+
+    await screen.findByText("西安碑林博物馆");
+    await waitFor(() => expect(adapter.setMarkers).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+    expect(adapter.focus).toHaveBeenCalledWith("p1");
+
+    const focusCalls = adapter.focus.mock.calls.length;
+    await act(async () => {
+      callbacks?.onMarkerClick("p2");
+    });
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("place")).toBe("p2");
+    });
+    expect(adapter.focus).toHaveBeenCalledTimes(focusCalls);
+  });
+
+  it("selection uses replace history and back does not re-focus or loop", async () => {
+    const adapter: MapAdapter = {
+      mount: vi.fn().mockResolvedValue(undefined),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/", "/?province=%E9%99%95%E8%A5%BF"], {
+      mapConfigured: true,
+      mapAdapterFactory: factory,
+    });
+
+    await screen.findByText("西安碑林博物馆");
+    await waitFor(() => expect(adapter.setMarkers).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("place")).toBe("p1");
+    });
+    const focusCalls = adapter.focus.mock.calls.length;
+
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => {
+      expect(new URLSearchParams(locationSearch()).get("place")).toBeNull();
+    });
+    expect(adapter.focus).toHaveBeenCalledTimes(focusCalls);
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies a geolocation result to the adapter and resets after a late result", async () => {
+    let callbacks: MapCallbacks | null = null;
+    const adapter: MapAdapter = {
+      mount: vi.fn((_container, nextCallbacks: MapCallbacks) => {
+        callbacks = nextCallbacks;
+        return Promise.resolve();
+      }),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
+    let resolvePosition: ((value: unknown) => void) | undefined;
+    const getCurrentPosition = vi.fn((success: (value: unknown) => void) => {
+      resolvePosition = success;
+    });
+    stubGeolocation(getCurrentPosition);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/"], { mapConfigured: true, mapAdapterFactory: factory });
+
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
+    // 成功率先生效：只移动视野，不写 URL。
+    await act(async () => {
+      resolvePosition?.(successPosition(108.9, 34.3));
+    });
+    await waitFor(() => expect(adapter.setView).toHaveBeenCalledWith(108.9, 34.3, 9));
+    expect(new URLSearchParams(locationSearch()).get("province")).toBeNull();
+
+    // 第二次：定位挂起时改变筛选，迟到结果被丢弃且按钮复位。
+    getCurrentPosition.mockImplementation((success: (value: unknown) => void) => {
+      resolvePosition = success;
+    });
+    await userEvent.click(screen.getByRole("button", { name: "定位我的位置" }));
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(2));
+    await screen.findByRole("option", { name: "陕西" });
+    await userEvent.selectOptions(screen.getByLabelText("省份"), "陕西");
+    const setViewCalls = adapter.setView.mock.calls.length;
+    await act(async () => {
+      resolvePosition?.(successPosition(121.5, 31.2));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "定位我的位置" })).toBeEnabled();
+    });
+    expect(adapter.setView.mock.calls.length).toBe(setViewCalls);
+    expect(new URLSearchParams(locationSearch()).get("province")).toBe("陕西");
+    expect(callbacks).not.toBeNull();
   });
 
   it("keeps the previous selection while a late response for A arrives after B", async () => {
@@ -391,6 +540,7 @@ describe("MapPage layout", () => {
       setSelected: vi.fn(),
       focus: vi.fn(),
       setView: vi.fn(),
+      fitBounds: vi.fn(),
       fit: vi.fn(),
       getBounds: vi.fn(() => null),
       destroy: vi.fn(),
@@ -407,6 +557,11 @@ describe("MapPage layout", () => {
         return value.includes("/api/places") && !/\/api\/places\/[^?]+/.test(value);
       }).length;
     const initialPlacesCalls = placesCalls();
+    const regionsCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("/api/regions")
+    ).length;
+    expect(regionsCalls).toBe(1);
+    expect(initialPlacesCalls).toBe(1);
 
     await act(async () => {
       callbacks?.onViewChange?.({ west: 108, south: 30, east: 110, north: 35 }, "program");
@@ -437,17 +592,100 @@ describe("MapPage layout", () => {
       expect(placesCalls()).toBe(initialPlacesCalls + 2);
       expect(screen.queryByText("当前显示区域搜索结果")).not.toBeInTheDocument();
     });
+    const clearCall = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes("/api/places") && !url.includes("/api/places/"))
+      .at(-1);
+    expect(clearCall).not.toContain("west=");
     expect(factory).toHaveBeenCalledTimes(1);
     expect(adapter.fit).toHaveBeenCalledTimes(fitsBeforeClear + 1); // 清除后恢复 fit
   });
 
-  it("restores an area-search URL on refresh and keeps programmatic moves silent", async () => {
+  it("waits for restored markers before fitting after a bounds deep-link clear", async () => {
+    let resolveUnfiltered: ((value: Response) => void) | undefined;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+      if (/\/api\/places\/[^?]+/.test(url)) return Promise.resolve(jsonResponse(detail));
+      if (url.includes("/api/places")) {
+        if (url.includes("west=")) return Promise.resolve(jsonResponse(places));
+        return new Promise<Response>((resolve) => {
+          resolveUnfiltered = resolve;
+        });
+      }
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    let callbacks: MapCallbacks | null = null;
+    const adapter: MapAdapter = {
+      mount: vi.fn((_container, nextCallbacks: MapCallbacks) => {
+        callbacks = nextCallbacks;
+        return Promise.resolve();
+      }),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
+    renderPage(["/?bounds=108,30,110,35"], {
+      mapConfigured: true,
+      mapAdapterFactory: factory,
+    });
+
+    await waitFor(() => expect(adapter.fitBounds).toHaveBeenCalled());
+    await waitFor(() => expect(adapter.setMarkers).toHaveBeenCalled());
+    const fitsBeforeClear = adapter.fit.mock.calls.length;
+
+    await userEvent.click(screen.getByRole("button", { name: "退出区域搜索" }));
+    await waitFor(() => expect(resolveUnfiltered).toBeDefined());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(adapter.fit).toHaveBeenCalledTimes(fitsBeforeClear);
+
+    resolveUnfiltered?.(
+      new Response(JSON.stringify(places), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    await waitFor(() => expect(adapter.fit).toHaveBeenCalledTimes(fitsBeforeClear + 1));
+    expect(callbacks).not.toBeNull();
+  });
+
+  it("restores an area-search URL on refresh and applies the saved bounds", async () => {
+    const adapter: MapAdapter = {
+      mount: vi.fn().mockResolvedValue(undefined),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
     const fetchMock = mockMapApi();
     vi.stubGlobal("fetch", fetchMock);
-    renderPage(["/?bounds=108,30,110,35"]);
+    renderPage(["/?bounds=108,30,110,35"], {
+      mapConfigured: true,
+      mapAdapterFactory: factory,
+    });
 
     await screen.findByText("西安碑林博物馆");
     expect(screen.getByText("当前显示区域搜索结果")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("west=108"))).toBe(true);
+    await waitFor(() =>
+      expect(adapter.fitBounds).toHaveBeenCalledWith({
+        west: 108,
+        south: 30,
+        east: 110,
+        north: 35,
+      })
+    );
   });
 });

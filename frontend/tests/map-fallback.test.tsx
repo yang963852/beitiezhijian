@@ -60,6 +60,64 @@ describe("AtlasMap fallback", () => {
     expect(screen.getByText("Tianditu")).toBeInTheDocument();
   });
 
+  it("shows a no-coordinate hint when the adapter mounts with no drawable places", async () => {
+    const adapter: MapAdapter = {
+      mount: vi.fn().mockResolvedValue(undefined),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          loading={false}
+          configured
+          adapterFactory={() => adapter}
+        />
+      </LocaleProvider>
+    );
+
+    expect(await screen.findByText("无坐标地点，地图不可用。")).toBeInTheDocument();
+  });
+
+  it("keeps the SDK failure and retry visible when there are no drawable places", async () => {
+    const adapter: MapAdapter = {
+      mount: vi.fn().mockRejectedValue(new MapLoadError("script-error", "offline")),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          loading={false}
+          configured
+          adapterFactory={() => adapter}
+        />
+      </LocaleProvider>
+    );
+
+    expect(await screen.findByText("地图脚本加载失败。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重新加载" })).toBeInTheDocument();
+    expect(screen.queryByText("无坐标地点，地图不可用。")).not.toBeInTheDocument();
+  });
+
   it("offers a user-triggered retry after a script failure, once per click", async () => {
     const failingAdapter: MapAdapter = {
       mount: vi.fn().mockRejectedValue(new MapLoadError("script-error", "offline")),
@@ -67,6 +125,7 @@ describe("AtlasMap fallback", () => {
       setSelected: vi.fn(),
       focus: vi.fn(),
       setView: vi.fn(),
+      fitBounds: vi.fn(),
       fit: vi.fn(),
       getBounds: vi.fn(() => null),
       destroy: vi.fn(),

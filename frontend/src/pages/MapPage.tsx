@@ -57,9 +57,11 @@ export function MapPage({
     latitude: number;
     zoom: number;
     nonce: number;
+    intent: string;
   } | null>(null);
   const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
+  const [pendingClearFit, setPendingClearFit] = useState(false);
 
   const q = values.q ?? "";
   const province = values.province ?? "";
@@ -92,16 +94,25 @@ export function MapPage({
     requestCityLocation()
       .then((point) => {
         if (requestId !== geoRequestRef.current) return;
-        if (intentSignatureRef.current !== startedWith) return;
+        if (intentSignatureRef.current !== startedWith) {
+          // 用户在请求期间改变了筛选/选中：丢弃迟到结果并复位按钮。
+          setGeoState("idle");
+          return;
+        }
         setViewRequest((previous) => ({
           ...point,
           zoom: 9,
           nonce: (previous?.nonce ?? 0) + 1,
+          intent: startedWith,
         }));
         setGeoState("idle");
       })
       .catch(() => {
         if (requestId !== geoRequestRef.current) return;
+        if (intentSignatureRef.current !== startedWith) {
+          setGeoState("idle");
+          return;
+        }
         // 自动请求失败后不再自动重复；手动按钮仍可再次尝试。
         markGeolocationDenied();
         setGeoState("failed");
@@ -193,8 +204,18 @@ export function MapPage({
   function clearAreaSearch() {
     set({ bounds: undefined }, { history: "push" });
     setPendingBounds(null);
-    setFitNonce((nonce) => nonce + 1);
+    // 等恢复后的查询真正返回再 fit，避免对旧的/空的标记层 fit。
+    setPendingClearFit(true);
   }
+
+  useEffect(() => {
+    if (!pendingClearFit || query.isLoading || !query.data) return;
+    const timer = window.setTimeout(() => {
+      setFitNonce((nonce) => nonce + 1);
+      setPendingClearFit(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [pendingClearFit, query.isLoading, query.data]);
 
   const provinces = regionsQuery.data?.provinces ?? [];
   const cities = province ? (regionsQuery.data?.cities?.[province] ?? []) : [];
@@ -213,7 +234,18 @@ export function MapPage({
           focusPlaceId={focusRequest.placeId}
           focusNonce={focusRequest.nonce}
           viewRequest={viewRequest}
+          intentSignature={intentSignature}
           fitNonce={fitNonce}
+          bounds={
+            values.bounds
+              ? {
+                  west: values.bounds[0],
+                  south: values.bounds[1],
+                  east: values.bounds[2],
+                  north: values.bounds[3],
+                }
+              : null
+          }
           loading={query.isLoading}
           onSelectPlace={(id) => set({ place: id })}
           onViewChange={handleViewChange}

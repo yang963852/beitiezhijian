@@ -32,6 +32,7 @@ describe("AtlasMap view requests", () => {
       setSelected: vi.fn(),
       focus: vi.fn(),
       setView: vi.fn(),
+      fitBounds: vi.fn(),
       fit: vi.fn(),
       getBounds: vi.fn(() => null),
       destroy: vi.fn(),
@@ -57,6 +58,138 @@ describe("AtlasMap view requests", () => {
   });
 });
 
+describe("AtlasMap deep links and bounds", () => {
+  function adapter() {
+    let callbacks: MapCallbacks | null = null;
+    const value: MapAdapter = {
+      mount: vi.fn((_container, nextCallbacks: MapCallbacks) => {
+        callbacks = nextCallbacks;
+        return Promise.resolve();
+      }),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    return { value, callbacks: () => callbacks };
+  }
+
+  it("focuses a selection that arrives after mount instead of fitting first", async () => {
+    const fake = adapter();
+    const factory = vi.fn(() => fake.value);
+    const view = render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[]}
+          selectedPlaceId="p1"
+          onSelectPlace={() => {}}
+          loading
+          configured
+          adapterFactory={factory}
+        />
+      </LocaleProvider>
+    );
+
+    await waitFor(() => expect(fake.value.setMarkers).toHaveBeenCalledWith([]));
+    expect(fake.value.focus).not.toHaveBeenCalled();
+
+    view.rerender(
+      <LocaleProvider>
+        <AtlasMap
+          places={[place("p1")]}
+          selectedPlaceId="p1"
+          onSelectPlace={() => {}}
+          loading={false}
+          configured
+          adapterFactory={factory}
+        />
+      </LocaleProvider>
+    );
+
+    await waitFor(() => expect(fake.value.focus).toHaveBeenCalledWith("p1"));
+    expect(fake.value.fit).not.toHaveBeenCalled();
+  });
+
+  it("applies URL bounds once when the map is ready", async () => {
+    const fake = adapter();
+    const bounds = { west: 108, south: 30, east: 110, north: 35 };
+    render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[place("p1")]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          bounds={bounds}
+          loading={false}
+          configured
+          adapterFactory={() => fake.value}
+        />
+      </LocaleProvider>
+    );
+
+    await waitFor(() => expect(fake.value.fitBounds).toHaveBeenCalledWith(bounds));
+    expect(fake.value.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("defers the post-clear fit until restored markers arrive", async () => {
+    const fake = adapter();
+    const factory = vi.fn(() => fake.value);
+    const bounds = { west: 108, south: 30, east: 110, north: 35 };
+    const view = render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[place("p1")]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          bounds={bounds}
+          loading={false}
+          configured
+          adapterFactory={factory}
+        />
+      </LocaleProvider>
+    );
+    await waitFor(() => expect(fake.value.fitBounds).toHaveBeenCalled());
+    const fitsBeforeClear = fake.value.fit.mock.calls.length;
+
+    view.rerender(
+      <LocaleProvider>
+        <AtlasMap
+          places={[]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          bounds={null}
+          fitNonce={1}
+          loading
+          configured
+          adapterFactory={factory}
+        />
+      </LocaleProvider>
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fake.value.fit).toHaveBeenCalledTimes(fitsBeforeClear);
+
+    view.rerender(
+      <LocaleProvider>
+        <AtlasMap
+          places={[place("p2")]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          bounds={null}
+          fitNonce={1}
+          loading={false}
+          configured
+          adapterFactory={factory}
+        />
+      </LocaleProvider>
+    );
+    await waitFor(() => expect(fake.value.fit).toHaveBeenCalledTimes(fitsBeforeClear + 1));
+  });
+});
+
 describe("AtlasMap instance lifecycle", () => {
   it("keeps one adapter instance across five marker updates and destroys on unmount", async () => {
     let mountedCallbacks: MapCallbacks | null = null;
@@ -69,6 +202,7 @@ describe("AtlasMap instance lifecycle", () => {
       setSelected: vi.fn(),
       focus: vi.fn(),
       setView: vi.fn(),
+      fitBounds: vi.fn(),
       fit: vi.fn(),
       getBounds: vi.fn(() => null),
       destroy: vi.fn(),

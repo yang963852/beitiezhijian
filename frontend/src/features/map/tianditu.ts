@@ -8,7 +8,7 @@ import type {
   MapFailureCode,
   MapMarker,
 } from "./types";
-import { computeView } from "./view";
+import { computeView, viewForBounds } from "./view";
 
 /**
  * 天地图适配器：将天地图 SDK 封装为统一的 MapAdapter 接口。
@@ -17,11 +17,20 @@ import { computeView } from "./view";
  * 生命周期（T18 §3 / T38）：mount 只创建一次地图实例；setMarkers 只替换
  * 标记层并保留视野；setSelected 只更新选中；destroy 清理监听器/观察者/标记。
  */
+interface TiandituPointLike {
+  getLng?: () => number;
+  getLat?: () => number;
+  lng?: number;
+  lat?: number;
+}
+
 interface TiandituBoundsLike {
   getWest?: () => number;
   getSouth?: () => number;
   getEast?: () => number;
   getNorth?: () => number;
+  getSouthWest?: () => TiandituPointLike;
+  getNorthEast?: () => TiandituPointLike;
   west?: number;
   south?: number;
   east?: number;
@@ -47,12 +56,16 @@ interface TiandituMarker {
   addEventListener: (type: string, handler: () => void) => void;
 }
 
+interface TiandituLabel {
+  addEventListener?: (type: string, handler: () => void) => void;
+}
+
 export interface TiandituNamespace {
   Map: new (container: HTMLElement | string) => TiandituMap;
   LngLat: new (longitude: number, latitude: number) => unknown;
   Marker: new (lnglat: unknown) => TiandituMarker;
   /** 官方 4.0 若提供文字注记，用于显示簇计数；不存在时回退无文字簇标记。 */
-  Label?: new (options: { text: string; position: unknown }) => unknown;
+  Label?: new (options: { text: string; position: unknown }) => TiandituLabel;
 }
 
 export type TiandituSdkLoader = () => Promise<TiandituNamespace>;
@@ -129,10 +142,16 @@ export function readMapBounds(map: TiandituMap): MapBounds | null {
     [west, south, east, north] = raw as [number, number, number, number];
   } else if (typeof raw === "object") {
     const bounds = raw as TiandituBoundsLike;
-    west = bounds.getWest?.() ?? bounds.west;
-    south = bounds.getSouth?.() ?? bounds.south;
-    east = bounds.getEast?.() ?? bounds.east;
-    north = bounds.getNorth?.() ?? bounds.north;
+    // 天地图 4.0 的 LngLatBounds 通常提供 getSouthWest()/getNorthEast()。
+    const southWest = bounds.getSouthWest?.();
+    const northEast = bounds.getNorthEast?.();
+    const pointLng = (point: TiandituPointLike | undefined) => point?.getLng?.() ?? point?.lng;
+    const pointLat = (point: TiandituPointLike | undefined) => point?.getLat?.() ?? point?.lat;
+
+    west = bounds.getWest?.() ?? bounds.west ?? pointLng(southWest);
+    south = bounds.getSouth?.() ?? bounds.south ?? pointLat(southWest);
+    east = bounds.getEast?.() ?? bounds.east ?? pointLng(northEast);
+    north = bounds.getNorth?.() ?? bounds.north ?? pointLat(northEast);
   }
 
   if (
@@ -245,7 +264,7 @@ export function loadTiandituSdk(): Promise<TiandituNamespace> {
 }
 
 const VIEW_CHANGE_DEBOUNCE_MS = 250;
-const PROGRAMMATIC_REASON_TIMEOUT_MS = 800;
+const PROGRAMMATIC_REASON_TIMEOUT_MS = 1_200;
 
 export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituSdk): MapAdapter {
   let sdk: TiandituNamespace | null = null;
@@ -258,6 +277,7 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
   let nextViewReason: "user" | "program" = "user";
   let reasonTimer: number | undefined;
   let viewTimer: number | undefined;
+  let labelRetryTimer: number | undefined;
   const markerPositions = new Map<string, unknown>();
   const movementListeners: (() => void)[] = [];
   const zoomListeners: (() => void)[] = [];
@@ -270,14 +290,20 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
   }
 
   function handleMapMove() {
+    // centerAndZoom 常同时触发 zoomend 与 moveend；不要在第一个事件就消费
+    // program 原因。等防抖窗口结束上报后再复位，避免第二个事件误报为 user。
     const reason = nextViewReason;
-    nextViewReason = "user";
-    if (reasonTimer !== undefined) {
-      window.clearTimeout(reasonTimer);
-      reasonTimer = undefined;
-    }
     if (viewTimer !== undefined) window.clearTimeout(viewTimer);
-    viewTimer = window.setTimeout(() => emitViewChange(reason), VIEW_CHANGE_DEBOUNCE_MS);
+    viewTimer = window.setTimeout(() => {
+      emitViewChange(reason);
+      if (reason === "program") {
+        nextViewReason = "user";
+        if (reasonTimer !== undefined) {
+          window.clearTimeout(reasonTimer);
+          reasonTimer = undefined;
+        }
+      }
+    }, VIEW_CHANGE_DEBOUNCE_MS);
   }
 
   function markProgrammaticMove() {
@@ -324,16 +350,20 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
       }
       const { cluster } = entry;
       const lnglat = new sdk.LngLat(cluster.longitude, cluster.latitude);
-      const marker = new sdk.Marker(lnglat);
-      marker.addEventListener("click", () => {
+      const expand = () => {
         const nextZoom = Math.min(MAX_CLUSTER_ZOOM, currentZoom() + 2);
         markProgrammaticMove();
         map?.centerAndZoom(lnglat, nextZoom);
-      });
+      };
+      const marker = new sdk.Marker(lnglat);
+      marker.addEventListener("click", expand);
       map.addOverLay(marker);
       if (sdk.Label) {
         try {
-          map.addOverLay(new sdk.Label({ text: String(cluster.count), position: lnglat }));
+          const label = new sdk.Label({ text: String(cluster.count), position: lnglat });
+          // T.Label 若自行拦截点击，也绑定同一个展开动作。
+          label.addEventListener?.("click", expand);
+          map.addOverLay(label);
         } catch {
           /* provider label is optional */
         }
@@ -371,6 +401,15 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
         map.addEventListener?.("zoomend", zoomListener);
       } catch {
         /* provider events are best effort */
+      }
+
+      // T.Label 由主脚本后追加的组件脚本定义；首次加载可能尚未就绪，
+      // 短延迟重绘一次，避免首屏簇没有计数（之后缩放也会重绘）。
+      if (!sdk.Label) {
+        labelRetryTimer = window.setTimeout(() => {
+          labelRetryTimer = undefined;
+          if (!destroyed) renderMarkers();
+        }, 500);
       }
 
       // The provider measures its container once. A window resize, a font that
@@ -436,6 +475,13 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
       map.centerAndZoom(new sdk.LngLat(longitude, latitude), zoom);
     },
 
+    fitBounds(bounds: MapBounds) {
+      if (!map || !sdk) return;
+      markProgrammaticMove();
+      const view = viewForBounds(bounds);
+      map.centerAndZoom(new sdk.LngLat(view.longitude, view.latitude), view.zoom);
+    },
+
     fit() {
       if (!map || !sdk) return;
       markProgrammaticMove();
@@ -452,8 +498,10 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
       destroyed = true;
       if (viewTimer !== undefined) window.clearTimeout(viewTimer);
       if (reasonTimer !== undefined) window.clearTimeout(reasonTimer);
+      if (labelRetryTimer !== undefined) window.clearTimeout(labelRetryTimer);
       viewTimer = undefined;
       reasonTimer = undefined;
+      labelRetryTimer = undefined;
 
       for (const listener of movementListeners) {
         try {

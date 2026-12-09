@@ -189,7 +189,7 @@ export const WORKS_PARAM_SPEC: ParamSpec<WorksParams> = {
 
 /* ── 访碑页参数契约（T10 §3.1 / T14 §5） ───────────────────────────── */
 
-export type MapBounds = readonly [number, number, number, number];
+export type BoundsTuple = readonly [number, number, number, number];
 
 export interface PlacesParams {
   province?: string;
@@ -199,10 +199,10 @@ export interface PlacesParams {
   /** 当前选中地点：仅 UI 状态，不进 API 查询键。 */
   place?: string;
   /** 视野矩形 west,south,east,north：只在“搜索此区域”确认后写入。 */
-  bounds?: MapBounds;
+  bounds?: BoundsTuple;
 }
 
-const boundsCodec: ParamCodec<MapBounds> = {
+const boundsCodec: ParamCodec<BoundsTuple> = {
   parse: (raw) => {
     if (!raw) return undefined;
     const parts = raw.split(",").map((part) => Number(part));
