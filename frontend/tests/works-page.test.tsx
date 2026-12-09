@@ -69,6 +69,35 @@ describe("WorksPage filter flow", () => {
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
   });
 
+  it("retries a failed request exactly once and clears the error on success", async () => {
+    let workCalls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/dynasties")) return Promise.resolve(jsonResponse(dynasties));
+      if (url.includes("/api/works")) {
+        workCalls += 1;
+        if (workCalls === 1) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ detail: "temporary outage" }), {
+              status: 500,
+              headers: { "Content-Type": "application/json" },
+            })
+          );
+        }
+        return Promise.resolve(jsonResponse(works));
+      }
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporary outage");
+    await userEvent.click(screen.getByRole("button", { name: "重新加载" }));
+
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(workCalls).toBe(2);
+  });
+
   it("sends the dynasty filter to the backend when the select changes", async () => {
     const fetchMock = vi.fn((url: string) => {
       if (url.includes("/api/dynasties")) return Promise.resolve(jsonResponse(dynasties));
