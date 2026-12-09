@@ -59,7 +59,12 @@ function PlaceProbe() {
   );
 }
 
-function renderPage(initialEntries: string[] = ["/works"], extra?: ReactNode) {
+function renderPage(
+  initialEntries: string[] = ["/works"],
+  extra?: ReactNode,
+  locale: "zh" | "en" = "zh"
+) {
+  localStorage.setItem("beitie.locale", locale);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -87,16 +92,70 @@ function param(name: string): string | null {
   return new URLSearchParams(locationSearch()).get(name);
 }
 
-function mockApi(list: unknown[] = works) {
+const personDetail = {
+  id: "cai-xiang",
+  title_zh: "蔡襄",
+  title_en: "Cai Xiang",
+  aliases: [],
+  dynasty_id: "northern-song",
+  state: "reviewed",
+  works: [],
+  objects: [],
+};
+
+const placeDetail = {
+  id: "place-xian-beilin-museum",
+  name_zh: "西安碑林博物馆",
+  name_en: "Xi'an Beilin Museum",
+  kind: "institution",
+  province: "陕西",
+  city: "西安",
+  longitude: 108.95,
+  latitude: 34.24,
+  object_count: 2,
+  coords_state: "secondary",
+  objects: [],
+  sources: [],
+  notes_zh: [],
+  notes_en: [],
+};
+
+function pageOf(url: string): number {
+  return Number(new URL(url, "http://local").searchParams.get("page") ?? "1");
+}
+
+/**
+ * 默认按分页信封响应；items 可以是同一列表（所有页）或按页码给出的列表。
+ * WorksPage 现在始终发送 page/limit，因此裸数组不再出现在页面请求中。
+ */
+function mockApi(items: unknown[] | Record<number, unknown[]> = works, total?: number) {
   return vi.fn((url: string) => {
     if (url.includes("/api/dynasties")) return Promise.resolve(jsonResponse(dynasties));
-    if (url.includes("/api/works")) return Promise.resolve(jsonResponse(list));
+    if (url.includes("/api/works")) {
+      const page = pageOf(url);
+      const list = Array.isArray(items) ? items : (items[page] ?? []);
+      const totalCount =
+        total ??
+        (Array.isArray(items)
+          ? items.length
+          : Object.values(items).reduce((sum, pageItems) => sum + pageItems.length, 0));
+      return Promise.resolve(jsonResponse({ items: list, total: totalCount, page, limit: 100 }));
+    }
+    if (url.includes("/api/people/")) return Promise.resolve(jsonResponse(personDetail));
+    if (url.includes("/api/places/")) return Promise.resolve(jsonResponse(placeDetail));
     return Promise.reject(new Error(`unexpected ${url}`));
   });
 }
 
+function workCalls(fetchMock: ReturnType<typeof vi.fn>): string[] {
+  return fetchMock.mock.calls
+    .map((call) => String(call[0] as string))
+    .filter((url) => url.includes("/api/works"));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 describe("WorksPage filter flow", () => {
@@ -120,7 +179,9 @@ describe("WorksPage filter flow", () => {
             })
           );
         }
-        return Promise.resolve(jsonResponse(works));
+        return Promise.resolve(
+          jsonResponse({ items: works, total: works.length, page: 1, limit: 100 })
+        );
       }
       return Promise.reject(new Error(`unexpected ${url}`));
     });
@@ -267,5 +328,174 @@ describe("WorksPage filter flow", () => {
     expect(screen.getByTestId("place-probe")).toHaveTextContent(
       "place-xian-beilin-museum|place-xian-beilin-museum"
     );
+  });
+
+  it("always sends the default page and limit so the total is known", async () => {
+    const fetchMock = mockApi(works, 150);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+    const last = workCalls(fetchMock).at(-1) ?? "";
+    expect(last).toContain("page=1");
+    expect(last).toContain("limit=100");
+    expect(screen.getByText("第 1 / 2 页")).toBeInTheDocument();
+  });
+
+  it("reaches works beyond the first 100 and back restores page 1", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      ...works[0],
+      id: `w-${index}`,
+      title_zh: `作品${index}`,
+    }));
+    const secondPage = Array.from({ length: 50 }, (_, index) => ({
+      ...works[0],
+      id: `w-${100 + index}`,
+      title_zh: `作品${100 + index}`,
+    }));
+    const fetchMock = mockApi({ 1: firstPage, 2: secondPage }, 150);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByText("作品0")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "下一页" }));
+
+    await waitFor(() => expect(param("page")).toBe("2"));
+    expect(await screen.findByText("作品100")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(param("page")).toBeNull());
+    expect(await screen.findByText("作品0")).toBeInTheDocument();
+  });
+
+  it("shows an empty-page state and returns to the first page", async () => {
+    const fetchMock = mockApi({ 1: works, 2: [] }, 150);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?page=2"]);
+
+    expect(await screen.findByText("这一页没有结果。")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "回到第一页" }));
+
+    await waitFor(() => expect(param("page")).toBeNull());
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+  });
+
+  it("resolves and clears a person filter without touching other filters", async () => {
+    const fetchMock = mockApi(works);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?person=cai-xiang&dynasty=tang"]);
+
+    expect(await screen.findByText("书家：蔡襄")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(workCalls(fetchMock).some((url) => url.includes("person=cai-xiang"))).toBe(true);
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "清除书家筛选：蔡襄" }));
+
+    await waitFor(() => {
+      expect(param("person")).toBeNull();
+      expect(param("dynasty")).toBe("tang");
+    });
+    await waitFor(() => {
+      const last = workCalls(fetchMock).at(-1) ?? "";
+      expect(last).not.toContain("person=");
+    });
+    expect(screen.queryByText(/蔡襄/)).not.toBeInTheDocument();
+  });
+
+  it("resolves and clears a place filter", async () => {
+    const fetchMock = mockApi(works);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?place=place-xian-beilin-museum"]);
+
+    expect(await screen.findByText("收藏地点：西安碑林博物馆")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        workCalls(fetchMock).some((url) => url.includes("place=place-xian-beilin-museum"))
+      ).toBe(true);
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "清除收藏地点筛选：西安碑林博物馆" }));
+    await waitFor(() => expect(param("place")).toBeNull());
+  });
+
+  it("shows distinct clear labels when both filters are active", async () => {
+    vi.stubGlobal("fetch", mockApi(works));
+    renderPage(["/works?person=cai-xiang&place=place-xian-beilin-museum"]);
+
+    expect(await screen.findByRole("button", { name: "清除书家筛选：蔡襄" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "清除收藏地点筛选：西安碑林博物馆" })
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "清除书家筛选：蔡襄" }));
+    await waitFor(() => expect(param("person")).toBeNull());
+    expect(param("place")).toBe("place-xian-beilin-museum");
+    expect(screen.getByRole("button", { name: /清除收藏地点筛选/ })).toBeInTheDocument();
+  });
+
+  it("localizes filter names and clear labels in English", async () => {
+    vi.stubGlobal("fetch", mockApi(works));
+    renderPage(["/works?person=cai-xiang"], undefined, "en");
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Clear Calligrapher filter: Cai Xiang",
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Calligrapher: Cai Xiang")).toBeInTheDocument();
+  });
+
+  it("falls back to the filter id when the entity cannot be loaded", async () => {
+    const fetchMock = mockApi(works);
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((url: string) =>
+      url.includes("/api/people/")
+        ? Promise.resolve(
+            new Response(JSON.stringify({ detail: "missing" }), {
+              status: 404,
+              headers: { "Content-Type": "application/json" },
+            })
+          )
+        : (base as (url: string) => Promise<Response>)(url)
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?person=ghost-person"]);
+
+    expect(await screen.findByText("书家：ghost-person")).toBeInTheDocument();
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+  });
+
+  it("forwards the legacy sort=id parameter to the API", async () => {
+    const fetchMock = mockApi(works);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?sort=id"]);
+
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+    expect(workCalls(fetchMock).at(-1) ?? "").toContain("sort=id");
+  });
+
+  it("drops an invalid sort value from the URL", async () => {
+    vi.stubGlobal("fetch", mockApi(works));
+    renderPage(["/works?sort=year"]);
+
+    await waitFor(() => expect(param("sort")).toBeNull());
+  });
+
+  it("refetches page 1 with the changed filter after leaving page 2", async () => {
+    const fetchMock = mockApi(works, 150);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?page=2&dynasty=tang"]);
+
+    await waitFor(() => expect(param("page")).toBe("2"));
+    await userEvent.click(screen.getByRole("button", { name: "碑" }));
+
+    await waitFor(() => expect(param("page")).toBeNull());
+    await waitFor(() => {
+      const last = workCalls(fetchMock).at(-1) ?? "";
+      expect(last).toContain("page=1");
+      expect(last).toContain("category=bei");
+      expect(last).toContain("dynasty=tang");
+    });
   });
 });

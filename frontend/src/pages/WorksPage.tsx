@@ -1,15 +1,16 @@
 /**
- * 碑帖作品检索页。
- * 顶部：碑/帖切换标签（.study-filter）+ 朝代下拉 + 关键词搜索。
- * 列表：CJK 编号目录行（.result），每行显示标题与馆藏地。
- * 筛选状态全部在 URL 中（?dynasty=&category=&q=），可分享可恢复。
+ * 碑帖作品检索页（T46）。
  *
- * 数据流：URL search params → useWorks(params) → TanStack Query → FastAPI
+ * 顶部：碑/帖切换 + 朝代下拉 + 关键词 + 书家/地点筛选回显。
+ * 列表：共享 WorkCard（T45），整行为作品详情链接。
+ * 分页：后端 page 信封提供 total；翻页只改 URL 的 page，筛选变化回到第一页。
+ *
+ * 筛选状态全部在 URL 中（?dynasty=&category=&q=&person=&place=&page=&limit=），
+ * 可分享可恢复。person/place 通常由书家页、地点页或地图预览带入。
  */
 
 import { useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
-import { useDynasties, useWorks } from "../api/queries";
+import { useDynasties, usePerson, usePlace, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import {
   compactParams,
@@ -17,7 +18,8 @@ import {
   WORKS_PARAM_SPEC,
   type WorksParams,
 } from "../lib/url-params";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { WorkCard } from "../components/WorkCard";
+import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
 
 // CJK 数字用于目录行编号，超过二十条后回退为阿拉伯数字
 const CJK_NUMS = [
@@ -43,6 +45,10 @@ const CJK_NUMS = [
   "二十",
 ];
 
+function catalogNumber(index: number): string {
+  return CJK_NUMS[index] ?? String(index + 1);
+}
+
 export function WorksPage() {
   const { t, locale } = useLocale();
   const { values, set } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
@@ -50,14 +56,46 @@ export function WorksPage() {
   const dynasty = values.dynasty ?? "";
   const category = values.category ?? "";
   const q = values.q ?? "";
+  const page = values.page ?? 1;
+  const limit = values.limit ?? 100;
 
   // 文本编辑会话：首键 push 一个返回点，其后逐键 replace。
   // 这样后退能回到输入前的筛选，且历史里不会出现半截关键词或重复终态。
   const editPushed = useRef(false);
 
-  const params = useMemo(() => compactParams(values), [values]);
+  // page/limit 始终进入请求与查询键：page 默认 1、limit 默认 100（T10 §3.3）。
+  const params = useMemo(() => ({ ...compactParams(values), page, limit }), [values, page, limit]);
   const dynastiesQuery = useDynasties();
   const query = useWorks(params);
+
+  // 筛选回显：只读取单个实体，用于把 URL 中的 ID 显示为名称；失败时回退 ID。
+  const personQuery = usePerson(values.person);
+  const placeQuery = usePlace(values.place);
+
+  const data = query.data;
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.paged ? Math.max(1, Math.ceil(total / limit)) : 1;
+
+  function goToPage(next: number) {
+    const target = Math.min(Math.max(next, 1), totalPages);
+    // 第一页是默认值，URL 中省略 page，保持分享链接规范。
+    set({ page: target <= 1 ? undefined : target }, { history: "push" });
+  }
+
+  // 筛选名称按界面语言选择，缺译回退中文，实体加载失败回退 ID。
+  const personName = values.person
+    ? locale === "zh"
+      ? (personQuery.data?.title_zh ?? values.person)
+      : (personQuery.data?.title_en ?? personQuery.data?.title_zh ?? values.person)
+    : null;
+  const placeName = values.place
+    ? locale === "zh"
+      ? (placeQuery.data?.name_zh ?? values.place)
+      : (placeQuery.data?.name_en ?? placeQuery.data?.name_zh ?? values.place)
+    : null;
+  const personLabel = personName ? t.filterChip(t.personTitle, personName) : null;
+  const placeLabel = placeName ? t.filterChip(t.placesTitle, placeName) : null;
 
   return (
     <div className="max-w-[920px] mx-auto">
@@ -125,6 +163,34 @@ export function WorksPage() {
         />
       </div>
 
+      {/* ── 书家 / 地点筛选回显（来自深链接或跨栏目跳转） ── */}
+      {(personLabel || placeLabel) && (
+        <div role="group" aria-label={t.filtersActiveLabel} className="flex flex-wrap gap-2 mb-3">
+          {personLabel && personName && (
+            <button
+              type="button"
+              aria-label={t.clearFilterFor(t.personTitle, personName)}
+              onClick={() => set({ person: undefined }, { history: "push" })}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-[13px] text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+            >
+              <span>{personLabel}</span>
+              <span aria-hidden>×</span>
+            </button>
+          )}
+          {placeLabel && placeName && (
+            <button
+              type="button"
+              aria-label={t.clearFilterFor(t.placesTitle, placeName)}
+              onClick={() => set({ place: undefined }, { history: "push" })}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-[13px] text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+            >
+              <span>{placeLabel}</span>
+              <span aria-hidden>×</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ── 状态 ─────────────────────────────────────────── */}
       {query.isLoading && <Loading />}
       {query.isError && (
@@ -136,43 +202,51 @@ export function WorksPage() {
           onRetry={() => dynastiesQuery.refetch()}
         />
       )}
-      {query.data && query.data.items.length === 0 && <Empty label={t.noWorks} />}
+      {data && items.length === 0 && page > 1 && total > 0 && (
+        <div role="status" className="py-3">
+          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
+            {t.backToFirstPage}
+          </Button>
+        </div>
+      )}
+      {data && items.length === 0 && !(page > 1 && total > 0) && <Empty label={t.noWorks} />}
 
-      {/* ── 作品目录：CJK 编号行 ────────────────────────── */}
-      {query.data && query.data.items.length > 0 && (
+      {/* ── 作品目录：共享 WorkCard ──────────────────────── */}
+      {items.length > 0 && (
         <ol className="list-none p-0 m-0">
-          {query.data.items.map((w, i) => (
-            <li
-              key={w.id}
-              className="row-accent grid grid-cols-[1.55rem_minmax(0,1fr)] gap-[0.45rem] py-[0.55rem] pr-[0.55rem] border-b border-line-soft transition-colors"
-            >
-              <span
-                className="text-ink-3 font-kai text-[0.72rem] leading-[1.5] text-right opacity-85"
-                aria-hidden
-              >
-                {CJK_NUMS[i] ?? i + 1}
-              </span>
-              <Link to={`/works/${w.id}`} className="block">
-                <span
-                  lang="zh-Hans"
-                  className="font-zh font-medium text-base text-ink leading-[1.55] block"
-                >
-                  {w.title_zh}
-                </span>
-                {w.title_en && (
-                  <span lang="en" className="font-sans text-xs text-ink-3 block mt-0.5">
-                    {w.title_en}
-                  </span>
-                )}
-                <span className="font-kai text-[0.78rem] text-ink-3 mt-0.5 block">
-                  {w.object_count > 0 &&
-                    `${t.survivingLabel} ${w.surviving_object_count}/${w.object_count} · `}
-                  {w.script ?? ""}
-                </span>
-              </Link>
+          {items.map((work, index) => (
+            <li key={work.id}>
+              <WorkCard
+                work={work}
+                locale={locale}
+                indexLabel={catalogNumber((page - 1) * limit + index)}
+              />
             </li>
           ))}
         </ol>
+      )}
+
+      {/* ── 分页 ─────────────────────────────────────────── */}
+      {data?.paged && totalPages > 1 && (
+        <nav
+          aria-label={t.pageStatus(page, totalPages)}
+          className="flex items-center justify-between gap-3 mt-5"
+        >
+          <Button variant="default" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
+            {t.pagePrevious}
+          </Button>
+          <span aria-live="polite" className="font-kai text-[13px] text-ink-3">
+            {t.pageStatus(page, totalPages)}
+          </span>
+          <Button
+            variant="default"
+            disabled={page >= totalPages}
+            onClick={() => goToPage(page + 1)}
+          >
+            {t.pageNext}
+          </Button>
+        </nav>
       )}
     </div>
   );
