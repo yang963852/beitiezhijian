@@ -9,10 +9,13 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+logger = logging.getLogger("beitiezhijian.chronology")
 
 
 class Omittable(BaseModel):
@@ -170,6 +173,22 @@ class WorkSummary(Omittable):
     object_count: int = 0
     surviving_object_count: int = 0
     collections: list[PlaceSummary] = []
+
+    @field_validator("composition_date", mode="before")
+    @classmethod
+    def _normalize_composition_date(cls, value: object) -> dict:
+        """T15 §8：composition_date 缺失/非对象时归一为空块，不 500。
+
+        原始 JSON 若不是对象，无法作为年代事实源使用；响应返回空对象，
+        由 chronology 派生为 unknown，作品仍在普通列表与详情中可访问。
+        """
+        if isinstance(value, dict):
+            return value
+        logger.warning(
+            "composition_date is not an object (%s); normalised to an empty block",
+            type(value).__name__,
+        )
+        return {}
 
 
 class WorkDetail(WorkSummary):

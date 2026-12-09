@@ -24,11 +24,11 @@ from sqlalchemy import (
     and_,
     case,
     cast,
+    Double,
     exists,
     func,
     Integer,
     not_,
-    Numeric,
     or_,
     select,
 )
@@ -424,8 +424,32 @@ def _search_filter(column_zh, column_en, q: str):
 
 
 # JavaScript 安全整数范围：与前端 dates.ts 的有效年份判定对齐，
-# 同时避免 Numeric → INTEGER 溢出导致排序查询 500。
+# 同时避免大数转换溢出导致排序查询 500。
 _SAFE_YEAR_LIMIT = SAFE_YEAR_LIMIT
+
+# Python str.strip 去除的 Unicode 空白集合；PostgreSQL btrim 默认只去 ASCII
+# 空格，全角空格（U+3000）等会造成 SQL/Python 判定分叉（T15 §11.7）。
+_UNICODE_WHITESPACE = (
+    " \t\n\r\v\f"
+    "\u001c\u001d\u001e\u001f\u0085\u00a0\u1680"
+    "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000"
+)
+
+
+def _json_text_expression(key: str):
+    """读取 composition_date[key] 的 JSON 字符串，非字符串返回 NULL。
+
+    T15 §3.1 的 era 必须是字符串；直接用 ->> 会把 123/true/["x"] 变成
+    文本并误判为“仅朝代”。先判 json_typeof='string'，再取文本。
+    """
+    raw_json = Work.composition_date[key]
+    return case((func.json_typeof(raw_json) == "string", raw_json.as_string()), else_=None)
+
+
+def _trim_text(expr):
+    """与 Python str.strip 对齐的去空白（含 Unicode 空白）。"""
+    return func.btrim(expr, _UNICODE_WHITESPACE)
 
 
 def _json_numeric_expression(key: str):
@@ -435,13 +459,16 @@ def _json_numeric_expression(key: str):
     0 不是有效历史锚点；整数值浮点（185.0 / 1.85e2）归一为数值；
     非整数浮点与超出 JavaScript 安全整数范围的值无效。
 
+    先转 double precision 再判定，与前端 JSON.parse/Number 及 psycopg 的
+    float 语义一致；否则 PostgreSQL json 保留的高精度小数
+    （185.000000000000000001）会在 SQL 判无效，而响应派生为确年 185。
     非 number 值不会执行 CAST：先由 CASE 判 json_typeof，再在 THEN
     分支内转换，避免非法文本让 PostgreSQL 报错。
     """
     raw_json = Work.composition_date[key]
     raw_text = raw_json.as_string()
     is_number = func.json_typeof(raw_json) == "number"
-    numeric_value = case((is_number, cast(raw_text, Numeric)), else_=None)
+    numeric_value = case((is_number, cast(raw_text, Double)), else_=None)
     valid = and_(
         numeric_value.is_not(None),
         numeric_value != 0,
@@ -462,6 +489,7 @@ class _ChronologySql:
 
     certainty: object
     era: object
+    era_present: object
     year_value: object
     start_value: object
     end_value: object
@@ -472,8 +500,9 @@ class _ChronologySql:
 
 
 def _chronology_sql() -> _ChronologySql:
-    certainty = Work.composition_date["certainty"].as_string()
-    era = Work.composition_date["era"].as_string()
+    certainty = _json_text_expression("certainty")
+    era = _json_text_expression("era")
+    era_present = and_(era.is_not(None), _trim_text(era) != "")
 
     year_value = _json_numeric_expression("year")
     start_value = _json_numeric_expression("range_start")
@@ -499,6 +528,7 @@ def _chronology_sql() -> _ChronologySql:
     return _ChronologySql(
         certainty=certainty,
         era=era,
+        era_present=era_present,
         year_value=year_value,
         start_value=start_value,
         end_value=end_value,
@@ -522,11 +552,10 @@ def _chronology_kind_condition(kind: ChronologyKind):
         return and_(chrono.certainty == "approximate", chrono.year_value.is_not(None))
     if kind == "range":
         return and_(chrono.certainty == "range", chrono.range_valid)
-    era_present = and_(chrono.era.is_not(None), func.btrim(chrono.era) != "")
     if kind == "dynasty":
-        return and_(chrono.numeric_valid.is_not(True), era_present)
-    # unknown：没有数值锚点，且 era 为空/缺失。
-    return and_(chrono.numeric_valid.is_not(True), not_(era_present))
+        return and_(chrono.numeric_valid.is_not(True), chrono.era_present)
+    # unknown：没有数值锚点，且 era 为空/缺失/非字符串。
+    return and_(chrono.numeric_valid.is_not(True), not_(chrono.era_present))
 
 
 def _chronology_window_condition(year_start: int, year_end: int):
@@ -590,16 +619,16 @@ def _work_order(sort: Optional[str]):
     chrono = _chronology_sql()
     rank = case(
         (chrono.numeric_valid, 0),
-        # 与前端 dates.ts 的非空判定一致：仅空白字符的 era 视为缺失。
-        (and_(chrono.era.is_not(None), func.btrim(chrono.era) != ""), 1),
+        # era_present 已含 JSON string 守卫与 Unicode 去空白。
+        (chrono.era_present, 1),
         else_=2,
     )
     # raw 只在非数值组参与排序；数值组同锚点时由 Work.id 决定次序。
-    # 前端展示会 trim raw，排序也按 trim 后的码点序，缺失按空串。
-    raw_text = Work.composition_date["raw"].as_string()
+    # 非字符串 raw 视为缺失（T15 §3.1），排序也按 trim 后的码点序。
+    raw_text = _json_text_expression("raw")
     raw_fallback = case(
         (chrono.numeric_valid, None),
-        else_=func.coalesce(func.btrim(raw_text), "").collate("C"),
+        else_=func.coalesce(_trim_text(raw_text), "").collate("C"),
     )
     return (
         Dynasty.sort_order,

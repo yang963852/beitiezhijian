@@ -23,6 +23,7 @@ from app.db import get_session  # noqa: E402
 from app.main import (  # noqa: E402
     _chronology_kind_condition,
     _chronology_window_condition,
+    _work_detail,
     _work_summaries,
     app,
 )
@@ -211,6 +212,51 @@ def test_work_summary_defaults_chronology_to_unknown():
     assert summary.chronology == ChronologyBlock()
 
 
+@pytest.mark.parametrize("bad", [[], "x", 5, True, None])
+def test_non_object_composition_date_normalises_to_unknown(bad):
+    """T15 §8：缺失/非对象 composition_date 不得触发 500。"""
+    summary = WorkSummary.model_validate(_work("w1", bad))
+    assert summary.composition_date == {}
+    assert summary.chronology == ChronologyBlock()
+
+
+def test_non_object_composition_date_returns_200(client_and_session):
+    test_client, session = client_and_session
+    session.execute_results = [
+        _Rows(scalars_values=[_work("w1", [])]),
+        _Rows(rows=[]),  # _work_stats
+    ]
+
+    response = test_client.get("/api/works")
+
+    assert response.status_code == 200
+    item = response.json()[0]
+    assert item["composition_date"] == {}
+    assert item["chronology"] == {
+        "kind": "unknown",
+        "start_year": None,
+        "end_year": None,
+    }
+
+
+def test_work_detail_copies_chronology_and_keeps_raw():
+    raw = {"raw": "示例确年 200", "certainty": "certain", "year": 200}
+    session = _FakeSession(
+        execute_results=[
+            _Rows(rows=[]),  # _work_stats
+            _Rows(rows=[]),  # attributions
+            _Rows(rows=[]),  # claims
+            _Rows(rows=[]),  # work sources
+            _Rows(rows=[]),  # work-guide sources
+        ]
+    )
+    detail = _work_detail(session, _work("w1", raw))
+
+    assert detail.chronology.kind == "certain"
+    assert detail.chronology.start_year == 200
+    assert detail.composition_date == raw
+
+
 # ── OpenAPI：响应块与查询参数 ──────────────────────────────────────────
 
 
@@ -316,6 +362,75 @@ def test_kind_conditions_match_the_five_derived_kinds():
         sql = _sql(select(Work.id).where(_chronology_kind_condition(kind)))
         for fragment in fragments:
             assert fragment in sql, (kind, fragment, sql)
+
+
+def test_kind_conditions_require_json_string_era():
+    """非字符串 era 不能被 ->> 文本化成“仅朝代”（T15 §11.7）。"""
+    dynasty_sql = _sql(select(Work.id).where(_chronology_kind_condition("dynasty")))
+    unknown_sql = _sql(select(Work.id).where(_chronology_kind_condition("unknown")))
+
+    for sql in (dynasty_sql, unknown_sql):
+        assert "json_typeof" in sql
+        assert "->> 'era'" in sql
+        assert "= 'string'" in sql
+    assert "NOT (" in unknown_sql
+    # date_kind 只由 composition_date 派生，不借用作品编辑分类 dynasty_id。
+    assert "dynasty_id" not in dynasty_sql
+
+
+def test_chronology_conditions_never_reference_object_production_date():
+    window_sql = _sql(select(Work.id).where(_chronology_window_condition(700, 800)))
+    for kind in ("certain", "approximate", "range", "dynasty", "unknown"):
+        kind_sql = _sql(select(Work.id).where(_chronology_kind_condition(kind)))
+        assert "production_date" not in kind_sql
+    assert "production_date" not in window_sql
+
+
+def test_default_request_adds_no_chronology_predicates(client_and_session):
+    test_client, session = client_and_session
+    session.execute_results = [_Rows(scalars_values=[])]
+
+    response = test_client.get("/api/works")
+
+    assert response.status_code == 200
+    sql = _sql(session.statements[0])
+    assert "WHERE" not in sql
+
+
+def test_single_year_negative_window_is_accepted(client_and_session):
+    test_client, session = client_and_session
+    session.execute_results = [_Rows(scalars_values=[])]
+
+    response = test_client.get(
+        "/api/works", params={"year_start": -221, "year_end": -221}
+    )
+
+    assert response.status_code == 200
+    sql = _sql(session.statements[0])
+    assert ">= -221" in sql
+    assert "<= -221" in sql
+
+
+def test_unknown_with_window_is_a_valid_empty_result(client_and_session):
+    test_client, session = client_and_session
+    session.scalar_value = 0
+    session.execute_results = [_Rows(scalars_values=[])]
+
+    response = test_client.get(
+        "/api/works",
+        params={
+            "page": 1,
+            "date_kind": "unknown",
+            "year_start": 100,
+            "year_end": 100,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    sql = _sql(session.scalar_statements[0])
+    assert "IS NOT true" in sql
+    assert ">= 100" in sql
 
 
 def test_date_kind_and_window_apply_to_items_and_total(client_and_session):

@@ -30,9 +30,16 @@
     `year_start <= year_end`，语义错误 400，类型错误 422。
   - `date_kind` 精确匹配 `certain|approximate|range|dynasty|unknown`；与窗口、
     朝代、类别、人物、地点、关键词全部按 AND 组合。
-  - 响应摘要与详情回填 `chronology`；`composition_date` 原样保留。
+  - 响应摘要与详情回填 `chronology`；合法对象的 `composition_date` 原样保留，
+    非对象（数组/标量/null）归一为 `{}` 并由 `chronology` 标为 unknown，
+    不返回 500（T15 §8）。
+  - `era`/`raw`/`certainty` 只接受 JSON 字符串；`era` 使用含 Unicode 空白的
+    trim，避免 PostgreSQL `btrim` 与 Python `strip` 分叉。
+  - 年份先转 `double precision` 再判定，与前端 `JSON.parse`/psycopg 的 float
+    语义一致；高精度 JSON 小数不会再出现“响应确年、SQL 判无效”的分叉。
 - `backend/tests/test_chronology_contract.py`（新增）：V1–V12 向量、OpenAPI、
-  参数校验、SQL 接线、分页第 501 条可达（fake session）。
+  参数校验、SQL 接线、非对象日期、非字符串 era、Unicode 空白、详情复制
+  `chronology`、第 501 条分页（fake session）。
 - `backend/tests/test_api.py`：增加需真实语料的窗口命中、`date_kind` 一致性、
   跨窗口区间与 400 校验用例（无库时跳过）。
 - `frontend/openapi.json`、`frontend/src/api/schema.ts`：从本地后端实际
@@ -45,18 +52,30 @@
 # 后端（DATABASE_URL 指向不可达地址；DB 用例跳过，不计为通过）
 cd backend && DATABASE_URL='postgresql+psycopg://test:test@127.0.0.1:1/test' \
   .venv/bin/python -m pytest -q -rs
-# 77 passed, 42 skipped
+# 89 passed, 42 skipped
 
-# 真实 PostgreSQL（pgserver 一次性隔离集群，合成 V1–V18 + 501 条分页样本）
+# 真实 PostgreSQL（pgserver 一次性隔离集群，合成 V1–V28 + 501 条分页样本）
 backend/.venv/bin/python /tmp/verify_t50_pg.py
 # 0 failure；覆盖：五类 date_kind 集合、窗口边界/开放区间/公元前/同年密集、
 # 跨窗口区间各出现一次、无效参数 400/422、date_kind+窗口 AND、
+# 非对象 composition_date、非字符串 era、Unicode 空白 era、高精度年份、
 # 501 条跨页无重复无遗漏、T15 稳定排序、OpenAPI 字段。
 
 # 前端
 cd frontend && npm run lint && npm run format:check && npm test && npm run build
 # lint/format 通过；232 tests passed；build 通过
 ```
+
+### 审查修正（2026-12-09）
+
+- 非对象 `composition_date` 归一为 `{}`，保证作品列表/详情不 500。若维护者
+  要求保留原始非法 JSON 证据，需要把响应类型放宽为对象/数组/标量联合，
+  属 T13/T15 响应契约变更，应另行批准。
+- 高精度 JSON 数字年份采用前端 float 语义（double precision）。若维护者
+  选择“入库拒绝此类数据”，需在数据校验/迁移层处理，读取侧无法区分原始精度。
+- 这些修正来自独立审计的确认发现；修正后 no-DB 契约测试 89 passed，
+  pgserver 边缘向量 0 failure。T15 原文中 `sort=id`、`raw` trim 与 400 文案
+  等历史歧义仍待维护者勘误，不在本次擅自改契约。
 
 ### 未验证
 

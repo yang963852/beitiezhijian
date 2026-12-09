@@ -303,7 +303,8 @@ def test_default_order_uses_t15_rank_anchor_and_raw_fallback(client_and_session)
     assert "dynasties.sort_order" in order_by
     # 只接受 JSON number；字符串年份与 0 不得成为锚点。
     assert "json_typeof" in order_by
-    assert "AS NUMERIC" in order_by
+    # T50 审查修正：先转 double precision，与前端 JSON float 语义一致。
+    assert "AS DOUBLE PRECISION" in order_by
     assert "!= 0" in order_by
     # T15 §6.1：certain/approximate 用 year，range 用 start/end。
     assert "certainty" in order_by
