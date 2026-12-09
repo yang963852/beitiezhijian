@@ -19,7 +19,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
 import { useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -90,6 +90,7 @@ function workContainsYear(work: WorkSummary, year: number): boolean {
 export function CataloguePage() {
   const { t, locale } = useLocale();
   const { theme } = useTheme();
+  const navigate = useNavigate();
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
 
   // 视图是临时 UI 状态，不进 URL（T19 §2.3）；筛选/年份仍由 URL 决定。
@@ -387,9 +388,11 @@ export function CataloguePage() {
                     <Timeline3DView
                       window={timelineWindow}
                       dynasties={dynasties}
+                      works={timelineItems}
                       locale={locale}
                       theme={theme}
                       label={t.chronology3DLabel}
+                      onSelectWork={(workId) => navigate(`/works/${workId}`)}
                       onFailure={(error) => {
                         setTimelineError(String(error));
                         setView("list");

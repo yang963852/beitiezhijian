@@ -191,6 +191,32 @@ describe("TimelineScene", () => {
     scene.dispose();
   });
 
+  it("cleans up the canvas and renderer when texture creation fails", () => {
+    const container = makeContainer();
+    const no2d = {
+      width: 0,
+      height: 0,
+      getContext: () => null,
+    } as unknown as HTMLCanvasElement;
+    expect(
+      () =>
+        new TimelineScene({
+          container,
+          window: { startYear: 700, endYear: 800 },
+          dynasties,
+          theme: FALLBACK_TIMELINE_THEME,
+          locale: "zh",
+          createCanvas: () => no2d,
+        })
+    ).toThrow("2D canvas context is unavailable");
+    expect(container.querySelector("canvas")).toBeNull();
+    const renderer = rendererState.instances[0] as unknown as {
+      calls: { dispose: number; forceContextLoss: number };
+    };
+    expect(renderer.calls.dispose).toBe(1);
+    expect(renderer.calls.forceContextLoss).toBe(1);
+  });
+
   it("disposes geometry, material, texture and renderer and removes the canvas", () => {
     const scene = makeScene();
     const renderer = rendererState.instances[0] as unknown as {

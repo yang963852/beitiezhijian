@@ -1,0 +1,167 @@
+/**
+ * T54 组件接线：点击可见标签调用 onSelectWork(workId)，空白处不触发。
+ * 只 mock WebGLRenderer；标签图集/几何/raycast 使用真实 three 数学。
+ */
+
+import { render, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const rendererState = vi.hoisted(() => ({
+  instances: [] as Array<Record<string, unknown>>,
+}));
+
+vi.mock("three", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("three")>();
+  class FakeWebGLRenderer {
+    domElement = document.createElement("canvas");
+    params: unknown;
+    calls = { render: 0, dispose: 0, forceContextLoss: 0 };
+
+    constructor(params: unknown) {
+      this.params = params;
+      rendererState.instances.push(this as unknown as Record<string, unknown>);
+    }
+
+    setPixelRatio() {
+      /* no-op */
+    }
+
+    setClearColor() {
+      /* no-op */
+    }
+
+    setSize() {
+      /* no-op */
+    }
+
+    render() {
+      this.calls.render += 1;
+    }
+
+    dispose() {
+      this.calls.dispose += 1;
+    }
+
+    forceContextLoss() {
+      this.calls.forceContextLoss += 1;
+    }
+  }
+  return { ...actual, WebGLRenderer: FakeWebGLRenderer };
+});
+
+import { PerspectiveCamera, Vector3 } from "three";
+import { Timeline3D } from "../src/features/chronology/Timeline3D";
+
+function fakeCanvas() {
+  const context = {
+    clearRect: vi.fn(),
+    fillRect: vi.fn(),
+    strokeRect: vi.fn(),
+    fillText: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    stroke: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: [...text].length * 20 })),
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 0,
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+  };
+  return {
+    width: 0,
+    height: 0,
+    getContext: () => context,
+  } as unknown as HTMLCanvasElement;
+}
+
+const work = {
+  id: "w1",
+  title_zh: "九成宫醴泉铭",
+  title_en: null,
+  study_category: "bei",
+  dynasty_id: "tang",
+  dynasty_qualifier: null,
+  composition_date: {},
+  chronology: { kind: "certain", start_year: 750, end_year: 750 },
+  script: "楷书",
+  object_count: 0,
+  surviving_object_count: 0,
+  collections: [],
+};
+
+function projectClick(ndc: { x: number; y: number }) {
+  return {
+    clientX: ((ndc.x + 1) / 2) * 800,
+    clientY: ((1 - ndc.y) / 2) * 600,
+  };
+}
+
+beforeEach(() => {
+  rendererState.instances.length = 0;
+  document.body.innerHTML = "";
+});
+
+describe("Timeline3D label selection", () => {
+  it("calls onSelectWork with the unique work id when the label is clicked", async () => {
+    const onSelectWork = vi.fn();
+    const onFailure = vi.fn();
+    const { unmount } = render(
+      <Timeline3D
+        window={{ startYear: 700, endYear: 800 }}
+        dynasties={[]}
+        works={[work as never]}
+        locale="zh"
+        theme="light"
+        label="三维编年"
+        onSelectWork={onSelectWork}
+        onFailure={onFailure}
+        createCanvas={fakeCanvas}
+        measureText={(text) => [...text].length * 20}
+      />
+    );
+
+    await waitFor(() => expect(rendererState.instances.length).toBe(1));
+    const renderer = rendererState.instances[0] as unknown as {
+      domElement: HTMLCanvasElement;
+    };
+    const canvas = renderer.domElement;
+    const rect = vi.fn(() => ({
+      left: 0,
+      top: 0,
+      width: 800,
+      height: 600,
+      right: 800,
+      bottom: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }));
+    Object.defineProperty(canvas, "getBoundingClientRect", {
+      configurable: true,
+      value: rect,
+    });
+    expect(onFailure).not.toHaveBeenCalled();
+
+    // 与场景相同的相机参数：aspect = 640/480（容器无尺寸时的回退）。
+    const camera = new PerspectiveCamera(45, 640 / 480, 0.1, 100);
+    camera.position.set(0, 0, 8.5);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld(true);
+    const labelWorld = new Vector3(0, 0.08, 1.68).project(camera);
+    const point = projectClick(labelWorld);
+    canvas.dispatchEvent(
+      new MouseEvent("click", { clientX: point.clientX, clientY: point.clientY, bubbles: true })
+    );
+
+    expect(onSelectWork).toHaveBeenCalledWith("w1");
+
+    onSelectWork.mockClear();
+    canvas.dispatchEvent(new MouseEvent("click", { clientX: 5, clientY: 5, bubbles: true }));
+    expect(onSelectWork).not.toHaveBeenCalled();
+
+    unmount();
+  });
+});

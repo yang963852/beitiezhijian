@@ -63,6 +63,8 @@ export class TimelineScene {
   readonly camera: PerspectiveCamera;
   /** 旋转/标签都挂在这里（T55）。 */
   readonly cylinderGroup: Group;
+  /** 圆柱本身，供 T54 拾取时判断遮挡。 */
+  readonly cylinderMesh: Mesh;
   readonly geometry: CylinderGeometry;
   readonly material: MeshBasicMaterial;
 
@@ -112,17 +114,23 @@ export class TimelineScene {
       true
     );
     this.material = new MeshBasicMaterial({ color: 0xffffff });
-    const mesh = new Mesh(this.geometry, this.material);
+    this.cylinderMesh = new Mesh(this.geometry, this.material);
     this.cylinderGroup = new Group();
-    this.cylinderGroup.add(mesh);
+    this.cylinderGroup.add(this.cylinderMesh);
     this.scene.add(this.cylinderGroup);
 
-    this.rebuildTexture();
-    this.resize(
-      Math.max(this.container.clientWidth, 1) || 640,
-      Math.max(this.container.clientHeight, 1) || 480
-    );
-    this.render();
+    try {
+      this.rebuildTexture();
+      this.resize(
+        Math.max(this.container.clientWidth, 1) || 640,
+        Math.max(this.container.clientHeight, 1) || 480
+      );
+      this.render();
+    } catch (error) {
+      // 构造失败时不能把已挂载的 canvas/渲染器留给页面（如 2D 上下文缺失）。
+      this.dispose();
+      throw error;
+    }
   }
 
   /** 窗口/朝代/主题/语言变化时重建纹理；不重建场景。 */
@@ -174,6 +182,10 @@ export class TimelineScene {
 
   render(): void {
     if (this.disposed) return;
+    // 真实 WebGLRenderer 会在 render 内更新世界矩阵；这里显式更新，
+    // 使 raycast 在按需渲染与测试 fake renderer 下也使用一致的世界坐标。
+    this.scene.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
     this.renderer.render(this.scene, this.camera);
   }
 

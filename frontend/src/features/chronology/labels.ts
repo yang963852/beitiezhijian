@@ -1,0 +1,279 @@
+/**
+ * 三维标签层（T54）：共享图集 + 合并四边形 + 三角形拾取表。
+ *
+ * 只把当前正面可见、且未被碰撞隐藏的标签装入几何；背面标签不进入
+ * mesh，射线自然不会命中。拾取时先看最近命中：若先命中圆柱，说明目标
+ * 在背面/被遮挡，返回 null，绝不穿透到后方标签。
+ */
+
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  FrontSide,
+  LinearFilter,
+  Mesh,
+  MeshBasicMaterial,
+  SRGBColorSpace,
+  type Intersection,
+  type Object3D,
+  type Raycaster,
+} from "three";
+import type { Locale } from "../../i18n/use-locale";
+import { drawLabelAtlas, planLabelAtlas, type AtlasPlan, type MeasureText } from "./label-atlas";
+import { buildBarQuads, buildLabelQuads, type MergedQuads } from "./label-geometry";
+import { LABEL_RADIUS_EXTRA, layoutLabels, type LabelPlacement } from "./label-layout";
+import type { ChronologyMarker, TimelineWindow } from "./timeline-data";
+import type { TimelineTheme } from "./theme";
+
+export interface TimelineLabelsOptions {
+  parent: Object3D;
+  markers: readonly ChronologyMarker[];
+  window: TimelineWindow;
+  theme: TimelineTheme;
+  locale: Locale;
+  radius?: number;
+  height?: number;
+  createCanvas?: () => HTMLCanvasElement;
+  measureText?: MeasureText;
+  maxLabels?: number;
+}
+
+interface LabelsState {
+  markers: readonly ChronologyMarker[];
+  window: TimelineWindow;
+  theme: TimelineTheme;
+  locale: Locale;
+}
+
+function setGeometry(mesh: Mesh, quads: MergedQuads): void {
+  const old = mesh.geometry;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(quads.positions, 3));
+  geometry.setAttribute("uv", new BufferAttribute(quads.uvs, 2));
+  geometry.setIndex(new BufferAttribute(quads.indices, 1));
+  geometry.computeBoundingSphere();
+  mesh.geometry = geometry;
+  mesh.visible = quads.indices.length > 0;
+  old.dispose();
+}
+
+/**
+ * 最近命中解析（纯函数，便于测试）：
+ * - 圆柱在前 → null（背面/遮挡）；
+ * - 标签/条在前 → 按 faceIndex 查表；
+ * - 距离几乎相同 → 标签优先于区间条，再按 workId 码元序保证确定。
+ */
+export function resolveTimelinePick(
+  hits: readonly Intersection[],
+  labelMesh: Object3D,
+  barMesh: Object3D,
+  cylinderMesh: Object3D,
+  labelPick: readonly string[],
+  barPick: readonly string[]
+): string | null {
+  if (hits.length === 0) return null;
+  const sorted = [...hits].sort((a, b) => a.distance - b.distance);
+  const nearest = sorted[0];
+  if (nearest.object === cylinderMesh) return null;
+
+  const tied = sorted.filter((hit) => Math.abs(hit.distance - nearest.distance) <= 1e-4);
+  const candidates: string[] = [];
+  for (const hit of tied) {
+    const face = hit.faceIndex ?? -1;
+    if (face < 0) continue;
+    if (hit.object === labelMesh) {
+      const workId = labelPick[face];
+      if (workId) candidates.push(workId);
+    } else if (hit.object === barMesh) {
+      const workId = barPick[face];
+      if (workId) candidates.push(workId);
+    }
+  }
+  if (candidates.length === 0) return null;
+  return candidates.sort()[0];
+}
+
+export class TimelineLabels {
+  readonly labelMesh: Mesh;
+  readonly barMesh: Mesh;
+
+  private readonly parent: Object3D;
+  private readonly radius: number;
+  private readonly height: number;
+  private readonly createCanvas?: () => HTMLCanvasElement;
+  private readonly measureText?: MeasureText;
+  private readonly maxLabels?: number;
+  private state: LabelsState;
+  private plan: AtlasPlan;
+  private texture: CanvasTexture;
+  private placements: LabelPlacement[] = [];
+  private labelPick: string[] = [];
+  private barPick: string[] = [];
+  private rotation = 0;
+  private disposed = false;
+
+  constructor(options: TimelineLabelsOptions) {
+    this.parent = options.parent;
+    this.radius = options.radius ?? 1.6;
+    this.height = options.height ?? 6;
+    this.createCanvas = options.createCanvas;
+    this.measureText = options.measureText;
+    this.maxLabels = options.maxLabels;
+    this.state = {
+      markers: options.markers,
+      window: options.window,
+      theme: options.theme,
+      locale: options.locale,
+    };
+
+    this.plan = this.buildPlan();
+    const canvas = drawLabelAtlas(this.plan, {
+      createCanvas: this.createCanvas,
+      theme: this.state.theme,
+    });
+    this.texture = new CanvasTexture(canvas);
+    this.texture.colorSpace = SRGBColorSpace;
+    this.texture.generateMipmaps = false;
+    this.texture.minFilter = LinearFilter;
+    this.texture.magFilter = LinearFilter;
+    this.texture.needsUpdate = true;
+
+    this.labelMesh = new Mesh(
+      new BufferGeometry(),
+      new MeshBasicMaterial({
+        map: this.texture,
+        transparent: true,
+        depthWrite: false,
+        side: FrontSide,
+        toneMapped: false,
+      })
+    );
+    this.barMesh = new Mesh(
+      new BufferGeometry(),
+      new MeshBasicMaterial({
+        color: this.state.theme.accent,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        side: FrontSide,
+        toneMapped: false,
+      })
+    );
+    this.labelMesh.frustumCulled = false;
+    this.barMesh.frustumCulled = false;
+    this.parent.add(this.labelMesh, this.barMesh);
+    this.rebuild();
+
+    // 首帧几何的旧 BufferGeometry 是空对象；setGeometry 已释放。
+  }
+
+  setRotation(rotation: number): void {
+    if (this.disposed || rotation === this.rotation) return;
+    this.rotation = rotation;
+    this.rebuild();
+  }
+
+  /** 窗口/主题/语言/作品变化：重建图集与几何；旋转状态保留。 */
+  update(update: Partial<Pick<LabelsState, "markers" | "window" | "theme" | "locale">>): void {
+    if (this.disposed) return;
+    const next: LabelsState = {
+      markers: update.markers ?? this.state.markers,
+      window: update.window ?? this.state.window,
+      theme: update.theme ?? this.state.theme,
+      locale: update.locale ?? this.state.locale,
+    };
+    const changed =
+      next.markers !== this.state.markers ||
+      next.window !== this.state.window ||
+      next.theme !== this.state.theme ||
+      next.locale !== this.state.locale;
+    if (!changed) return;
+    this.state = next;
+
+    const plan = this.buildPlan();
+    const canvas = drawLabelAtlas(plan, {
+      createCanvas: this.createCanvas,
+      theme: next.theme,
+    });
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = LinearFilter;
+    texture.magFilter = LinearFilter;
+    texture.needsUpdate = true;
+
+    const previousTexture = this.texture;
+    this.plan = plan;
+    this.texture = texture;
+    const material = this.labelMesh.material as MeshBasicMaterial;
+    material.map = texture;
+    material.needsUpdate = true;
+    (this.barMesh.material as MeshBasicMaterial).color.set(next.theme.accent);
+    previousTexture.dispose();
+    this.rebuild();
+  }
+
+  pick(raycaster: Raycaster, cylinderMesh: Object3D): string | null {
+    if (this.disposed) return null;
+    const hits = raycaster.intersectObjects([this.labelMesh, this.barMesh, cylinderMesh], false);
+    return resolveTimelinePick(
+      hits,
+      this.labelMesh,
+      this.barMesh,
+      cylinderMesh,
+      this.labelPick,
+      this.barPick
+    );
+  }
+
+  getPlacements(): readonly LabelPlacement[] {
+    return this.placements;
+  }
+
+  getHiddenCounts(): { back: number; collision: number; cap: number } {
+    let back = 0;
+    let collision = 0;
+    for (const placement of this.placements) {
+      if (placement.visible) continue;
+      if (placement.hiddenReason === "back") back += 1;
+      else if (placement.hiddenReason === "collision") collision += 1;
+    }
+    return { back, collision, cap: this.plan.hiddenByCap };
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.parent.remove(this.labelMesh, this.barMesh);
+    this.labelMesh.geometry.dispose();
+    this.barMesh.geometry.dispose();
+    (this.labelMesh.material as MeshBasicMaterial).dispose();
+    (this.barMesh.material as MeshBasicMaterial).dispose();
+    this.texture.dispose();
+  }
+
+  private buildPlan(): AtlasPlan {
+    return planLabelAtlas(this.state.markers, {
+      locale: this.state.locale,
+      createCanvas: this.createCanvas,
+      measureText: this.measureText,
+      maxLabels: this.maxLabels,
+    });
+  }
+
+  private rebuild(): void {
+    if (this.disposed) return;
+    this.placements = layoutLabels(this.plan.slots, this.state.window, {
+      radius: this.radius,
+      height: this.height,
+      rotation: this.rotation,
+    });
+    const labelQuads = buildLabelQuads(this.placements, this.radius + LABEL_RADIUS_EXTRA);
+    const barQuads = buildBarQuads(this.placements, this.radius + 0.02);
+    setGeometry(this.labelMesh, labelQuads);
+    setGeometry(this.barMesh, barQuads);
+    this.labelPick = labelQuads.pickTable;
+    this.barPick = barQuads.pickTable;
+  }
+}

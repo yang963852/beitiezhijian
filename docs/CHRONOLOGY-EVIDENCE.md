@@ -271,3 +271,76 @@ grep -rn 'three/addons\|examples/jsm' src       # 无命中
 | 响应尺寸变化，卸载清理 | resize 相机 aspect/窄屏距离；dispose 移除 canvas/释放资源单测 |
 | 访碑与纯列表不加载三维主包 | 源码边界 + 构建产物 grep |
 | 桌面截图可辨方向 | **未验证**（无浏览器） |
+
+## T54 三维文字布局与点击拾取
+
+### 改动
+
+- `frontend/src/features/chronology/label-atlas.ts`（新增）：最多 120 条标签
+  共享一张 ≤2048×2048 CanvasTexture；槽高 64 device px，按 `measureText`
+  截断长中英文标题（省略号）；shelf 打包，UV 按 flipY 约定；世界宽高比与
+  槽位一致，避免文字拉伸。
+- `frontend/src/features/chronology/label-layout.ts`（新增）：纯布局。
+  基础角度按优先级（区间 > 确年 > 约年）均分 2π；区间保留跨度并在较晚
+  端点放标签；早下晚上；`frontness=cos(angle+rotation) < 0.2` 视为背面；
+  同高度标签按角度避让，避不开则隐藏（`hiddenReason=collision`），
+  二维列表仍保留全部入口。
+- `frontend/src/features/chronology/label-geometry.ts`（新增）：标签/区间条
+  各一套合并四边形（4 顶点/2 三角形），BL/BR/TR 绕序保证外法线；输出
+  positions/uvs/index 与“三角形→workId”拾取表；隐藏标签不进入几何。
+- `frontend/src/features/chronology/labels.ts`（新增）：装入 three，
+  共享图集材质；`resolveTimelinePick` 取最近命中——先命中圆柱则返回 null
+  （背面/遮挡不穿透），标签/条按 faceIndex 映射唯一 workId；距离接近时
+  标签优先、再按 workId 码元序确定；旋转只重建四边形，不重建图集。
+- `frontend/src/features/chronology/Timeline3D.tsx`：接入标签层、点击拾取与
+  `onSelectWork(workId)`；场景销毁时同步释放标签纹理/几何/材质。
+- `frontend/src/features/chronology/scene.ts`：暴露 `cylinderMesh` 供遮挡
+  判断；渲染前显式更新世界矩阵；构造失败时清理 canvas/渲染器。
+- `frontend/src/pages/CataloguePage.tsx`：三维标签点击跳转
+  `/works/:workId`（页面决定导航，视图不 import router）。
+- 测试：`label-atlas.test.ts`、`label-layout.test.ts`、`label-picking.test.ts`、
+  `timeline-3d-click.test.tsx`（新增），以及 `timeline-scene.test.ts` 的
+  构造失败清理用例。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；35 个测试文件、298 项通过；build 通过
+# 三维 chunk 534.00 kB / gzip 135.03 kB（gzip -9 实测 133,834 B，预算 180 kB）
+```
+
+测试覆盖：
+
+- 图集：槽位不重叠、UV/世界比例、120 上限、长标题截断、英文回退、2D 缺失抛错。
+- 布局：早下晚上、旋转前后 Y 不变、背面排除、区间条跨度、同年密集避让、
+  120 条全部保留 workId、确定性。
+- 拾取：faceIndex→workId、先命中圆柱返回 null、未知命中不穿透、同名不同 ID、
+  距离并列的确定顺序、真实 three raycast 的正面/背面/旋转/区间条、
+  dispose 移除网格。
+- 组件：点击可见标签调用 `onSelectWork("w1")`，空白处不触发；构造失败清理 canvas。
+
+### 未验证
+
+- 正面、旋转中、终态截图未生成（无浏览器/GPU）；Canvas 中文纹理在真实设备上的
+  清晰度、缺字与字体回退未验证。
+- 真实密集窗口的标签可读性、触摸命中区域（4 CSS px 区间条）未真机验证。
+- 旋转交互由 T55 接线；本任务只验证布局/拾取数学与组件点击。
+
+### 风险与回滚
+
+- 拾取错误会打开错误作品：隐藏标签不进入几何，最近命中圆柱即返回 null；
+  同名由 ID 表区分。异常时关闭三维入口、保留二维列表。
+- 回滚本任务提交即回到 T53 的无标签圆柱；T50–T53 不受影响。
+
+### 验收对照
+
+| T54 条款 | 证据 |
+| --- | --- |
+| 窗口映射到柱面坐标 | `yearToY`/`layoutLabels` 单测；早下晚上 |
+| 同年密集、长中英文名 | 120 条密集中测；图集截断/语言回退测试 |
+| 复用文字纹理 | 单张共享 CanvasTexture；旋转只重建四边形 |
+| 可见面拾取，排除背面/遮挡 | `resolveTimelinePick` + 真实 raycast 测试 |
+| 唯一 ID 跳转 | faceIndex→workId 表；组件点击测试 |
+| 截图 | **未验证**（无浏览器/GPU） |
