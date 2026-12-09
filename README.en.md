@@ -1,47 +1,152 @@
-# Between Steles and Works
+# Between Steles
 
-Field stele visits · Chronology · Notes
+Steles · Chronology · Calligraphers · Notes
 
-This project is a personal knowledge-sharing platform for calligraphy learners, researchers, and enthusiasts. *Between Steles and Works* collects representative material survivals of the Chinese dynasties — engraved steles, canonical model-calligraphy albums, traced copies, ink rubbings, bamboo and wood slips, and bronze inscriptions — collectively "steles and works" (碑帖). It helps users discover steles and works near them or along their travels, and learn their historical backgrounds, transmission stories, and the people connected with them. The project holds authenticity sacred: it does not aim at academic research, but at discovery, understanding, and sharing.
+A personal knowledge-sharing platform for calligraphy learners, researchers, and enthusiasts. _Between Steles_ collects representative material survivals from Chinese history — engraved steles, canonical model-calligraphy albums, traced copies, ink rubbings, bamboo and wood slips, and bronze inscriptions — collectively "steles and works" (碑帖). It helps users discover steles near them or along their travels and learn their historical background, transmission stories, and the people connected with them. The project values authenticity: it does not aim at academic research, but at discovery, understanding, and sharing.
 
 ## Core Features
 
-- **Stele and work lookup:** an index of core facts — name, date, calligrapher, script style, category, current location, and holding institution.
-- **History and transmission:** brief accounts of each work's creation background, its era, its calligraphic significance, and the stories of its passage through time.
-- **Chronological browsing:** works grouped by dynasty or date, browsed in temporal order.
-- **Calligrapher profiles:** biographical sketches and artistic achievements of the major calligraphers (still being completed).
-- **Linked exploration:** works interlinked through place, date, and calligrapher tags, enabling multidimensional discovery.
-- **Personal notes:** the author's calligraphy-study notes, accounts of stele-visiting expeditions, and reading reflections (updated continuously).
+The first release is organized around four main sections:
 
-> Note: the holding-institution information provided here is an index for reference only and does not imply that the steles are necessarily on public display. Users should confirm visiting details through official channels; this site does not serve as a real-time travel guide.
+- **Steles**: a two-column map and place list; filter by province, city, kind, and keyword; select a place to see its objects. If no map key is configured, the list remains fully usable.
+- **Chronology**: a traditional two-dimensional list is always available, browsed by dynasty and date. An optional 3D cylinder view falls back to the list when WebGL is unavailable or the frame rate is too low.
+- **Calligraphers**: browse the calligrapher catalogue by era, with biographies, life dates, roles, and related works/objects.
+- **Notes**: read the author's public articles with bilingual Markdown, title search, publication dates, and explicit missing-translation notices.
+- **Works and details**: a separate work-search entry; works, objects, places, and people link to each other while preserving dates, sources, attributions, and collection evidence.
+- **Bilingual UI and themes**: Chinese/English switching and light/dark themes persisted locally; filters are synchronized to the URL so links can be shared.
 
-## Architecture and Tech Stack
+> Holding-institution information is an index for reference only and does not imply that a stele is on public display. Confirm visiting details through official channels.
 
-This project uses a separated front-end/back-end architecture: the front end is React + TypeScript with Tailwind CSS and Vite for the interface; the back end is Python + FastAPI serving the API, operating the PostgreSQL database through Pydantic/SQLAlchemy. The front end and back end follow the OpenAPI specification, and the front end stays consistent with the back end through auto-generated types. PostgreSQL is currently the single authoritative source of the stele data.
+## Architecture
 
-- **Front end (frontend/):** renders the interface and handles interaction. It never touches the database directly and obtains data only through the API. Server-state management uses TanStack Query; list filters and other conditions are synced through URL parameters.
-- **Back end (backend/):** implements business logic and data endpoints, validating and handling client requests. All core data computation and validation happens on the back end.
-- **Database:** PostgreSQL stores the steles and related knowledge; structural changes are managed through Alembic migrations.
-- **Type contracts:** all interface contracts and data models are generated through OpenAPI; manually editing auto-generated type definitions is prohibited.
+Separated front end and back end:
 
-## Development and Deployment
+- **Front end (`frontend/`)**: React 19 + TypeScript, Vite, Tailwind CSS, React Router, TanStack Query. Pages never access the database directly; they read data only through `/api`. Filter state lives in the URL.
+- **Back end (`backend/`)**: Python 3.12+, FastAPI, Pydantic, SQLAlchemy, Alembic. Business logic, validation, and data aggregation run on the back end.
+- **Database**: PostgreSQL 16+ is the single authoritative source of stele knowledge; schema changes must go through Alembic migrations.
+- **Type contracts**: OpenAPI is the source of truth; `frontend/openapi.json` and `frontend/src/api/schema.ts` are generated and must not be edited by hand.
 
-- **Development environment:** Node.js (version per .nvmrc), a Python 3.12+ virtual environment, and PostgreSQL 16+ are recommended. Front-end dependencies are managed with npm; back-end dependencies with poetry or pip.
-- **Running the front end:** enter frontend/, run npm install to install dependencies, then npm run dev to start the dev server.
-- **Running the back end:** enter backend/, create and activate a Python virtual environment, install dependencies, then run uvicorn main:app --reload (adjusted to the actual back-end entry point) to start the service.
-- **Deployment:** production is intended for a cloud server (currently a 4-core CPU, 4 GB RAM, 3 Mbps bandwidth Linux server), with NGINX as the reverse proxy and HTTPS enabled.
+## Quick Start
+
+### Prerequisites
+
+- Node.js 24 (see `.nvmrc`), npm
+- Python 3.12+, a project-local virtual environment
+- PostgreSQL 16+ (local or an isolated test database)
+
+### Back end
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env          # fill in DATABASE_URL; never commit real credentials
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+- The application entry point is `app.main:app`, not `main:app`.
+- Health check: `GET http://127.0.0.1:8000/api/health`
+- API docs: `http://127.0.0.1:8000/api/docs`
+- OpenAPI spec: `http://127.0.0.1:8000/openapi.json` (not `/api/openapi.json`)
+
+### Front end
+
+```bash
+source ~/.nvm/nvm.sh && nvm use 24
+cd frontend
+npm ci
+npm run dev
+```
+
+The dev server defaults to `http://127.0.0.1:5173` and proxies `/api` to `127.0.0.1:8000`.
+
+The map is optional: set `VITE_TIANDITU_KEY=<your Tianditu browser key>` in `frontend/.env.local`. Without a key, the page shows a list fallback; stele browsing still works. Do not commit a real key.
+
+## Verification
+
+Front end (`frontend/`, Node 24):
+
+```bash
+npm run lint
+npm run format:check
+npm test
+npm run build
+```
+
+Back end (`backend/`, project virtual environment):
+
+```bash
+python -m pytest -q -rs
+```
+
+> Backend `tests/test_api.py` needs a migrated, populated isolated database; on an empty database the whole module is skipped. **A skip is not a pass.** The repository does not include the real corpus. On an empty test database, run `python tests/fixtures/seed_synthetic.py` to load synthetic regression data (code-path verification only, not real stele content), then run the tests.
+
+Contract generation (with the back end running):
+
+```bash
+cd frontend
+npm run gen:api -- http://127.0.0.1:8000/openapi.json
+```
+
+After regeneration, run `npm run format:check` and `npm run build`. `backend/tests/test_openapi_snapshot.py` checks that the application spec and the committed snapshot have not drifted.
+
+## Environment Variables
+
+| Variable            | Location                      | Required | Purpose                                                                                               |
+| ------------------- | ----------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | `backend/.env` or environment | Yes      | PostgreSQL connection string, e.g. `postgresql+psycopg://user:pass@127.0.0.1:5432/beitiezhijian`      |
+| `FRONTEND_DIST`     | Back end environment          | No       | Serve the built front end from FastAPI; production normally uses Nginx                                |
+| `VITE_TIANDITU_KEY` | `frontend/.env.local`         | No       | Tianditu browser key; without it the map falls back to the list. Restrict it to your domain and quota |
+
+Templates: `backend/.env.example` and `frontend/.env.example`; neither contains real credentials.
 
 ## Directory Layout
 
-- **frontend/:** front-end application source.
-- **backend/:** back-end service source and database migration files.
-- **docs/:** project documentation (including this file and the engineering-principles reference).
-- **Other configuration:** .nvmrc, .env.example, and other environment and version configuration files.
+```text
+frontend/
+  src/api/          # typed client, query hooks, generated OpenAPI types
+  src/components/   # shared display and state components
+  src/features/     # map, 3D chronology, and other feature modules
+  src/i18n/         # Chinese/English strings (zh.ts / en.ts)
+  src/pages/        # four sections and detail pages
+  tests/            # Vitest + Testing Library
+backend/
+  app/              # FastAPI app, models, schemas, settings
+  migrations/       # Alembic migrations
+  tests/            # pytest and synthetic seed fixture
+docs/               # designs, task list, and acceptance evidence
+```
 
-## Current Status and Roadmap
+## Map and 3D Fallbacks
 
-The project is under continuous construction. The current priorities: completing the foundational stele database while keeping the content credible and accurate; implementing multidimensional linked browsing; and progressively completing the calligrapher and chronology modules. Future plans: gradually adding personal notes and further features as needs arise. The maintainer will keep the project documentation and code up to date; suggestions and material contributions are welcome through Issues.
+- No Tianditu key, script failure, timeout, or SDK error: the place list and retry notice remain; stele browsing is not blocked.
+- WebGL 2 unavailable, context lost, or low frame rate at entry: automatically return to the 2D chronology list, with manual retry.
+- The 2D list is always the complete reading path; 3D is an enhancement.
+
+## Known Limitations and Unverified Items
+
+- The repository does not include the real stele corpus or a production database backup; real content, migration rollback, and production query plans are unverified.
+- Real Tianditu keys, tiles, English labels, and quotas are unverified; real-GPU 30 FPS, mobile touch, and memory for the 3D view are unverified.
+- Browser acceptance was performed only in headless Chromium on WSL; Firefox, Safari, and iOS/Android devices are unverified.
+- The target 4-core / 4 GB / 3 Mbps server and real network were not measured; local measurements are budget references only.
+- Search, filter, and pagination contracts were verified with synthetic data; real-corpus distributions and edge cases still need maintainer review.
+- English interface copy and claim-kind translations have not been human-reviewed; historical fields remain in their source language and are not machine-translated.
+
+Per-task evidence and unverified items are recorded in `docs/DELIVERY-EVIDENCE.md`, `docs/I18N-EVIDENCE.md`, `docs/RUN-BASELINE.md`, and the domain evidence documents.
+
+## Documentation Index
+
+- `AGENTS.md` / `AGENTS.en.md`: agent guidance and permission boundaries
+- `docs/ENGINEERING.md` / `docs/ENGINEERING.en.md`: engineering principles
+- `docs/FRONTEND-TASKS.md`: front-end task list, acceptance criteria, and evidence
+- `docs/RUN-BASELINE.md`: WSL run baseline and environment limits
+- `docs/DELIVERY-EVIDENCE.md`: T67–T72 quality and delivery evidence
+- `docs/I18N-EVIDENCE.md`: T66 site-wide bilingual evidence
+- `docs/WORKS-EVIDENCE.md`, `docs/CHRONOLOGY-EVIDENCE.md`, `docs/PERSONS-NOTES-EVIDENCE.md`: domain acceptance evidence
+- `docs/MAP-PERFORMANCE.md`: synthetic map-clustering microbenchmark
+- `docs/DESIGN-T09`–`DESIGN-T19`: information architecture, contracts, and technical designs
 
 ## Contributions and Feedback
 
-This project is maintained by an individual and does not offer a public editing platform. If you find an error or would like to help, contact the maintainer through a GitHub Issue. Contact: please open an Issue on the project's home page.
+The project is primarily maintained by an individual. If you find an error or want to contribute material, contact the maintainer through a GitHub Issue. Before submitting code, read `AGENTS.md`, use a feature branch, run the tests, and open a PR. Do not commit real secrets, production data, or unauthorized images.

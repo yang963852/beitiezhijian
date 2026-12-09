@@ -1,47 +1,152 @@
 # 碑帖之间
 
-访碑 · 编年 · 笔记
+访碑 · 编年 · 书家 · 笔记
 
 本项目是一个面向书法学习者、研究者和爱好者的个人知识分享平台。「碑帖之间」收录中国历代具有代表性的碑刻、法帖、摹本、拓本、简牍、青铜铭文等实物遗存（统称“碑帖”），帮助用户发现身边或旅途中的碑帖，并了解它们的历史背景、流传故事和相关人物信息。项目坚持真实可信的原则，不以学术研究为目的，而以发现、了解和分享为宗旨。
 
 ## 核心功能
 
-- **碑帖查询**：提供碑帖名称、年代、作者、书体、类别、现存地点、藏馆等基础信息索引。
-- **历史与流传**：简要介绍碑帖的创作背景、所属时代、书法意义以及传世经历和典故。
-- **编年浏览**：按照朝代或年代分类，按时间顺序浏览相关碑帖。
-- **书家简介**：收录主要书法家的生平简介和艺术成就（当前仍在完善中）。
-- **关联探索**：通过地点、年代、书家等标签互相关联碑帖，实现多维度知识联动。
-- **个人笔记**：作者的书法学习笔记、访碑见闻和读书感悟（持续更新中）。
+当前首版围绕四个主栏目组织：
 
-> 注意：目前提供的馆藏信息仅作为索引参考，不代表碑刻一定公开展示。用户需参考官方渠道确认参观信息，网站不负责实时旅游指南功能。
+- **访碑**：地图与地点列表双栏浏览；按省、市、类型、关键词筛选，选中地点查看馆藏实物；无地图密钥时列表仍可用。
+- **编年**：传统二维列表始终可用，按朝代与年代浏览；可选三维圆柱视图，WebGL 不可用或帧率不足时自动回到列表。
+- **书家**：按时代编次浏览书家图录，查看人物详情、生卒、署名角色与关联作品/实物。
+- **笔记**：阅读作者公开文章，支持中英文 Markdown、标题检索、发布日期与缺译提示。
+- **作品检索与详情**：独立的碑帖作品检索入口；作品、实物、地点、人物详情互相跳转，保留年代、来源、署名与馆藏证据。
+- **双语与主题**：界面中英文切换、浅色/深色主题，偏好保存在浏览器本地；筛选条件同步到 URL，链接可分享。
 
-## 技术架构与技术栈
+> 馆藏信息仅作索引参考，不代表碑刻一定公开展示。请通过官方渠道确认参观信息。
 
-本项目采用前后端分离架构：前端使用 React + TypeScript，配合 Tailwind CSS 和 Vite 提供界面；后端使用 Python + FastAPI 提供 API 服务，并通过 Pydantic/SQLAlchemy 操作 PostgreSQL 数据库。前后端接口遵循 OpenAPI 规范，前端通过自动生成的类型保持与后端一致。当前数据库 PostgreSQL 是碑帖数据的唯一权威来源。
+## 技术架构
 
-- **前端 (frontend/)**：负责界面渲染和用户交互，不直接访问数据库，仅通过 API 获取数据。前端状态管理使用 TanStack Query，列表筛选等条件通过 URL 参数同步。
-- **后端 (backend/)**：实现业务逻辑和数据接口，验证并处理客户端请求。所有核心数据计算和校验都在后端完成。
-- **数据库**：使用 PostgreSQL 存储碑帖和相关知识，结构变更通过 Alembic 管理迁移。
-- **类型契约**：所有接口契约和数据模型通过 OpenAPI 生成，禁止手动修改自动生成的类型定义。
+前后端分离：
 
-## 开发与部署
+- **前端 (`frontend/`)**：React 19 + TypeScript、Vite、Tailwind CSS、React Router、TanStack Query。页面不直接访问数据库，只通过 `/api` 读取数据；筛选状态由 URL 维护。
+- **后端 (`backend/`)**：Python 3.12+、FastAPI、Pydantic、SQLAlchemy、Alembic。业务逻辑、校验与数据聚合都在后端完成。
+- **数据库**：PostgreSQL 16+ 是碑帖知识的唯一权威来源；结构变更必须通过 Alembic 迁移。
+- **类型契约**：OpenAPI 是接口事实源；`frontend/openapi.json` 与 `frontend/src/api/schema.ts` 由脚本生成，禁止手工修改。
 
-- **开发环境**：推荐 Node.js（版本参见 .nvmrc）、Python 3.12+ 虚拟环境、PostgreSQL 16+。前端依赖使用 npm 管理，后端依赖使用 poetry 或 pip 管理。
-- **前端运行**：进入 frontend/ 目录，运行 npm install 安装依赖后执行 npm run dev 启动开发服务器。
-- **后端运行**：进入 backend/ 目录，创建并激活 Python 虚拟环境，安装依赖后执行 uvicorn main:app --reload（根据实际后端入口文件设置）启动服务。
-- **部署**：生产环境建议部署在云服务器（当前目标环境为 4 核 CPU、4GB 内存、3 Mbps 带宽的 Linux 服务器），使用 Nginx 做反向代理并启用 HTTPS。
+## 快速开始
+
+### 前置条件
+
+- Node.js 24（根目录 `.nvmrc`），npm
+- Python 3.12+，项目内虚拟环境
+- PostgreSQL 16+（本地或隔离测试库）
+
+### 后端
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env          # 填入 DATABASE_URL；不要提交真实凭据
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+- 应用入口是 `app.main:app`，不是 `main:app`。
+- 健康检查：`GET http://127.0.0.1:8000/api/health`
+- 文档页：`http://127.0.0.1:8000/api/docs`
+- OpenAPI 规范：`http://127.0.0.1:8000/openapi.json`（不是 `/api/openapi.json`）
+
+### 前端
+
+```bash
+source ~/.nvm/nvm.sh && nvm use 24
+cd frontend
+npm ci
+npm run dev
+```
+
+开发服务器默认 `http://127.0.0.1:5173`，并把 `/api` 代理到 `127.0.0.1:8000`。
+
+地图为可选能力：在 `frontend/.env.local` 设置 `VITE_TIANDITU_KEY=<你的天地图浏览器 Key>`。没有 Key 时页面显示列表回退，不影响访碑浏览。不要把真实 Key 提交到仓库。
+
+## 验证与测试
+
+前端（`frontend/`，Node 24）：
+
+```bash
+npm run lint
+npm run format:check
+npm test
+npm run build
+```
+
+后端（`backend/`，已激活项目虚拟环境）：
+
+```bash
+python -m pytest -q -rs
+```
+
+> 后端 `tests/test_api.py` 需要已迁移且有数据的隔离数据库；空库时整组跳过。**跳过不等于通过**。仓库不包含真实语料；可在空测试库执行 `python tests/fixtures/seed_synthetic.py` 写入合成回归数据（仅用于验证代码路径，不是真实碑帖内容），再运行测试。
+
+契约生成（后端已启动）：
+
+```bash
+cd frontend
+npm run gen:api -- http://127.0.0.1:8000/openapi.json
+```
+
+生成后运行 `npm run format:check` 与 `npm run build`；`backend/tests/test_openapi_snapshot.py` 会检查应用规范与快照是否漂移。
+
+## 环境变量
+
+| 变量                | 位置                      | 必填 | 说明                                                                                  |
+| ------------------- | ------------------------- | ---- | ------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | `backend/.env` 或环境变量 | 是   | PostgreSQL 连接串，例如 `postgresql+psycopg://user:pass@127.0.0.1:5432/beitiezhijian` |
+| `FRONTEND_DIST`     | 后端环境变量              | 否   | 由 FastAPI 一体化托管前端 `dist` 时使用；生产通常由 Nginx 托管                        |
+| `VITE_TIANDITU_KEY` | `frontend/.env.local`     | 否   | 天地图浏览器 Key；缺失时地图降级为列表。Key 应绑定域名并限制配额                      |
+
+示例文件见 `backend/.env.example` 与 `frontend/.env.example`，均不含真实凭据。
 
 ## 目录结构
 
-- **frontend/**：前端应用源代码。
-- **backend/**：后端服务源代码和数据库迁移文件。
-- **docs/**：项目文档（包括本文件及工程思想参考）。
-- **其他配置**：.nvmrc、.env.example 等环境与版本配置文件。
+```text
+frontend/
+  src/api/          # 类型化客户端、查询 hooks 与生成的 OpenAPI 类型
+  src/components/   # 共享展示与状态组件
+  src/features/     # 地图、三维编年等特性模块
+  src/i18n/         # 中英文文案（zh.ts / en.ts）
+  src/pages/        # 四栏目与详情页
+  tests/            # Vitest + Testing Library
+backend/
+  app/              # FastAPI 应用、模型、schema、配置
+  migrations/       # Alembic 迁移
+  tests/            # pytest 与合成种子夹具
+docs/               # 设计、任务清单与验收证据
+```
 
-## 当前状态与计划
+## 地图与三维回退
 
-项目处于持续建设中。目前重点：完善碑帖基础信息数据库，保持内容可信准确；实现多维度关联浏览功能；逐步完善书家和编年模块。后续计划：根据需求逐渐增加个人笔记和扩展功能。维护者将持续更新项目文档和代码，欢迎通过 Issue 提出建议或资料补充。
+- 无天地图 Key、脚本失败、超时或 SDK 异常：保留地点列表与重试提示，不阻塞访碑浏览。
+- WebGL 2 不可用、上下文丢失、入口探测低帧率：自动回到二维编年列表，可手动重试。
+- 二维列表始终是完整阅读路径；三维是增强视图。
+
+## 已知限制与未验证项
+
+- 仓库不含真实碑帖语料与生产数据库备份；真实数据内容、迁移回退和生产查询计划未验证。
+- 真实天地图 Key、瓦片、英文注记与配额未验证；三维真实 GPU 30 FPS、移动端触摸与内存未验证。
+- 浏览器验收目前只在 WSL 的 headless Chromium 中完成；Firefox、Safari、iOS/Android 真机未验证。
+- 4 核 / 4 GB / 3 Mbps 目标服务器与真实网络未实测；本地测量只作预算参考。
+- 搜索、筛选与分页的接口契约由合成数据验证，真实语料的分布与边界仍需维护者复核。
+- 英文界面文案与考证类型译名尚未经人工审定；史料字段按原文保留，不自动机器翻译。
+
+更详细的逐任务证据与未验证项见 `docs/DELIVERY-EVIDENCE.md`、`docs/I18N-EVIDENCE.md`、`docs/RUN-BASELINE.md` 及各领域证据文档。
+
+## 文档索引
+
+- `AGENTS.md` / `AGENTS.en.md`：Agent 行动指南与权限边界
+- `docs/ENGINEERING.md` / `docs/ENGINEERING.en.md`：工程思想参考
+- `docs/FRONTEND-TASKS.md`：前端任务清单、验收标准与完成证据
+- `docs/RUN-BASELINE.md`：WSL 运行基线与环境限制
+- `docs/DELIVERY-EVIDENCE.md`：T67–T72 质量与交付证据
+- `docs/I18N-EVIDENCE.md`：T66 全站中英文完整性证据
+- `docs/WORKS-EVIDENCE.md`、`docs/CHRONOLOGY-EVIDENCE.md`、`docs/PERSONS-NOTES-EVIDENCE.md`：领域验收证据
+- `docs/MAP-PERFORMANCE.md`：地图聚合合成微基准
+- `docs/DESIGN-T09`–`DESIGN-T19`：信息架构、契约与技术设计
 
 ## 贡献与反馈
 
-本项目以个人维护为主。如有发现错误或想提供帮助，请通过 GitHub Issue 联系维护者。联系方式：请前往项目主页提交 Issue。
+本项目以个人维护为主。发现错误或希望补充资料，请通过 GitHub Issue 联系维护者。提交代码前请阅读 `AGENTS.md`，使用功能分支、通过测试并发起 PR；不要直接把真实密钥、生产数据或未授权图片提交到仓库。

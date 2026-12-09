@@ -286,3 +286,44 @@ location /api/ { proxy_pass http://127.0.0.1:8000; }
 | 测试通过不代表真实语料正确 | 证据明确区分“路径/契约通过”与“真实语料未验证”                                                  |
 
 回滚：`git revert <T70 提交>`；删除 `backend/tests/fixtures/seed_synthetic.py` 与本文档更新即可，无生产数据/迁移影响。
+
+## T71 开发文档与交接说明
+
+### 1. 本次修改
+
+- [`README.md`](../README.md) / [`README.en.md`](../README.en.md)：重写交接入口，统一中英文关键步骤。
+  - 四栏目更正为“访碑 · 编年 · 书家 · 笔记”，并列出首版已实现能力。
+  - 后端启动改为真实的 `app.main:app`，补全 `alembic upgrade head`、健康检查、`/api/docs` 与 `/openapi.json`。
+  - 前端改为 `npm ci`，明确 Node 24（`.nvmrc`）与 `/api` 开发代理。
+  - 补验证命令、OpenAPI 生成、合成种子数据与“跳过不等于通过”。
+  - 补环境变量表、目录结构、地图/三维回退、已知限制与未验证项、文档索引。
+- [`frontend/.env.example`](../frontend/.env.example)：新增 `VITE_TIANDITU_KEY` 模板（空值），说明缺省时地图降级。
+- [`.gitignore`](../.gitignore)：忽略 `.env.*`，同时保留 `.env.example` 模板，避免 `.env.local` 中的真实 Key 被误提交。
+- [`frontend/.prettierignore`](../frontend/.prettierignore)：环境变量模板无 Prettier parser，排除格式检查。
+
+### 2. 核对与验证
+
+| 检查                       | 结果                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 中英文 README 关键命令一致 | 通过（后端入口、迁移、前端 `npm ci`/`dev`、测试、生成命令逐项对照）                                  |
+| 后端入口                   | `app.main:app`；T67 静态托管与 T70 pytest 均已按此入口运行                                           |
+| OpenAPI 地址               | `/openapi.json`；T21/T70 快照测试与生成脚本一致                                                      |
+| 环境变量无真实凭据         | 仅 `CHANGE_ME`/空值示例；`.env.local` 已忽略                                                         |
+| README/证据文档格式        | `prettier --check` 通过（README 用 frontend 配置格式化）                                             |
+| 文档命令可复跑             | 前端 lint/format/test/build、后端 pytest/alembic、3 Mbps/浏览器验证均在本次 T66–T70 执行；见上文各节 |
+
+### 3. 未验证事项
+
+- 未在另一台独立机器/另一操作系统按 README 从零复跑；本次只在当前 WSL 环境验证。
+- 生产 Nginx、HTTPS、真实数据库与天地图 Key 未配置；README 仅给建议，不代表已部署。
+- 文档会随代码漂移；接口/配置以 OpenAPI、`package.json`、`requirements.txt`、Alembic 与测试为准。
+
+### 4. 风险与回滚
+
+| 风险                      | 缓解 / 回滚                                                              |
+| ------------------------- | ------------------------------------------------------------------------ |
+| 文档示例过期              | 优先链接生成脚本、OpenAPI 与测试命令；发现漂移单独修正                   |
+| 真实 Key/数据库凭据误提交 | `.gitignore` 忽略 `.env.*`，模板保持空值；提交前检查 diff                |
+| 交接者按旧入口启动失败    | README 明确 `app.main:app` 与 `/openapi.json`，并由 T67/T70 实际命令验证 |
+
+回滚：`git revert <T71 提交>`；仅文档、环境模板与忽略规则变更，无运行时代码影响。
