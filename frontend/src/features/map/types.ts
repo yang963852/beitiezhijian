@@ -17,7 +17,8 @@ export interface MapMarker {
   provisional?: boolean;
 }
 
-export type MapFailureCode = "missing-key" | "script-error" | "timeout" | "sdk-error";
+export type MapFailureCode =
+  "missing-key" | "missing-coordinates" | "script-error" | "timeout" | "sdk-error";
 
 export interface MapFailure {
   code: MapFailureCode;

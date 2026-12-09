@@ -39,11 +39,22 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.status = status;
   }
+
+  /** 页面统一用 String(error) 展示；避免把 "ApiError:" 类名暴露给用户。 */
+  toString(): string {
+    return this.message;
+  }
 }
 
 /** 发起 GET 请求并返回 JSON，失败时抛出 ApiError */
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: { Accept: "application/json" } });
+  let res: Response;
+  try {
+    res = await fetch(path, { headers: { Accept: "application/json" } });
+  } catch {
+    // 网络中断/跨域失败等：不把 TypeError 原文暴露到界面。
+    throw new ApiError(0, uiMessage("networkError"));
+  }
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`;
     try {

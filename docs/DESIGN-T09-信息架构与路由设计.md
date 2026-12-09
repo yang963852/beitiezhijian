@@ -373,7 +373,8 @@ URL: /works/invalid-id-9999
 
 - 路由表抽到 `S/router.tsx`（导出 `routes`），`App.tsx` 用 `createBrowserRouter(routes)`；懒加载页面集中在 `S/pages/lazy-pages.ts`，旧路径组件在 `S/components/LegacyRedirect.tsx`。测试用 `createMemoryRouter(routes, …)` 复现真实路由。
 - `LegacyRedirect` 使用 `useLocation()` 的 `search/hash/state` 与 `useParams()`，`<Navigate replace>`；不读 `window.location`，MemoryRouter 下可测。六条旧路径全部单向重定向，无环。
-- 详情页区分 `ApiError.status === 404` 与网络/5xx：404 在详情页内渲染「未找到该记录」并给出所属列表出口（作品→`/works`、实物/地点→`/`、书家→`/persons`），不显示重试；其他错误保留 `ErrorNotice` 重试。QueryClient 对 4xx 不自动重试，对网络/5xx 保留一次自动重试。
+- 详情页区分 `ApiError.status === 404` 与网络/5xx：404 在详情页内渲染「未找到该记录」并给出所属列表出口（作品→`/works`、实物/地点→`/`、书家→`/persons`），不显示重试；其他错误保留 `ErrorNotice` 重试。QueryClient 对 4xx 不自动重试，对网络/5xx 保留一次自动重试。网络失败在 `api/client.ts` 转为 `ApiError(0, 本地化文案)`，`ApiError.toString()` 只返回消息，避免把类名或 TypeError 暴露给用户。
+- 路由 chunk 加载失败：根路由声明 `errorElement: <RouteErrorView />`。React Router 会先创建自己的根错误边界，仅靠外层 class 边界接不到 lazy import 失败；根 errorElement 才能渲染本地化的「页面资源未能载入」与重新载入按钮。
 - `/notes` 与 `/notes/:noteId` 注册为真实建设状态占位页（不伪造正文），T64/T65 替换。
 - 站内链接统一改为复数新路径；`NAV_ITEMS` 同步改为四栏目（`/`、`/chronology`、`/persons`、`/notes`），T29 在此基础上做悬浮导航、当前栏目归属与设置入口。
 - 验收测试 `F/tests/routing.test.tsx`：六条旧路径查询串保留、后退跳过旧路径、通配 404、实体 404 与 502 可重试、五个动态参数名对应正确端点、笔记占位页。共 16 项。
@@ -382,7 +383,8 @@ URL: /works/invalid-id-9999
 
 - `NAV_ITEMS` 四项与文案键：访碑 `/`、编年 `/chronology`、书家 `/persons`、笔记 `/notes`。`match` 前缀决定详情页归属：`/works`、`/objects`、`/places` 归访碑；`/persons/:id`、`/notes/:id` 随前缀归书家/笔记。`activeNavItem(pathname)` 是唯一判定函数，`/` 精确匹配，其余按路径段前缀，避免 `/notes-x` 误命中。
 - Shell 用 `Link` + `aria-current="page"` 渲染（不再依赖 NavLink 的 `isActive`），保证任何路径最多一个当前项；未知路径无当前项。
-- 响应式：窄屏品牌与设置一行、四栏目导航独占第二行（仍可横向滚动）；`sm` 以上恢复单行。玻璃报头用 `.glass`，`@supports not (backdrop-filter)` 时回退不透明面板。
+- 响应式：窄屏品牌与设置一行、四栏目导航独占第二行；导航采用左对齐 + 横向滚动（不用 `justify-center`，否则英文标签溢出时首项会被裁掉且无法滚回）；`sm` 以上恢复单行。玻璃报头用 `.glass`，`@supports not (backdrop-filter)` 时回退不透明面板。
+- 当前项判定对 pathname 做小写归一化：React Router 路由匹配默认大小写不敏感（`/Chronology` 可进入编年页），导航高亮必须同样不敏感，避免栏目页无当前项。
 - 设置区为 `role="group"`（`settingsLabel`），内含语言组与主题按钮；DOM 顺序为品牌→四栏目→语言→主题。Tab 依次可达全部控件，Enter 可切换栏目、语言与主题。
 - 验收测试 `F/tests/navigation.test.tsx`：11 条路径（含五个详情路径与未知路径）断言恰好一个当前项；Tab 顺序覆盖 8 个控件；Enter 切换栏目/语言/主题。共 13 项。
 - 360px 实际宽度、导航是否与标题重叠、触控目标尺寸需真实浏览器复核（本环境无浏览器工具），记录为未验证，交 T68。

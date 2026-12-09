@@ -15,25 +15,8 @@ import { LocaleProvider } from "./i18n";
 import { useLocale } from "./i18n/use-locale";
 import { ThemeProvider } from "./theme";
 import { routes } from "./router";
+import { RouteErrorView } from "./components/RouteErrorView";
 import { Loading } from "./components/ui";
-
-/** 路由 chunk 加载失败时的视图：提示 + 重试按钮。 */
-function RouteErrorView() {
-  const { t } = useLocale();
-  return (
-    <div className="max-w-[920px] mx-auto py-12 text-center">
-      <h1 className="font-zh text-2xl text-accent mb-2">{t.notFoundTitle}</h1>
-      <p className="font-kai text-ink-2 mb-4">{t.routeLoadError}</p>
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="font-kai text-accent hover:underline"
-      >
-        {t.retry}
-      </button>
-    </div>
-  );
-}
 
 /** 路由 chunk 加载失败时的兜底边界：捕获后渲染 RouteErrorView，而非白屏。 */
 class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {

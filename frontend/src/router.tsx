@@ -14,6 +14,7 @@
 import type { RouteObject } from "react-router-dom";
 import { Shell } from "./components/layout/Shell";
 import { LegacyRedirect } from "./components/LegacyRedirect";
+import { RouteErrorView } from "./components/RouteErrorView";
 import {
   CataloguePage,
   LibraryPage,
@@ -32,6 +33,9 @@ export const routes: RouteObject[] = [
   {
     path: "/",
     element: <Shell />,
+    // React Router 会在根 match 上先创建自己的错误边界；必须在此声明
+    // errorElement，否则 lazy chunk 失败会落入默认英文错误页。
+    errorElement: <RouteErrorView />,
     children: [
       // ── 四栏目 ──
       { index: true, element: <MapPage /> },

@@ -12,6 +12,7 @@ import { createTiandituAdapter, toMapFailure } from "./tianditu";
 import { mapIsConfigured } from "./config";
 import type { MapFailure, MapMarker } from "./types";
 import type { PlaceSummary } from "../../api/client";
+import { useLocale } from "../../i18n/use-locale";
 
 /** 地图面板组件 */
 export function AtlasMap({
@@ -25,6 +26,7 @@ export function AtlasMap({
   onSelectPlace: (id: string) => void;
   loading: boolean;
 }) {
+  const { t, locale } = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const adapterRef = useRef<ReturnType<typeof createTiandituAdapter> | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | MapFailure | null>(null);
@@ -35,14 +37,30 @@ export function AtlasMap({
       placeId: p.id,
       longitude: p.longitude as number,
       latitude: p.latitude as number,
-      label: p.name_zh,
+      label: locale === "zh" ? p.name_zh : (p.name_en ?? p.name_zh),
     }));
 
   const staticFailure: MapFailure | null = !mapIsConfigured
-    ? { code: "missing-key", message: "未配置地图密钥" }
+    ? { code: "missing-key", message: "" }
     : markers.length === 0
-      ? { code: "missing-key", message: "无坐标地点" }
+      ? { code: "missing-coordinates", message: "" }
       : null;
+
+  /** 地图失败文案按 code 本地化；适配器原始英文消息不直接展示。 */
+  function failureText(failure: MapFailure): string {
+    switch (failure.code) {
+      case "missing-key":
+        return t.mapMissingKey;
+      case "missing-coordinates":
+        return t.mapMissingCoordinates;
+      case "script-error":
+        return t.mapScriptError;
+      case "timeout":
+        return t.mapTimeout;
+      default:
+        return t.mapSdkError;
+    }
+  }
 
   useEffect(() => {
     const container = containerRef.current;
@@ -72,30 +90,29 @@ export function AtlasMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount per place set
   }, [places]);
 
-  if (staticFailure?.message === "无坐标地点") {
+  if (staticFailure?.code === "missing-coordinates") {
     return (
       <div className="map-panel">
-        <p className="map-hint">{loading ? "地图加载中…" : "无坐标地点，地图不可用。"}</p>
+        <p className="map-hint">{loading ? t.mapLoading : t.mapNoCoordinatesHint}</p>
       </div>
     );
   }
 
-  const asyncFailure: MapFailure | null =
-    status !== null && status !== "loading" && status !== "ready" ? status : null;
-  const noKey =
-    (asyncFailure ?? staticFailure)?.code === "missing-key" &&
-    (asyncFailure ?? staticFailure)?.message === "未配置地图密钥";
+  const effectiveFailure: MapFailure | null =
+    staticFailure ??
+    (status !== null && status !== "loading" && status !== "ready" ? status : null);
+  const noKey = effectiveFailure?.code === "missing-key";
 
   return (
     <div className="map-panel">
       <div ref={containerRef} className="map-container" data-testid="atlas-map" />
       {status !== "ready" && status !== null && (
         <div className="map-status" role="status">
-          {status === "loading" ? "地图加载中…" : (status as MapFailure).message}
+          {status === "loading" ? t.mapLoading : failureText(status as MapFailure)}
         </div>
       )}
-      <span className="map-attribution">天地图</span>
-      {noKey && <p className="map-hint">未配置地图密钥，地点列表仍可浏览。</p>}
+      <span className="map-attribution">{t.mapAttribution}</span>
+      {noKey && <p className="map-hint">{t.mapMissingKeyHint}</p>}
     </div>
   );
 }

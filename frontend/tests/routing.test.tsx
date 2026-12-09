@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { ThemeProvider } from "../src/theme";
 import { routes } from "../src/router";
+import { Shell } from "../src/components/layout/Shell";
+import { RouteErrorView } from "../src/components/RouteErrorView";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -90,6 +92,46 @@ describe("legacy redirects", () => {
       await router.navigate(-1);
     });
     await waitFor(() => expect(router.state.location.pathname).toBe("/works"));
+  });
+});
+
+describe("route resource failure", () => {
+  it("declares a localized root errorElement and renders it on a render failure", async () => {
+    expect(routes[0]?.errorElement).toBeTruthy();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    function Boom(): never {
+      throw new Error("chunk failed to load");
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <Shell />,
+          errorElement: <RouteErrorView />,
+          children: [{ index: true, element: <Boom /> }],
+        },
+      ],
+      { initialEntries: ["/"] }
+    );
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LocaleProvider>
+          <ThemeProvider>
+            <Suspense fallback={<div>route-loading</div>}>
+              <RouterProvider router={router} />
+            </Suspense>
+          </ThemeProvider>
+        </LocaleProvider>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByRole("heading", { name: "页面资源未能载入" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重新加载" })).toBeInTheDocument();
   });
 });
 

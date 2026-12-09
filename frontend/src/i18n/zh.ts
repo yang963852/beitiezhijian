@@ -18,6 +18,7 @@ export interface Strings {
   loading: string;
   empty: string;
   loadError: (message: string) => string;
+  routeLoadErrorTitle: string;
   routeLoadError: string;
   backHome: string;
   retry: string;
@@ -28,6 +29,15 @@ export interface Strings {
   placesTitle: string;
   mapHint: string;
   mapSelectHint: string;
+  mapLoading: string;
+  mapMissingKey: string;
+  mapMissingCoordinates: string;
+  mapNoCoordinatesHint: string;
+  mapMissingKeyHint: string;
+  mapScriptError: string;
+  mapTimeout: string;
+  mapSdkError: string;
+  mapAttribution: string;
   searchPlaces: string;
   kindLabel: string;
   kindAll: string;
@@ -114,6 +124,7 @@ export const zhStrings: Strings = {
   loading: "加载中…",
   empty: "暂无内容。",
   loadError: (message) => `数据加载失败：${message}`,
+  routeLoadErrorTitle: "页面资源未能载入",
   routeLoadError: "页面资源未能载入，重新载入后再试。",
   backHome: "返回地图",
   backToWorks: "作品列表",
@@ -124,6 +135,15 @@ export const zhStrings: Strings = {
   placesTitle: "收藏地点",
   mapHint: "点击地图标记或列表查看馆藏实物。",
   mapSelectHint: "点击左侧地点或地图标记查看馆藏实物。",
+  mapLoading: "地图加载中…",
+  mapMissingKey: "未配置地图密钥",
+  mapMissingCoordinates: "无坐标地点",
+  mapNoCoordinatesHint: "无坐标地点，地图不可用。",
+  mapMissingKeyHint: "未配置地图密钥，地点列表仍可浏览。",
+  mapScriptError: "地图脚本加载失败。",
+  mapTimeout: "地图服务响应超时。",
+  mapSdkError: "地图暂时不可用。",
+  mapAttribution: "天地图",
   searchPlaces: "搜索地点",
   kindLabel: "地点类型",
   kindAll: "全部类型",
