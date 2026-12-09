@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import re
 from datetime import date
 
 os.environ.setdefault(
@@ -131,15 +132,62 @@ def test_detail_query_reuses_public_predicate_and_stable_id(client_and_session):
     assert "notes.published_at <= CURRENT_DATE" in sql
 
 
-@pytest.mark.parametrize("note_id", ["private-note", "missing-note"])
-def test_private_and_missing_notes_share_the_same_404(client_and_session, note_id):
-    client, session = client_and_session
-    session.execute_results = [_Rows(scalars_values=[])]
+class _PublicFilteringSession(_FakeSession):
+    """模拟数据库：只有同时携带完整公开谓词时才过滤私有行。
 
-    response = client.get(f"/api/notes/{note_id}")
+    若端点删掉/改坏公开谓词，私有笔记会被返回，测试随即失败；
+    这弥补了“空结果 fake 永远 404、无法发现泄露”的空转问题。
+    """
+
+    PUBLIC_FRAGMENTS = (
+        "notes.visibility = 'public'",
+        "notes.state = 'reviewed'",
+        "notes.published_at IS NOT NULL",
+        "notes.published_at <= CURRENT_DATE",
+    )
+
+    def __init__(self, notes):
+        super().__init__()
+        self.notes = notes
+
+    def execute(self, statement):
+        self.statements.append(statement)
+        sql = _sql(statement)
+        match = re.search(r"notes\.id = '([^']+)'", sql)
+        note = self.notes.get(match.group(1)) if match else None
+        if note is None:
+            return _Rows(scalars_values=[])
+        # 谓词缺失：模拟真实数据库会返回该行（包含私有内容）。
+        if not all(fragment in sql for fragment in self.PUBLIC_FRAGMENTS):
+            return _Rows(scalars_values=[note])
+        public = (
+            note.visibility == "public"
+            and note.state == "reviewed"
+            and note.published_at is not None
+            and note.published_at <= date.today()
+        )
+        return _Rows(scalars_values=[note] if public else [])
+
+
+@pytest.mark.parametrize("note_id", ["private-note", "missing-note"])
+def test_private_and_missing_notes_share_the_same_404(note_id):
+    private_note = _note("private-note", visibility="private")
+    private_note.zh = "私有正文不得泄露"
+    session = _PublicFilteringSession({"private-note": private_note})
+
+    def override_session():
+        yield session
+
+    app.dependency_overrides[get_session] = override_session
+    try:
+        with TestClient(app) as test_client:
+            response = test_client.get(f"/api/notes/{note_id}")
+    finally:
+        app.dependency_overrides.clear()
 
     assert response.status_code == 404
     assert response.json() == {"detail": "note not found"}
+    assert "私有正文不得泄露" not in response.text
 
 
 def test_public_note_with_only_chinese_body_is_valid(client_and_session):

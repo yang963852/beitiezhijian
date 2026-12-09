@@ -140,6 +140,9 @@ function lifeYear(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value !== 0 ? value : null;
 }
 
+/** 中文纪年原文（如“元丰五年”“约 1012”）；英文界面下优先用结构化年份。 */
+const CJK_TEXT = /[㐀-鿿豈-﫿]/;
+
 /** 单侧生卒估计；无法构造时回退到 raw，再否则返回 null。 */
 function lifeEstimateText(
   estimate: LifeDateEstimateValue | null | undefined,
@@ -147,8 +150,9 @@ function lifeEstimateText(
 ): string | null {
   if (!estimate) return null;
   const raw = nonEmptyString(estimate.raw);
-  // 与作品年代一致：raw 是原始纪年锚点，存在时优先展示（如“元丰五年”）。
-  if (raw) return raw;
+  // 中文界面 raw 优先；英文界面若 raw 是中文且存在结构化年份，
+  // 改用本地化年份，避免出现 “b. 约 1012” 这类混排。
+  if (raw && (locale === "zh" || !CJK_TEXT.test(raw))) return raw;
   const year = lifeYear(estimate.year);
   const endYear = lifeYear(estimate.end_year);
 

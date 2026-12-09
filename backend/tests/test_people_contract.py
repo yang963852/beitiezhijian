@@ -317,6 +317,8 @@ def test_person_search_filter_matches_names_and_aliases_only():
 
 def test_person_scope_condition_requires_explicit_writer_roles():
     sql = _sql(select(Person.id).where(_person_scope_condition()))
+    assert "EXISTS (SELECT" in sql
+    assert "NOT EXISTS" not in sql
     assert "attributions.role IN" in sql
     assert "author-and-calligrapher" in sql
     assert "calligrapher" in sql

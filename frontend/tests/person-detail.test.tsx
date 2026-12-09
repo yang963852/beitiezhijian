@@ -244,7 +244,7 @@ describe("PersonDetailPage", () => {
     renderPage("en");
 
     expect(await screen.findByRole("heading", { name: "Cai Xiang" })).toBeInTheDocument();
-    expect(screen.getByText("b. 约 1012; d. 1067")).toBeInTheDocument();
+    expect(screen.getByText("b. c. 1012; d. 1067")).toBeInTheDocument();
     expect(screen.getByText("Works with primary attribution")).toBeInTheDocument();
     expect(screen.getByText("Other associations")).toBeInTheDocument();
     expect(screen.getByText("Northern Song")).toBeInTheDocument();

@@ -14,7 +14,7 @@
 | `npm run lint` | 0 | 通过 |
 | `npm run format:check` | 0 | 通过 |
 | `npm test` | 0 | 44 个测试文件、375 项全部通过 |
-| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.96 kB（gzip 38.28 kB），`NotesPage` chunk 2.88 kB（gzip 1.37 kB） |
+| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.96 kB（gzip 38.28 kB），`NotesPage` chunk 2.88 kB（gzip 1.36 kB） |
 
 后端（`backend/.venv`，`DATABASE_URL` 指向不可达地址以确认跳过路径）：
 
@@ -36,7 +36,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 - `GET /api/people` 新增 `q`、`dynasty`、`scope=all|calligrapher`、`page`、`limit`；不传 `page` 保持裸数组，传 `page` 返回 `PersonPage` 信封。
 - `PersonSummary` 新增 `calligrapher_state`、`roles`、`attributed_work_count`、`attributed_object_count`、`works_preview`；`PersonDetail` 新增 `sources`、`work_links`、`object_links`，保留旧 `works`/`objects`。
 - 列表按“朝代 `sort_order` → `title_zh` → `Person.id`”排序，未知朝代排最后；署名与作品预览各一次批量查询，无逐卡详情请求。
-- 证据：`backend/tests/test_people_contract.py`（23 项：P1–P9 状态向量、角色排序、预览选择、响应形态、scope/dynasty SQL 接线）、`frontend/tests/people-query.test.tsx`（3 项）。
+- 证据：`backend/tests/test_people_contract.py`（23 项：P1–P9 状态向量、角色排序、预览选择、响应形态、scope EXISTS 方向/dynasty SQL 接线）、`frontend/tests/people-query.test.tsx`（3 项）。
 - 未验证：真实库的角色/确定度分布、collation、别名检索、分页稳定性与 N+1；T30 真实语料检索仍未验证。
 
 ### T58 补充书家生卒与历史信息
@@ -57,7 +57,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T60 书家详情完善
 
-- 姓名按界面语言显示；生卒按 `life_dates` 展示确年/约年/区间/单侧/公元前，raw 原始纪年优先，两侧用“生/卒”分开标注以避免区间歧义；缺失或**人物级来源为空**时显示“生卒待考”（缺来源不呈现确定结论）；简介按当前语言优先；草稿人物显示“草稿”而非“编辑按语”。
+- 姓名按界面语言显示；生卒按 `life_dates` 展示确年/约年/区间/单侧/公元前，中文界面 raw 原始纪年优先、英文界面在 raw 为中文且有结构化年份时改用本地化年份，两侧用“生/卒”分开标注以避免区间歧义；缺失或**人物级来源为空**时显示“生卒待考”（缺来源不呈现确定结论）；简介按当前语言优先；草稿人物显示“草稿”而非“编辑按语”。
 - `work_links` 分为“主要署名作品”与“其他关联”，复用 `WorkCard`；同一作品多角色合并，均显示角色/确定度；不写“代表作”。
 - `object_links` 单独展示实物类型、存世、馆藏与角色；人物级来源按安全 URL 规则渲染；朝代链接到 `/chronology?dynasty=...`；返回 `/persons`。
 - 证据：`frontend/tests/person-detail.test.tsx`（6 项）、`tests/dates.test.ts` 中生卒格式测试。
@@ -85,7 +85,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 - `GET /api/notes/{note_id}` 复用同一公开谓词，只返回 `id/title_zh/title_en/published_at/zh/en`。
 - 私有、草稿、无日期、未来日期与不存在统一 404 `note not found`，不泄露标题、日期或存在性。
 - 两种正文均可为空，由前端区分“暂无正文”和“缺译”。
-- 证据：`backend/tests/test_note_detail_contract.py`（7 项）。
+- 证据：`backend/tests/test_note_detail_contract.py`（7 项）；私有/缺失 404 使用“谓词感知”fake，删除或改坏公开谓词会返回私有行并使测试失败。
 - 未验证：真实库上的统一 404 与正文读取。
 
 ### T64 个人笔记列表页面
@@ -98,7 +98,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T65 Markdown 笔记阅读页面
 
-- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.96 kB / 38.28 kB gzip，列表 chunk 2.88 kB / 1.37 kB gzip。
+- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.96 kB / 38.28 kB gzip，列表 chunk 2.88 kB / 1.36 kB gzip。
 - 安全边界：`skipHtml` 丢弃原始 HTML；不引入 `rehype-raw`；链接仅允许 http/https、同源根路径、页内 fragment；图片仅允许 https 与同源根路径，统一 `loading=lazy`、`decoding=async`、`referrerPolicy=no-referrer`；外链统一 `target=_blank` + `rel=noopener noreferrer` 并带 `↗` 外链标记；正文标题整体降一级，缺译提示在正文之前；渲染异常回退转义纯文本，正文变化时重建错误边界。图片许可与来源仍由编辑核实，代码不建立 host allowlist（按批准策略允许 https 图片）。
 - 缺译与空正文使用不同文案；统一 404 复用详情页。
 - 证据：`frontend/tests/note-detail.test.tsx`（12 项，含 T17 §5.7 XSS/危险协议/图片向量、长链接与宽图渲染）。

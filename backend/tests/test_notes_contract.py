@@ -226,6 +226,7 @@ def test_stats_notes_counts_only_public_rows(client_and_session):
     assert "notes.visibility = 'public'" in notes_sql
     assert "notes.state = 'reviewed'" in notes_sql
     assert "notes.published_at IS NOT NULL" in notes_sql
+    assert "notes.published_at <= CURRENT_DATE" in notes_sql
 
 
 # ── 响应模型 ────────────────────────────────────────────────────────────

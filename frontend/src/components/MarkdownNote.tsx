@@ -6,7 +6,8 @@
  * - 链接只允许 http/https、同源根相对路径与页内 #fragment；
  * - 图片只允许 https 与同源根相对路径（同源 http 仅用于本地开发）；
  * - 外链统一加 target=_blank + rel=noopener noreferrer，作者不能注入；
- * - 图片统一 lazy/async 与响应式宽度；渲染异常回退为转义纯文本。
+ * - 图片统一 lazy/async 与响应式宽度；许可与来源由编辑核实，代码不判断版权；
+ * - 渲染异常回退为转义纯文本。
  *
  * 本组件只在 /notes/:id 页面（懒加载 chunk）中使用，列表页不会加载
  * react-markdown。

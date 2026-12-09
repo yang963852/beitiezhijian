@@ -180,16 +180,13 @@ describe("formatPersonLifeDates", () => {
     ).toBe("生 约 1012");
   });
 
-  it("prefers the original raw wording when structured years also exist", () => {
-    expect(
-      formatPersonLifeDates(
-        {
-          birth: { kind: "certain", year: 1082, raw: "元丰五年" },
-          death: { kind: "certain", year: 1101 },
-        },
-        "zh"
-      )
-    ).toBe("生 元丰五年；卒 1101 年");
+  it("prefers the original raw wording in Chinese but localizes it in English", () => {
+    const dates = {
+      birth: { kind: "certain" as const, year: 1082, raw: "元丰五年" },
+      death: { kind: "certain" as const, year: 1101 },
+    };
+    expect(formatPersonLifeDates(dates, "zh")).toBe("生 元丰五年；卒 1101 年");
+    expect(formatPersonLifeDates(dates, "en")).toBe("b. 1082; d. 1101");
   });
 });
 
