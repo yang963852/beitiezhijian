@@ -122,6 +122,72 @@ function rangeText(info: CompositionDateInfo, locale: Locale): string {
   return text.unknown;
 }
 
+/* ── 人物生卒信息（T58 / T60） ─────────────────────────────────────── */
+
+export interface LifeDateEstimateValue {
+  kind: "certain" | "approximate" | "range" | "unknown";
+  year?: number | null;
+  end_year?: number | null;
+  raw?: string | null;
+}
+
+export interface PersonLifeDatesValue {
+  birth?: LifeDateEstimateValue | null;
+  death?: LifeDateEstimateValue | null;
+}
+
+function lifeYear(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value !== 0 ? value : null;
+}
+
+/** 单侧生卒估计；无法构造时回退到 raw，再否则返回 null。 */
+function lifeEstimateText(
+  estimate: LifeDateEstimateValue | null | undefined,
+  locale: Locale
+): string | null {
+  if (!estimate) return null;
+  const raw = nonEmptyString(estimate.raw);
+  const year = lifeYear(estimate.year);
+  const endYear = lifeYear(estimate.end_year);
+
+  if (estimate.kind === "certain" && year !== null) return yearText(year, locale);
+  if (estimate.kind === "approximate" && year !== null) {
+    return `${locale === "zh" ? "约 " : "c. "}${yearText(year, locale)}`;
+  }
+  if (estimate.kind === "range") {
+    if (year !== null && endYear !== null) {
+      return `${yearText(year, locale)}–${yearText(endYear, locale)}`;
+    }
+    if (year !== null) {
+      return locale === "zh" ? `${yearText(year, locale)} 之后` : `after ${yearText(year, locale)}`;
+    }
+    if (endYear !== null) {
+      return locale === "zh"
+        ? `${yearText(endYear, locale)} 之前`
+        : `before ${yearText(endYear, locale)}`;
+    }
+  }
+  return raw;
+}
+
+/**
+ * 人物生卒主文案：两侧齐全显示区间，只有一侧时明确“生/卒”，
+ * 结构化信息缺失时显示“生卒待考”，绝不从简介或朝代起止年推断。
+ */
+export function formatPersonLifeDates(
+  lifeDates: PersonLifeDatesValue | null | undefined,
+  locale: Locale
+): string {
+  const unknown = locale === "zh" ? "生卒待考" : "Life dates unknown";
+  if (!lifeDates) return unknown;
+  const birth = lifeEstimateText(lifeDates.birth, locale);
+  const death = lifeEstimateText(lifeDates.death, locale);
+  if (birth && death) return `${birth}–${death}`;
+  if (birth) return locale === "zh" ? `生 ${birth}` : `b. ${birth}`;
+  if (death) return locale === "zh" ? `卒 ${death}` : `d. ${death}`;
+  return unknown;
+}
+
 const APPROXIMATE_PATTERN = /约|大約|大约|circa|\bca\.?|\bc\.\s|approx/i;
 // 区间连接符必须处于两个数字之间，避免把“至元”等年号误当区间表达。
 const RANGE_PATTERN = /\d.{0,12}[-–—~～至到].{0,12}\d|before|after/i;

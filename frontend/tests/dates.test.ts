@@ -8,6 +8,7 @@ import {
   describeCompositionDate,
   formatCompositionDate,
   formatCompositionDateDetail,
+  formatPersonLifeDates,
 } from "../src/lib/dates";
 
 describe("describeCompositionDate", () => {
@@ -118,6 +119,53 @@ describe("formatCompositionDate", () => {
         "zh"
       )
     ).toBe("至元（185 年–189 年）");
+  });
+});
+
+describe("formatPersonLifeDates", () => {
+  it("shows unknown when the block or both sides are missing", () => {
+    expect(formatPersonLifeDates(null, "zh")).toBe("生卒待考");
+    expect(formatPersonLifeDates({}, "en")).toBe("Life dates unknown");
+    expect(
+      formatPersonLifeDates({ birth: { kind: "unknown", raw: "生年待考" }, death: null }, "zh")
+    ).toBe("生 生年待考");
+  });
+
+  it("formats certain, approximate and range estimates", () => {
+    expect(
+      formatPersonLifeDates(
+        { birth: { kind: "certain", year: 1012 }, death: { kind: "certain", year: 1067 } },
+        "zh"
+      )
+    ).toBe("1012 年–1067 年");
+    expect(
+      formatPersonLifeDates(
+        {
+          birth: { kind: "approximate", year: 1012 },
+          death: { kind: "range", year: 1060, end_year: 1067 },
+        },
+        "en"
+      )
+    ).toBe("c. 1012–1060–1067");
+  });
+
+  it("marks one-sided estimates and BCE years without a negative sign", () => {
+    expect(formatPersonLifeDates({ birth: { kind: "approximate", year: 1012 } }, "zh")).toBe(
+      "生 约 1012 年"
+    );
+    expect(formatPersonLifeDates({ death: { kind: "certain", year: 1067 } }, "en")).toBe("d. 1067");
+    expect(formatPersonLifeDates({ birth: { kind: "certain", year: -221 } }, "en")).toBe(
+      "b. 221 BCE"
+    );
+  });
+
+  it("falls back to raw when structured years are absent", () => {
+    expect(
+      formatPersonLifeDates(
+        { birth: { kind: "range", year: null, end_year: null, raw: "约 1012" } },
+        "zh"
+      )
+    ).toBe("生 约 1012");
   });
 });
 

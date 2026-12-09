@@ -174,9 +174,15 @@ export interface Strings {
   noPeople: string;
 
   personTitle: string;
+  personRecordTitle: string;
   personDynastyLabel: string;
   personAliasLabel: string;
   personBioLabel: string;
+  personLifeLabel: string;
+  personRolesLabel: string;
+  personPrimaryWorksLabel: string;
+  personOtherWorksLabel: string;
+  personWorksEmpty: string;
   personWorksLabel: string;
   personObjectsLabel: string;
   periodUnknownLabel: string;
@@ -352,9 +358,15 @@ export const zhStrings: Strings = {
   noPeople: "没有符合条件的书家。",
 
   personTitle: "书家",
+  personRecordTitle: "人物",
   personDynastyLabel: "所属时代",
   personAliasLabel: "别号",
   personBioLabel: "简介",
+  personLifeLabel: "生卒",
+  personRolesLabel: "署名角色",
+  personPrimaryWorksLabel: "主要署名作品",
+  personOtherWorksLabel: "其他关联",
+  personWorksEmpty: "暂无作品记录。",
   personWorksLabel: "署名的作品",
   personObjectsLabel: "署名的实物",
   periodUnknownLabel: "时代待考",
