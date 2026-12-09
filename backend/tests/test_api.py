@@ -156,20 +156,30 @@ def test_person_detail():
 
 
 def _first_english(records: list[dict], field: str) -> tuple[dict, str]:
-    """返回第一条具有非空英文字段的记录；没有则跳过而不是伪装通过。"""
+    """返回第一条具有非空英文字段的记录。
+
+    字段缺失说明响应契约回归，应失败；字段存在但全为空才跳过（语料缺英译）。
+    """
+    if not records:
+        pytest.skip("corpus empty")
+    if field not in records[0]:
+        pytest.fail(f"response contract no longer exposes {field}")
     for record in records:
         value = record.get(field)
         if isinstance(value, str) and value.strip():
             return record, value
-    pytest.skip(f"corpus has no {field} to test English search")
+    pytest.skip(f"corpus has no non-empty {field} to test English search")
 
 
 def test_search_works_by_english_title():
     work = client.get("/api/works/cao-quan-bei").json()
     assert work["title_en"]
+    unfiltered = client.get("/api/works").json()
     res = client.get("/api/works", params={"q": work["title_en"]})
     assert res.status_code == 200
-    assert any(w["id"] == "cao-quan-bei" for w in res.json())
+    hits = res.json()
+    assert any(w["id"] == "cao-quan-bei" for w in hits)
+    assert len(hits) < len(unfiltered)
 
 
 def test_search_objects_by_english_title():
@@ -177,7 +187,9 @@ def test_search_objects_by_english_title():
     record, value = _first_english(records, "title_en")
     res = client.get("/api/objects", params={"q": value})
     assert res.status_code == 200
-    assert any(o["id"] == record["id"] for o in res.json())
+    hits = res.json()
+    assert any(o["id"] == record["id"] for o in hits)
+    assert len(hits) < len(records)
 
 
 def test_search_places_by_english_name():
@@ -185,7 +197,9 @@ def test_search_places_by_english_name():
     record, value = _first_english(records, "name_en")
     res = client.get("/api/places", params={"q": value})
     assert res.status_code == 200
-    assert any(p["id"] == record["id"] for p in res.json())
+    hits = res.json()
+    assert any(p["id"] == record["id"] for p in hits)
+    assert len(hits) < len(records)
 
 
 def test_search_people_by_english_name():
@@ -193,4 +207,6 @@ def test_search_people_by_english_name():
     record, value = _first_english(records, "title_en")
     res = client.get("/api/people", params={"q": value})
     assert res.status_code == 200
-    assert any(p["id"] == record["id"] for p in res.json())
+    hits = res.json()
+    assert any(p["id"] == record["id"] for p in hits)
+    assert len(hits) < len(records)

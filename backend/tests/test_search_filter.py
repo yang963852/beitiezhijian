@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import os
 
-# app.config 在导入 app.main 时要求 DATABASE_URL；显式占位，避免裸环境收集失败。
+# app.config 在导入 app.main 时要求 DATABASE_URL。这里的占位仅用于单独运行
+# 本文件（pytest tests/test_search_filter.py）；完整套件仍应在命令或 backend/.env
+# 中显式提供 DATABASE_URL，否则 tests/test_api.py 会在收集阶段因缺少配置而报错。
 # 该地址不可达，但本文件所有测试都通过依赖覆盖/SQLite 完成，不访问数据库。
 os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg://test:test@127.0.0.1:1/test"
@@ -100,6 +102,8 @@ def test_no_match_returns_empty(search_engine):
 def test_percent_wildcard_keeps_existing_semantics(search_engine):
     # T30 不改变匹配语义：% 仍是 LIKE 通配符，不转义、不抛错。
     assert _matching_ids(search_engine, "%") == [1, 2, 3]
+    # _ 匹配任意单个字符；三条标题都非空，因此全部命中。
+    assert _matching_ids(search_engine, "_") == [1, 2, 3]
 
 
 def test_compiled_filter_targets_both_work_columns():
@@ -182,6 +186,8 @@ def test_endpoint_wires_both_language_columns(
     assert f"{column_zh} ILIKE" in sql
     assert f"{column_en} ILIKE" in sql
     assert sql.count("ILIKE") == 2
+    # 模式必须来自请求的 q，而不是空串/常量。
+    assert "%Cao%" in sql
 
 
 @pytest.mark.parametrize(
