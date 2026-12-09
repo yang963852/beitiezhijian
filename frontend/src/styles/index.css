@@ -136,7 +136,9 @@ body {
   padding: 0 0.1rem;
   border-bottom: 2px solid transparent;
   color: var(--color-ink-3);
-  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", serif;
+  font-family:
+    "Source Han Serif SC", "Source Han Serif CN", "Noto Serif CJK SC", "Noto Serif SC", "Songti SC",
+    "STSong", "SimSun", serif;
   font-size: 0.98rem;
   font-weight: 500;
   letter-spacing: 0.1em;

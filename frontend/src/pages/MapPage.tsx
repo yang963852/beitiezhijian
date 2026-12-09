@@ -121,7 +121,7 @@ export function MapPage() {
                 {p.province && <p className="mt-1 text-xs text-ink-3 font-kai">{p.province}</p>}
                 <Link
                   to={`/places/${p.id}`}
-                  className="block mt-2 text-accent font-kai text-[13px] hover:underline"
+                  className="block mt-2 text-accent-strong font-kai text-[13px] hover:underline"
                 >
                   {t.explorePlace} →
                 </Link>

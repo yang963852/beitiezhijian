@@ -26,7 +26,7 @@ export function Button({
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const base =
     "inline-flex items-center justify-center gap-1.5 min-h-[34px] px-[15px] " +
-    "rounded-sm border font-medium text-[13.5px] cursor-pointer " +
+    "rounded-md border font-medium text-[13.5px] cursor-pointer " +
     "transition-all duration-150 ease-[cubic-bezier(0.22,0.61,0.24,1)] " +
     "active:translate-y-[0.5px] disabled:opacity-50 disabled:pointer-events-none";
   const variants = {
@@ -52,7 +52,7 @@ export function LinkButton({
 }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`block m-0 p-0 border-0 bg-none text-accent font-inherit text-[13.5px] text-left cursor-pointer hover:underline hover:underline-offset-2 ${className}`}
+      className={`block m-0 p-0 border-0 bg-none text-accent text-[13.5px] text-left cursor-pointer hover:underline hover:underline-offset-2 ${className}`}
       {...props}
     >
       {children}
@@ -185,7 +185,7 @@ export function Section({
 /** .fact — 详情页事实行（书体 / 尺寸 / 朝代 …） */
 export function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(5em,30%)_minmax(0,1fr)] gap-1em py-[0.55em] border-b border-line-soft min-w-0 last:border-b-0">
+    <div className="grid grid-cols-[minmax(5em,30%)_minmax(0,1fr)] gap-[1em] py-[0.55em] border-b border-line-soft min-w-0 last:border-b-0">
       <dt className="m-0 text-ink-4 text-[11.5px] tracking-[0.02em]">{term}</dt>
       <dd className="mt-[3px] text-ink text-[14.5px] leading-[1.5]">{children}</dd>
     </div>
