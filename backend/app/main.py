@@ -55,23 +55,19 @@ from .schemas import (
     Attribution as AttributionSchema,
 )
 from .schemas import (
+    AttributionRef,
     Claim as ClaimSchema,
-)
-from .schemas import (
     ChronologyBlock,
-)
-from .schemas import (
     Dynasty as DynastySchema,
-)
-from .schemas import (
     Media as MediaSchema,
-)
-from .schemas import (
     ObjectDetail,
     ObjectRelationship as RelSchema,
     ObjectSummary,
     PersonDetail,
+    PersonObjectLink,
+    PersonPage,
     PersonSummary,
+    PersonWorkLink,
     PlaceDetail,
     PlaceSummary,
     ProvenanceEvent as EventSchema,
@@ -80,6 +76,7 @@ from .schemas import (
     Stats,
     WorkDetail,
     WorkPage,
+    WorkPreview,
     WorkSummary,
 )
 
@@ -664,6 +661,359 @@ def _work_place_condition(place_id: str):
     )
 
 
+# ================================================================ 人物契约辅助
+# T16 §2–§5：书家范围、角色/确定度分类与批量关联查询。
+# 派生字段只在下面这些函数中计算，列表与详情共用同一套规则，避免漂移。
+
+_EXPLICIT_WRITER_ROLES = ("author-and-calligrapher", "calligrapher")
+_PRIMARY_CERTAINTIES = ("documented", "approximate")
+_PERSON_ROLE_ORDER = (
+    "author-and-calligrapher",
+    "calligrapher",
+    "copyist",
+    "title-writer",
+    "colophon-author",
+    "author",
+    "engraver",
+    "compiler",
+    "sponsor",
+    "unknown",
+)
+_PERSON_ROLE_RANK = {role: index for index, role in enumerate(_PERSON_ROLE_ORDER)}
+_CERTAINTY_RANK = {"documented": 0, "approximate": 1, "disputed": 2, "unknown": 3}
+
+
+def _person_search_filter(q: str):
+    """T16 §3.1：姓名关键词匹配中文名、英文名与别名，不搜索简介/笔记。
+
+    别名是 ARRAY(Text)，先拼成文本再匹配；空数组得到空串，不产生命中。
+    """
+    aliases_text = func.array_to_string(Person.aliases, " ")
+    return or_(
+        Person.title_zh.ilike(f"%{q}%"),
+        Person.title_en.ilike(f"%{q}%"),
+        aliases_text.ilike(f"%{q}%"),
+    )
+
+
+def _person_scope_condition():
+    """T16 §2.4：calligrapher 范围只要求至少一条显式书写者署名。
+
+    争议/待考署名也保留在范围内，由 calligrapher_state 区分；related/none
+    仍可通过 scope=all 访问。
+    """
+    return exists(
+        select(Attribution.id)
+        .where(
+            Attribution.person_id == Person.id,
+            Attribution.role.in_(_EXPLICIT_WRITER_ROLES),
+        )
+        .correlate(Person)
+    )
+
+
+def _person_order():
+    """T16 §3.3：朝代 sort_order → 中文名 → Person.id，未知朝代排最后。"""
+    return (
+        Dynasty.sort_order.asc().nulls_last(),
+        Person.title_zh.asc(),
+        Person.id.asc(),
+    )
+
+
+def _role_rank(role: str) -> int:
+    """已知角色按 T16 §6.1 顺序；未识别角色原样保留并排在最后。"""
+    return _PERSON_ROLE_RANK.get(role, len(_PERSON_ROLE_ORDER))
+
+
+def _certainty_rank(certainty: str) -> int:
+    """未识别确定度按 unknown 参与排序/分类（T16 §6.2），不冒充 documented。"""
+    return _CERTAINTY_RANK.get(certainty, _CERTAINTY_RANK["unknown"])
+
+
+def _attribution_priority(attribution: Attribution) -> int:
+    """署名强度分组：主要书写者 → 争议书写者 → 其它角色（T16 §4.2）。"""
+    if attribution.role in _EXPLICIT_WRITER_ROLES:
+        return 0 if attribution.certainty in _PRIMARY_CERTAINTIES else 1
+    return 2
+
+
+def _attribution_sort_key(attribution: Attribution, owner_id: str):
+    """同一作品/实物内的署名强弱次序；owner_id 只用于稳定兜底。"""
+    return (
+        _attribution_priority(attribution),
+        _certainty_rank(attribution.certainty),
+        _role_rank(attribution.role),
+        owner_id,
+        int(attribution.id or 0),
+    )
+
+
+def _group_person_attributions(
+    attributions: Sequence[Attribution],
+) -> tuple[dict[str, list[Attribution]], dict[str, list[Attribution]]]:
+    """按作品/实物 ID 分组；同一对象的多条署名全部保留（T16 §5.4）。"""
+    works: dict[str, list[Attribution]] = {}
+    objects: dict[str, list[Attribution]] = {}
+    for attribution in attributions:
+        if attribution.owner_type == "work" and attribution.work_id:
+            works.setdefault(attribution.work_id, []).append(attribution)
+        elif attribution.owner_type == "object" and attribution.object_id:
+            objects.setdefault(attribution.object_id, []).append(attribution)
+    return works, objects
+
+
+def _calligrapher_state(attributions: Sequence[Attribution]) -> str:
+    """T16 §2.3 的五档判定；顺序不可调换。"""
+    writers = [
+        attribution
+        for attribution in attributions
+        if attribution.role in _EXPLICIT_WRITER_ROLES
+    ]
+    if writers:
+        certainties = {attribution.certainty for attribution in writers}
+        if "documented" in certainties:
+            return "documented"
+        if "approximate" in certainties:
+            return "approximate"
+        return "disputed"
+    return "related" if attributions else "none"
+
+
+def _ordered_roles(attributions: Sequence[Attribution]) -> list[str]:
+    """去重后的原始角色值，按 T16 §6.1 顺序；未知角色排在最后。"""
+    roles = {attribution.role for attribution in attributions}
+    return sorted(roles, key=lambda role: (_role_rank(role), role))
+
+
+def _is_primary_attribution(attributions: Sequence[Attribution]) -> bool:
+    """T16 §5.3：至少一条有据/大致的显式书写者署名。"""
+    return any(
+        attribution.role in _EXPLICIT_WRITER_ROLES
+        and attribution.certainty in _PRIMARY_CERTAINTIES
+        for attribution in attributions
+    )
+
+
+def _strongest_attribution(
+    attributions: Sequence[Attribution], owner_id: str
+) -> Attribution:
+    """同一作品/实物内选“最强”一条，用于卡片预览展示。"""
+    return min(attributions, key=lambda a: _attribution_sort_key(a, owner_id))
+
+
+def _ordered_link_ids(
+    link_map: dict[str, list[Attribution]],
+) -> list[str]:
+    """T16 §5.4：主要署名在前，同组按作品/实物 ID 升序。"""
+    return sorted(
+        link_map,
+        key=lambda owner_id: (
+            0 if _is_primary_attribution(link_map[owner_id]) else 1,
+            owner_id,
+        ),
+    )
+
+
+def _work_previews(
+    work_map: dict[str, list[Attribution]],
+    works_by_id: dict[str, Work],
+    limit: int = 3,
+) -> list[WorkPreview]:
+    """T16 §4.2：按署名强弱取最多三条作品预览，不是代表作。"""
+    ordered = sorted(
+        work_map,
+        key=lambda work_id: _attribution_sort_key(
+            _strongest_attribution(work_map[work_id], work_id), work_id
+        ),
+    )
+    previews: list[WorkPreview] = []
+    for work_id in ordered[:limit]:
+        work = works_by_id.get(work_id)
+        if work is None:
+            continue
+        strongest = _strongest_attribution(work_map[work_id], work_id)
+        previews.append(
+            WorkPreview(
+                id=work.id,
+                title_zh=work.title_zh,
+                title_en=work.title_en,
+                role=strongest.role,
+                certainty=strongest.certainty,
+            )
+        )
+    return previews
+
+
+def _attribution_ref(attribution: Attribution) -> AttributionRef:
+    """把 ORM 署名转换为人物详情使用的展示引用。"""
+    return AttributionRef(
+        role=attribution.role,
+        certainty=attribution.certainty,
+        name_zh=attribution.name_zh,
+        name_en=attribution.name_en,
+        note_zh=attribution.note_zh,
+        note_en=attribution.note_en,
+    )
+
+
+def _person_summaries(
+    session: Session, people: Sequence[Person]
+) -> list[PersonSummary]:
+    """批量构建人物摘要（T16 §4）：署名与作品预览各一次查询，无 N+1。"""
+    person_list = list(people)
+    if not person_list:
+        return []
+    person_ids = [person.id for person in person_list]
+
+    attribution_rows = (
+        session.execute(
+            select(Attribution)
+            .where(Attribution.person_id.in_(person_ids))
+            .order_by(Attribution.person_id, Attribution.id)
+        )
+        .scalars()
+        .all()
+    )
+    attributed_by_person: dict[str, list[Attribution]] = {}
+    for attribution in attribution_rows:
+        if attribution.person_id:
+            attributed_by_person.setdefault(attribution.person_id, []).append(attribution)
+
+    work_maps: dict[str, dict[str, list[Attribution]]] = {}
+    object_maps: dict[str, dict[str, list[Attribution]]] = {}
+    preview_ids: set[str] = set()
+    for person in person_list:
+        work_map, object_map = _group_person_attributions(
+            attributed_by_person.get(person.id, [])
+        )
+        work_maps[person.id] = work_map
+        object_maps[person.id] = object_map
+        # 预览只取最强的三条，避免把整页人物的全部作品都加载进来。
+        ordered = sorted(
+            work_map,
+            key=lambda work_id: _attribution_sort_key(
+                _strongest_attribution(work_map[work_id], work_id), work_id
+            ),
+        )
+        preview_ids.update(ordered[:3])
+
+    works_by_id: dict[str, Work] = {}
+    if preview_ids:
+        works_by_id = {
+            work.id: work
+            for work in session.execute(
+                select(Work).where(Work.id.in_(sorted(preview_ids)))
+            )
+            .scalars()
+            .all()
+        }
+
+    summaries: list[PersonSummary] = []
+    for person in person_list:
+        summary = PersonSummary.model_validate(person)
+        attributions = attributed_by_person.get(person.id, [])
+        work_map = work_maps[person.id]
+        object_map = object_maps[person.id]
+        summary.calligrapher_state = _calligrapher_state(attributions)
+        summary.roles = _ordered_roles(attributions)
+        summary.attributed_work_count = len(work_map)
+        summary.attributed_object_count = len(object_map)
+        summary.works_preview = _work_previews(work_map, works_by_id)
+        summaries.append(summary)
+    return summaries
+
+
+def _person_detail(session: Session, person: Person) -> PersonDetail:
+    """构建人物详情（T16 §5）：兼容字段与结构化关联共用同一去重结果。"""
+    detail = PersonDetail.model_validate(person)
+    attributions = (
+        session.execute(
+            select(Attribution)
+            .where(Attribution.person_id == person.id)
+            .order_by(Attribution.id)
+        )
+        .scalars()
+        .all()
+    )
+    work_map, object_map = _group_person_attributions(attributions)
+    work_ids = _ordered_link_ids(work_map)
+    object_ids = _ordered_link_ids(object_map)
+
+    works_by_id: dict[str, Work] = {}
+    work_summaries: dict[str, WorkSummary] = {}
+    if work_ids:
+        works_by_id = {
+            work.id: work
+            for work in session.execute(
+                select(Work).where(Work.id.in_(work_ids))
+            )
+            .scalars()
+            .all()
+        }
+        ordered_works = [works_by_id[work_id] for work_id in work_ids if work_id in works_by_id]
+        work_summaries = {
+            summary.id: summary for summary in _work_summaries(session, ordered_works)
+        }
+
+    objects_by_id: dict[str, DbObject] = {}
+    if object_ids:
+        objects_by_id = {
+            obj.id: obj
+            for obj in session.execute(
+                select(DbObject).where(DbObject.id.in_(object_ids))
+            )
+            .scalars()
+            .all()
+        }
+
+    detail.calligrapher_state = _calligrapher_state(attributions)
+    detail.roles = _ordered_roles(attributions)
+    detail.attributed_work_count = len(work_map)
+    detail.attributed_object_count = len(object_map)
+    detail.works_preview = _work_previews(work_map, works_by_id)
+    detail.sources = _sources(session, "person", person.id)
+
+    detail.works = [work_summaries[work_id] for work_id in work_ids if work_id in work_summaries]
+    detail.work_links = [
+        PersonWorkLink(
+            work=work_summaries[work_id],
+            attributions=[
+                _attribution_ref(attribution)
+                for attribution in sorted(
+                    work_map[work_id],
+                    key=lambda a: _attribution_sort_key(a, work_id),
+                )
+            ],
+            primary_attribution=_is_primary_attribution(work_map[work_id]),
+        )
+        for work_id in work_ids
+        if work_id in work_summaries
+    ]
+
+    detail.objects = [
+        ObjectSummary.model_validate(objects_by_id[object_id])
+        for object_id in object_ids
+        if object_id in objects_by_id
+    ]
+    detail.object_links = [
+        PersonObjectLink(
+            object=ObjectSummary.model_validate(objects_by_id[object_id]),
+            attributions=[
+                _attribution_ref(attribution)
+                for attribution in sorted(
+                    object_map[object_id],
+                    key=lambda a: _attribution_sort_key(a, object_id),
+                )
+            ],
+            primary_attribution=_is_primary_attribution(object_map[object_id]),
+        )
+        for object_id in object_ids
+        if object_id in objects_by_id
+    ]
+    return detail
+
+
 # ================================================================ API 端点
 # 所有端点均为 GET，只读操作。通过 Depends(get_session) 自动注入数据库会话。
 
@@ -943,47 +1293,71 @@ def get_source(source_id: str, session: Session = Depends(get_session)):
     return src
 
 
-@app.get("/api/people", response_model=list[PersonSummary])
-def list_people(q: Optional[str] = None, session: Session = Depends(get_session)):
-    """人物列表：书家、学者等，支持关键词搜索。"""
-    stmt = select(Person).order_by(Person.title_zh)
+@app.get("/api/people", response_model=list[PersonSummary] | PersonPage)
+def list_people(
+    q: Optional[str] = None,
+    dynasty: Optional[str] = None,
+    scope: Literal["all", "calligrapher"] = "all",
+    page: Optional[int] = Query(None, ge=1),
+    limit: Optional[int] = Query(None, ge=1, le=500),
+    session: Session = Depends(get_session),
+):
+    """人物列表（T16 §3）：姓名/朝代/书家范围筛选，可选分页。
+
+    - 不传 page：返回裸数组，旧客户端零改动；显式传 limit 时按 limit 截断。
+    - 传 page：返回 {items,total,page,limit} 信封，默认每页 100。
+    - scope=all 保留全部人物（含 related/none）；scope=calligrapher 只收窄
+      到至少一条显式书写者署名的人物，争议署名仍保留。
+    """
+    conditions = []
     if q:
-        stmt = stmt.where(_search_filter(Person.title_zh, Person.title_en, q))
-    return session.execute(stmt).scalars().all()
+        conditions.append(_person_search_filter(q))
+    if dynasty:
+        conditions.append(Person.dynasty_id == dynasty)
+    if scope == "calligrapher":
+        conditions.append(_person_scope_condition())
+
+    # page 与显式 limit 决定截断；两者都不传时保持旧行为（返回全部匹配人物）。
+    effective_limit = limit if limit is not None else (100 if page is not None else None)
+
+    total: int | None = None
+    if page is not None:
+        total = int(
+            session.scalar(
+                select(func.count(Person.id))
+                .select_from(Person)
+                .outerjoin(Dynasty, Dynasty.id == Person.dynasty_id)
+                .where(*conditions)
+            )
+            or 0
+        )
+
+    stmt = (
+        select(Person)
+        .outerjoin(Dynasty, Dynasty.id == Person.dynasty_id)
+        .where(*conditions)
+        .order_by(*_person_order())
+    )
+    if effective_limit is not None:
+        stmt = stmt.limit(effective_limit)
+    if page is not None:
+        stmt = stmt.offset((page - 1) * (effective_limit or 100))
+
+    items = _person_summaries(session, session.execute(stmt).scalars().all())
+    if page is not None:
+        return PersonPage(
+            items=items, total=total or 0, page=page, limit=effective_limit or 100
+        )
+    return items
 
 
 @app.get("/api/people/{person_id}", response_model=PersonDetail)
 def get_person(person_id: str, session: Session = Depends(get_session)):
-    """人物详情：通过 attributions 表反查该人物署名的作品与实物。"""
+    """人物详情（T16 §5）：署名作品/实物、角色、确定度与人物级来源。"""
     person = session.get(Person, person_id)
     if not person:
         raise HTTPException(status_code=404, detail=f"person {person_id} not found")
-    detail = PersonDetail.model_validate(person)
-    # 反查：该人物署名的作品（owner_type='work'）。
-    # 用 EXISTS 去重，避免 SELECT DISTINCT 覆盖 json 列（PostgreSQL 的 json
-    # 类型没有等值运算符，DISTINCT 会直接报错）。同时使用与作品列表一致的
-    # 稳定排序；批量构建摘要，避免每件作品各发统计查询。
-    attributed_works = (
-        session.execute(
-            select(Work)
-            .join(Dynasty, Dynasty.id == Work.dynasty_id)
-            .where(_work_person_condition(person_id))
-            .order_by(*_work_order(None))
-        )
-        .scalars()
-        .all()
-    )
-    detail.works = _work_summaries(session, attributed_works)
-    # 反查：该人物署名的实物（owner_type='object'）
-    detail.objects = [
-        ObjectSummary.model_validate(o)
-        for o in session.execute(
-            select(DbObject).join(Attribution, Attribution.object_id == DbObject.id).where(
-                Attribution.owner_type == "object", Attribution.person_id == person_id
-            )
-        ).scalars().all()
-    ]
-    return detail
+    return _person_detail(session, person)
 
 
 @app.get("/api/stats", response_model=Stats)

@@ -269,22 +269,90 @@ class PlaceDetail(PlaceSummary):
 
 
 # ================================================================ 人物
+class WorkPreview(BaseModel):
+    """人物卡片上的作品预览（T16 §4.1）。
+
+    只表示“该人物在这件作品上有署名”，不是代表作，也不按作品价值排序。
+    """
+
+    id: str
+    title_zh: str
+    title_en: Optional[str] = None
+    role: str
+    certainty: str
+
+
+class AttributionRef(BaseModel):
+    """人物详情中单条署名的展示引用（T16 §5.2）。
+
+    只保留展示所需字段；人物 ID 由所在链接隐含，不重复返回。
+    """
+
+    role: str
+    certainty: str
+    name_zh: str
+    name_en: Optional[str] = None
+    note_zh: Optional[str] = None
+    note_en: Optional[str] = None
+
+
+class PersonWorkLink(BaseModel):
+    """人物—作品关联：同一作品的多条署名合并在一处（T16 §5.2–§5.4）。"""
+
+    work: WorkSummary
+    attributions: list[AttributionRef] = []
+    primary_attribution: bool = False
+
+
+class PersonObjectLink(BaseModel):
+    """人物—实物关联：同一实物的多条署名合并在一处（T16 §5.2–§5.4）。"""
+
+    object: ObjectSummary
+    attributions: list[AttributionRef] = []
+    primary_attribution: bool = False
+
+
 class PersonSummary(Omittable):
-    """人物摘要（列表项）。"""
+    """人物摘要（列表项）。
+
+    calligrapher_state 等派生字段有安全默认值，旧客户端可忽略（T16 §4.1）。
+    """
+
     id: str
     title_zh: str
     title_en: Optional[str] = None
     aliases: list[str] = []
     dynasty_id: Optional[str] = None
     state: str
+    calligrapher_state: Literal[
+        "documented", "approximate", "disputed", "related", "none"
+    ] = "none"
+    roles: list[str] = []
+    attributed_work_count: int = 0
+    attributed_object_count: int = 0
+    works_preview: list[WorkPreview] = []
+
+
+class PersonPage(BaseModel):
+    """人物分页信封（T16 §3.2）：仅在请求带 page 参数时返回。"""
+
+    items: list[PersonSummary] = []
+    total: int
+    page: int
+    limit: int
 
 
 class PersonDetail(PersonSummary):
-    """人物详情：继承 PersonSummary，增加简介、署名作品与实物列表。"""
+    """人物详情：继承 PersonSummary，增加简介、署名作品/实物与来源。"""
+
     zh: Optional[str] = None
     en: Optional[str] = None
+    # 兼容保留：所有关联作品/实物（含争议与其它角色），T60 迁移后再评估删除。
     works: list[WorkSummary] = []
     objects: list[ObjectSummary] = []
+    sources: list[Source] = []
+    work_links: list[PersonWorkLink] = []
+    object_links: list[PersonObjectLink] = []
 
 
 # ================================================================ 统计

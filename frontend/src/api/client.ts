@@ -30,8 +30,13 @@ export type WorkPage = Schema["WorkPage"]; // 作品分页信封（带 page 参�
 export type ObjectSummary = Schema["ObjectSummary"]; // 实物摘要
 export type ObjectDetail = Schema["ObjectDetail"]; // 实物详情
 export type PlaceDetail = Schema["PlaceDetail"]; // 地点详情
+export type WorkPreview = Schema["WorkPreview"]; // 人物卡片作品预览
 export type PersonSummary = Schema["PersonSummary"]; // 人物摘要
+export type PersonPage = Schema["PersonPage"]; // 人物分页信封（带 page 参数时）
 export type PersonDetail = Schema["PersonDetail"]; // 人物详情
+export type PersonWorkLink = Schema["PersonWorkLink"]; // 人物—作品关联
+export type PersonObjectLink = Schema["PersonObjectLink"]; // 人物—实物关联
+export type AttributionRef = Schema["AttributionRef"]; // 人物详情中的署名引用
 
 /** API 错误类：携带 HTTP 状态码和后端返回的 detail 消息 */
 export class ApiError extends Error {
@@ -97,8 +102,9 @@ export const api = {
     fetchJson<PlaceSummary[]>(withQuery("/api/places", params)),
   place: (id: string) => fetchJson<PlaceDetail>(`/api/places/${id}`), // GET /api/places/{id}
   people: (params: Record<string, string | number> = {}) =>
-    // GET /api/people?q=
-    fetchJson<PersonSummary[]>(withQuery("/api/people", params)),
+    // GET /api/people?q=&dynasty=&scope=&page=&limit=
+    // 不传 page 时后端返回裸数组；传 page 时返回 {items,total,page,limit}。
+    fetchJson<PersonSummary[] | PersonPage>(withQuery("/api/people", params)),
   person: (id: string) => fetchJson<PersonDetail>(`/api/people/${id}`), // GET /api/people/{id}
   stats: () => fetchJson<Schema["Stats"]>("/api/stats"), // GET /api/stats
 };

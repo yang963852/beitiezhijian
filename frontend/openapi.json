@@ -771,7 +771,7 @@
     "/api/people": {
       "get": {
         "summary": "List People",
-        "description": "人物列表：书家、学者等，支持关键词搜索。",
+        "description": "人物列表（T16 §3）：姓名/朝代/书家范围筛选，可选分页。\n\n- 不传 page：返回裸数组，旧客户端零改动；显式传 limit 时按 limit 截断。\n- 传 page：返回 {items,total,page,limit} 信封，默认每页 100。\n- scope=all 保留全部人物（含 related/none）；scope=calligrapher 只收窄\n  到至少一条显式书写者署名的人物，争议署名仍保留。",
         "operationId": "list_people_api_people_get",
         "parameters": [
           {
@@ -789,6 +789,68 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "dynasty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dynasty"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["all", "calligrapher"],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
           }
         ],
         "responses": {
@@ -797,10 +859,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PersonSummary"
-                  },
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PersonSummary"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/PersonPage"
+                    }
+                  ],
                   "title": "Response List People Api People Get"
                 }
               }
@@ -822,7 +891,7 @@
     "/api/people/{person_id}": {
       "get": {
         "summary": "Get Person",
-        "description": "人物详情：通过 attributions 表反查该人物署名的作品与实物。",
+        "description": "人物详情（T16 §5）：署名作品/实物、角色、确定度与人物级来源。",
         "operationId": "get_person_api_people__person_id__get",
         "parameters": [
           {
@@ -944,6 +1013,59 @@
         "required": ["role", "name_zh", "certainty"],
         "title": "Attribution",
         "description": "署名归属响应模型。"
+      },
+      "AttributionRef": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          },
+          "name_zh": {
+            "type": "string",
+            "title": "Name Zh"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "note_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Zh"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "type": "object",
+        "required": ["role", "certainty", "name_zh"],
+        "title": "AttributionRef",
+        "description": "人物详情中单条署名的展示引用（T16 §5.2）。\n\n只保留展示所需字段；人物 ID 由所在链接隐含，不重复返回。"
       },
       "ChronologyBlock": {
         "properties": {
@@ -1543,6 +1665,38 @@
             "type": "string",
             "title": "State"
           },
+          "calligrapher_state": {
+            "type": "string",
+            "enum": ["documented", "approximate", "disputed", "related", "none"],
+            "title": "Calligrapher State",
+            "default": "none"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles",
+            "default": []
+          },
+          "attributed_work_count": {
+            "type": "integer",
+            "title": "Attributed Work Count",
+            "default": 0
+          },
+          "attributed_object_count": {
+            "type": "integer",
+            "title": "Attributed Object Count",
+            "default": 0
+          },
+          "works_preview": {
+            "items": {
+              "$ref": "#/components/schemas/WorkPreview"
+            },
+            "type": "array",
+            "title": "Works Preview",
+            "default": []
+          },
           "zh": {
             "anyOf": [
               {
@@ -1580,12 +1734,88 @@
             "type": "array",
             "title": "Objects",
             "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "work_links": {
+            "items": {
+              "$ref": "#/components/schemas/PersonWorkLink"
+            },
+            "type": "array",
+            "title": "Work Links",
+            "default": []
+          },
+          "object_links": {
+            "items": {
+              "$ref": "#/components/schemas/PersonObjectLink"
+            },
+            "type": "array",
+            "title": "Object Links",
+            "default": []
           }
         },
         "type": "object",
         "required": ["id", "title_zh", "state"],
         "title": "PersonDetail",
-        "description": "人物详情：继承 PersonSummary，增加简介、署名作品与实物列表。"
+        "description": "人物详情：继承 PersonSummary，增加简介、署名作品/实物与来源。"
+      },
+      "PersonObjectLink": {
+        "properties": {
+          "object": {
+            "$ref": "#/components/schemas/ObjectSummary"
+          },
+          "attributions": {
+            "items": {
+              "$ref": "#/components/schemas/AttributionRef"
+            },
+            "type": "array",
+            "title": "Attributions",
+            "default": []
+          },
+          "primary_attribution": {
+            "type": "boolean",
+            "title": "Primary Attribution",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["object"],
+        "title": "PersonObjectLink",
+        "description": "人物—实物关联：同一实物的多条署名合并在一处（T16 §5.2–§5.4）。"
+      },
+      "PersonPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": ["total", "page", "limit"],
+        "title": "PersonPage",
+        "description": "人物分页信封（T16 §3.2）：仅在请求带 page 参数时返回。"
       },
       "PersonSummary": {
         "properties": {
@@ -1630,12 +1860,68 @@
           "state": {
             "type": "string",
             "title": "State"
+          },
+          "calligrapher_state": {
+            "type": "string",
+            "enum": ["documented", "approximate", "disputed", "related", "none"],
+            "title": "Calligrapher State",
+            "default": "none"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles",
+            "default": []
+          },
+          "attributed_work_count": {
+            "type": "integer",
+            "title": "Attributed Work Count",
+            "default": 0
+          },
+          "attributed_object_count": {
+            "type": "integer",
+            "title": "Attributed Object Count",
+            "default": 0
+          },
+          "works_preview": {
+            "items": {
+              "$ref": "#/components/schemas/WorkPreview"
+            },
+            "type": "array",
+            "title": "Works Preview",
+            "default": []
           }
         },
         "type": "object",
         "required": ["id", "title_zh", "state"],
         "title": "PersonSummary",
-        "description": "人物摘要（列表项）。"
+        "description": "人物摘要（列表项）。\n\ncalligrapher_state 等派生字段有安全默认值，旧客户端可忽略（T16 §4.1）。"
+      },
+      "PersonWorkLink": {
+        "properties": {
+          "work": {
+            "$ref": "#/components/schemas/WorkSummary"
+          },
+          "attributions": {
+            "items": {
+              "$ref": "#/components/schemas/AttributionRef"
+            },
+            "type": "array",
+            "title": "Attributions",
+            "default": []
+          },
+          "primary_attribution": {
+            "type": "boolean",
+            "title": "Primary Attribution",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["work"],
+        "title": "PersonWorkLink",
+        "description": "人物—作品关联：同一作品的多条署名合并在一处（T16 §5.2–§5.4）。"
       },
       "PlaceDetail": {
         "properties": {
@@ -2372,6 +2658,41 @@
         "required": ["total", "page", "limit"],
         "title": "WorkPage",
         "description": "作品分页信封（T13 §4.1）：仅在请求带 page 参数时返回。\n\n不传 page 时列表端点保持裸数组，兼容既有客户端。"
+      },
+      "WorkPreview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "certainty": {
+            "type": "string",
+            "title": "Certainty"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "role", "certainty"],
+        "title": "WorkPreview",
+        "description": "人物卡片上的作品预览（T16 §4.1）。\n\n只表示“该人物在这件作品上有署名”，不是代表作，也不按作品价值排序。"
       },
       "WorkSummary": {
         "properties": {

@@ -247,7 +247,12 @@ export interface paths {
     };
     /**
      * List People
-     * @description 人物列表：书家、学者等，支持关键词搜索。
+     * @description 人物列表（T16 §3）：姓名/朝代/书家范围筛选，可选分页。
+     *
+     *     - 不传 page：返回裸数组，旧客户端零改动；显式传 limit 时按 limit 截断。
+     *     - 传 page：返回 {items,total,page,limit} 信封，默认每页 100。
+     *     - scope=all 保留全部人物（含 related/none）；scope=calligrapher 只收窄
+     *       到至少一条显式书写者署名的人物，争议署名仍保留。
      */
     get: operations["list_people_api_people_get"];
     put?: never;
@@ -267,7 +272,7 @@ export interface paths {
     };
     /**
      * Get Person
-     * @description 人物详情：通过 attributions 表反查该人物署名的作品与实物。
+     * @description 人物详情（T16 §5）：署名作品/实物、角色、确定度与人物级来源。
      */
     get: operations["get_person_api_people__person_id__get"];
     put?: never;
@@ -317,6 +322,26 @@ export interface components {
       person_id?: string | null;
       /** Certainty */
       certainty: string;
+      /** Note Zh */
+      note_zh?: string | null;
+      /** Note En */
+      note_en?: string | null;
+    };
+    /**
+     * AttributionRef
+     * @description 人物详情中单条署名的展示引用（T16 §5.2）。
+     *
+     *     只保留展示所需字段；人物 ID 由所在链接隐含，不重复返回。
+     */
+    AttributionRef: {
+      /** Role */
+      role: string;
+      /** Certainty */
+      certainty: string;
+      /** Name Zh */
+      name_zh: string;
+      /** Name En */
+      name_en?: string | null;
       /** Note Zh */
       note_zh?: string | null;
       /** Note En */
@@ -535,7 +560,7 @@ export interface components {
     };
     /**
      * PersonDetail
-     * @description 人物详情：继承 PersonSummary，增加简介、署名作品与实物列表。
+     * @description 人物详情：继承 PersonSummary，增加简介、署名作品/实物与来源。
      */
     PersonDetail: {
       /** Id */
@@ -553,6 +578,32 @@ export interface components {
       dynasty_id?: string | null;
       /** State */
       state: string;
+      /**
+       * Calligrapher State
+       * @default none
+       * @enum {string}
+       */
+      calligrapher_state: "documented" | "approximate" | "disputed" | "related" | "none";
+      /**
+       * Roles
+       * @default []
+       */
+      roles: string[];
+      /**
+       * Attributed Work Count
+       * @default 0
+       */
+      attributed_work_count: number;
+      /**
+       * Attributed Object Count
+       * @default 0
+       */
+      attributed_object_count: number;
+      /**
+       * Works Preview
+       * @default []
+       */
+      works_preview: components["schemas"]["WorkPreview"][];
       /** Zh */
       zh?: string | null;
       /** En */
@@ -567,10 +618,61 @@ export interface components {
        * @default []
        */
       objects: components["schemas"]["ObjectSummary"][];
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components["schemas"]["Source"][];
+      /**
+       * Work Links
+       * @default []
+       */
+      work_links: components["schemas"]["PersonWorkLink"][];
+      /**
+       * Object Links
+       * @default []
+       */
+      object_links: components["schemas"]["PersonObjectLink"][];
+    };
+    /**
+     * PersonObjectLink
+     * @description 人物—实物关联：同一实物的多条署名合并在一处（T16 §5.2–§5.4）。
+     */
+    PersonObjectLink: {
+      object: components["schemas"]["ObjectSummary"];
+      /**
+       * Attributions
+       * @default []
+       */
+      attributions: components["schemas"]["AttributionRef"][];
+      /**
+       * Primary Attribution
+       * @default false
+       */
+      primary_attribution: boolean;
+    };
+    /**
+     * PersonPage
+     * @description 人物分页信封（T16 §3.2）：仅在请求带 page 参数时返回。
+     */
+    PersonPage: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["PersonSummary"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Limit */
+      limit: number;
     };
     /**
      * PersonSummary
      * @description 人物摘要（列表项）。
+     *
+     *     calligrapher_state 等派生字段有安全默认值，旧客户端可忽略（T16 §4.1）。
      */
     PersonSummary: {
       /** Id */
@@ -588,6 +690,49 @@ export interface components {
       dynasty_id?: string | null;
       /** State */
       state: string;
+      /**
+       * Calligrapher State
+       * @default none
+       * @enum {string}
+       */
+      calligrapher_state: "documented" | "approximate" | "disputed" | "related" | "none";
+      /**
+       * Roles
+       * @default []
+       */
+      roles: string[];
+      /**
+       * Attributed Work Count
+       * @default 0
+       */
+      attributed_work_count: number;
+      /**
+       * Attributed Object Count
+       * @default 0
+       */
+      attributed_object_count: number;
+      /**
+       * Works Preview
+       * @default []
+       */
+      works_preview: components["schemas"]["WorkPreview"][];
+    };
+    /**
+     * PersonWorkLink
+     * @description 人物—作品关联：同一作品的多条署名合并在一处（T16 §5.2–§5.4）。
+     */
+    PersonWorkLink: {
+      work: components["schemas"]["WorkSummary"];
+      /**
+       * Attributions
+       * @default []
+       */
+      attributions: components["schemas"]["AttributionRef"][];
+      /**
+       * Primary Attribution
+       * @default false
+       */
+      primary_attribution: boolean;
     };
     /**
      * PlaceDetail
@@ -899,6 +1044,24 @@ export interface components {
       page: number;
       /** Limit */
       limit: number;
+    };
+    /**
+     * WorkPreview
+     * @description 人物卡片上的作品预览（T16 §4.1）。
+     *
+     *     只表示“该人物在这件作品上有署名”，不是代表作，也不按作品价值排序。
+     */
+    WorkPreview: {
+      /** Id */
+      id: string;
+      /** Title Zh */
+      title_zh: string;
+      /** Title En */
+      title_en?: string | null;
+      /** Role */
+      role: string;
+      /** Certainty */
+      certainty: string;
     };
     /**
      * WorkSummary
@@ -1296,6 +1459,10 @@ export interface operations {
     parameters: {
       query?: {
         q?: string | null;
+        dynasty?: string | null;
+        scope?: "all" | "calligrapher";
+        page?: number | null;
+        limit?: number | null;
       };
       header?: never;
       path?: never;
@@ -1309,7 +1476,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PersonSummary"][];
+          "application/json":
+            components["schemas"]["PersonSummary"][] | components["schemas"]["PersonPage"];
         };
       };
       /** @description Validation Error */

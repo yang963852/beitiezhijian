@@ -21,7 +21,7 @@ export function LibraryPage() {
 
   /** 朝代 → 书家列表，按朝代 sort_order 排列 */
   const grouped = useMemo(() => {
-    const people = peopleQuery.data ?? [];
+    const people = peopleQuery.data?.items ?? [];
     const byDynasty = new Map<string, typeof people>();
     for (const p of people) {
       const key = p.dynasty_id ?? "__undated__";
@@ -57,7 +57,7 @@ export function LibraryPage() {
     );
   }
 
-  const total = (peopleQuery.data ?? []).length;
+  const total = peopleQuery.data?.total ?? 0;
 
   return (
     <div className="max-w-[920px] mx-auto">

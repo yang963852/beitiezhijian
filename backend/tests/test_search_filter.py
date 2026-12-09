@@ -185,7 +185,12 @@ def test_endpoint_wires_both_language_columns(
     )
     assert f"{column_zh} ILIKE" in sql
     assert f"{column_en} ILIKE" in sql
-    assert sql.count("ILIKE") == 2
+    # T16 §3.1：人物检索还必须覆盖 aliases 数组；其它栏目只查中英标题。
+    if path == "/api/people":
+        assert "array_to_string(people.aliases" in sql
+        assert sql.count("ILIKE") == 3
+    else:
+        assert sql.count("ILIKE") == 2
     # 模式必须来自请求的 q，而不是空串/常量。
     assert "%Cao%" in sql
 

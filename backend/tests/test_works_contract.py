@@ -25,6 +25,7 @@ from app.main import (  # noqa: E402
     _work_summaries,
     app,
 )
+from app.models import Attribution  # noqa: E402
 from app.models import Object as DbObject  # noqa: E402
 from app.models import Person, Place, Work  # noqa: E402
 from app.schemas import WorkPage, WorkSummary  # noqa: E402
@@ -262,8 +263,12 @@ def test_total_count_applies_every_filter(client_and_session):
     assert "works.title_en ILIKE" in sql
 
 
-def test_person_works_query_uses_exists_without_distinct(client_and_session):
-    """PostgreSQL 的 json 列没有等值运算符，SELECT DISTINCT 会直接 500。"""
+def test_person_works_query_dedupes_via_ids_without_distinct(client_and_session):
+    """T16 §5.4：同一作品多条署名按作品 ID 合并。
+
+    PostgreSQL 的 json 列没有等值运算符，SELECT DISTINCT 会直接 500；
+    新实现先取署名的作品 ID，再用 ``work.id IN (...)`` 批量加载。
+    """
     client, session = client_and_session
     person = Person(
         id="p1",
@@ -277,19 +282,35 @@ def test_person_works_query_uses_exists_without_distinct(client_and_session):
         notes_zh=[],
         notes_en=[],
     )
+    attribution = Attribution(
+        id=1,
+        owner_type="work",
+        work_id="w1",
+        object_id=None,
+        role="calligrapher",
+        name_zh="蔡襄",
+        name_en=None,
+        person_id="p1",
+        certainty="documented",
+        note_zh=None,
+        note_en=None,
+    )
     session.get = lambda model, identifier: person if model is Person else None
-    session.execute_results = [_Rows(scalars_values=[]), _Rows(scalars_values=[])]
+    session.execute_results = [
+        _Rows(scalars_values=[attribution]),
+        _Rows(scalars_values=[]),
+        _Rows(scalars_values=[]),
+    ]
 
     response = client.get("/api/people/p1")
 
     assert response.status_code == 200
-    works_sql = _sql(session.statements[0])
-    assert "EXISTS (SELECT attributions.id" in works_sql
-    assert "attributions.person_id = 'p1'" in works_sql
-    assert "DISTINCT" not in works_sql
-    # ORDER BY 引用 dynasties.sort_order，必须真的连接 dynasties。
-    assert "JOIN dynasties ON dynasties.id = works.dynasty_id" in works_sql
-    assert "dynasties.sort_order" in works_sql
+    attribution_sql = _sql(session.statements[0])
+    assert "attributions.person_id = 'p1'" in attribution_sql
+    works_sql = _sql(session.statements[1])
+    assert "works.id IN (" in works_sql
+    for statement in session.statements:
+        assert "DISTINCT" not in _sql(statement)
 
 
 def test_default_order_uses_t15_rank_anchor_and_raw_fallback(client_and_session):

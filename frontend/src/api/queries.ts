@@ -5,7 +5,13 @@
  */
 
 import { useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { api, type WorkPage, type WorkSummary } from "./client";
+import {
+  api,
+  type PersonPage,
+  type PersonSummary,
+  type WorkPage,
+  type WorkSummary,
+} from "./client";
 
 export type { UseQueryResult };
 
@@ -29,6 +35,33 @@ function normalizeWorkList(
   data: WorkSummary[] | WorkPage,
   params: Record<string, string | number>
 ): WorkListResult {
+  if (Array.isArray(data)) {
+    const limit = typeof params.limit === "number" ? params.limit : data.length;
+    return { items: data, total: data.length, page: 1, limit, paged: false };
+  }
+  return { ...data, paged: true };
+}
+
+/** usePeople 的规范化结果：裸数组与分页信封在这里统一为同一形态（T16 §3.2）。 */
+export interface PersonListResult {
+  items: PersonSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  /** true 表示后端返回了分页信封（请求带 page）；total 为筛选全集。 */
+  paged: boolean;
+}
+
+/**
+ * 人物列表的唯一响应解析点。
+ *
+ * 不传 page 的旧调用形态返回裸数组，此时 total 只能是本页长度；
+ * 传 page 时返回信封，total 为满足条件的去重人物总数。
+ */
+function normalizePersonList(
+  data: PersonSummary[] | PersonPage,
+  params: Record<string, string | number>
+): PersonListResult {
   if (Array.isArray(data)) {
     const limit = typeof params.limit === "number" ? params.limit : data.length;
     return { items: data, total: data.length, page: 1, limit, paged: false };
@@ -145,11 +178,17 @@ export function usePlace(
   });
 }
 
-/** 人物列表 hook：params 可包含 q（关键词搜索） */
+/**
+ * 人物列表 hook：params 包含 q / dynasty / scope / page / limit。
+ * 与 useWorks 一致，在这里统一裸数组与分页信封两种形态。
+ */
 export function usePeople(
   params: Record<string, string | number> = {}
-): UseQueryResult<Awaited<ReturnType<typeof api.people>>> {
-  return useQuery({ queryKey: queryKeys.people(params), queryFn: () => api.people(params) });
+): UseQueryResult<PersonListResult> {
+  return useQuery({
+    queryKey: queryKeys.people(params),
+    queryFn: async () => normalizePersonList(await api.people(params), params),
+  });
 }
 
 /** 人物详情 hook */
