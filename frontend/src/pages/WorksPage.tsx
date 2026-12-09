@@ -131,7 +131,7 @@ export function WorksPage() {
           value={dynasty}
           onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
           aria-label={t.dynastyLabel}
-          className="h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="min-h-[44px] lg:min-h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
         >
           <option value="">{t.dynastyAll}</option>
           {dynastiesQuery.data?.map((d) => (
@@ -162,7 +162,7 @@ export function WorksPage() {
           }}
           placeholder={t.searchWorks}
           aria-label={t.searchWorks}
-          className="flex-1 min-w-0 h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
         />
       </div>
 

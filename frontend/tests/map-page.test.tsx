@@ -195,6 +195,7 @@ describe("MapPage layout", () => {
 
     expect(await screen.findByText("西安碑林博物馆")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "天地图" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "访碑" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "收藏地点" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /碑帖作品/ })).toHaveAttribute("href", "/works");
     expect(screen.getByTestId("atlas-map")).toBeInTheDocument();

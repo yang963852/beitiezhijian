@@ -365,7 +365,7 @@ export function CataloguePage() {
                   setView("list");
                 }
               }}
-              className={`min-h-[34px] px-3 rounded-sm font-zh text-[13px] transition-colors ${
+              className={`min-h-[44px] lg:min-h-[34px] px-3 rounded-sm font-zh text-[13px] transition-colors ${
                 view === mode ? "bg-accent text-on-accent" : "text-ink-3 hover:text-accent"
               }`}
             >
@@ -383,7 +383,7 @@ export function CataloguePage() {
             set({ dynasty: event.target.value || undefined }, { history: "push" })
           }
           aria-label={t.dynastyLabel}
-          className="h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="min-h-[44px] lg:min-h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
         >
           <option value="">{t.dynastyAll}</option>
           {dynasties.map((entry) => (
@@ -414,7 +414,7 @@ export function CataloguePage() {
           }}
           placeholder={t.chronologySearch}
           aria-label={t.chronologySearch}
-          className="flex-1 min-w-0 h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
         />
       </div>
 

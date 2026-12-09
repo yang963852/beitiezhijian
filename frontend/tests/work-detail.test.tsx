@@ -185,6 +185,7 @@ describe("WorkDetailPage", () => {
     expect(await screen.findByText("约 东汉185年")).toBeInTheDocument();
     expect(screen.getByText("约年：185 年")).toBeInTheDocument();
     expect(screen.getByText("东汉")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "作品背景" })).toBeInTheDocument();
   });
 
   it("links an approximate year to the chronology window", async () => {

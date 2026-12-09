@@ -154,6 +154,15 @@ body {
   color: var(--color-accent);
 }
 
+/* 窄屏英文栏目名较长：收紧字号与字距，保证四入口在 360px 内可见；
+   仍保留横向滚动作为极窄屏兜底。 */
+@media (max-width: 639px) {
+  .nav-link {
+    font-size: 0.86rem;
+    letter-spacing: 0.02em;
+  }
+}
+
 .nav-link.active,
 .nav-link[aria-current="page"] {
   border-bottom-color: var(--color-accent);
@@ -207,8 +216,15 @@ body {
 }
 
 .map-hint {
+  /* 浮在地图底部、位于天地图归因上方，避免窄屏长提示与归因重叠。 */
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 22px;
+  z-index: 1;
   margin: 0;
-  padding: 16px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
   color: var(--color-ink-3);
   font-family: "Kaiti SC", "STKaiti", "KaiTi", "KaiTi_GB2312", serif;
   font-size: 13px;

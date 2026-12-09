@@ -74,7 +74,7 @@ export function NotesPage() {
           }}
           placeholder={t.searchNotes}
           aria-label={t.searchNotes}
-          className="flex-1 min-w-0 h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
         />
       </div>
 

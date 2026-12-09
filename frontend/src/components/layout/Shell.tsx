@@ -38,7 +38,7 @@ export function Shell() {
 
           {/* 四栏目导航：数据驱动；每项最多一个 aria-current */}
           <nav
-            className="order-3 -mx-4 flex w-full items-center justify-start gap-[1.25rem] overflow-x-auto border-t border-line-soft px-4 sm:order-2 sm:mx-0 sm:w-auto sm:flex-1 sm:gap-[1.5rem] sm:border-t-0 sm:px-0"
+            className="order-3 -mx-4 flex w-full items-center justify-start gap-[0.5rem] overflow-x-auto border-t border-line-soft px-4 sm:order-2 sm:mx-0 sm:w-auto sm:flex-1 sm:gap-[1.5rem] sm:border-t-0 sm:px-0"
             aria-label={t.navLabel}
           >
             {NAV_ITEMS.map((item) => {
@@ -74,7 +74,7 @@ export function Shell() {
                   aria-pressed={locale === opt.value}
                   title={opt.fullName}
                   onClick={() => setLocale(opt.value)}
-                  className={`min-h-[44px] px-[0.5rem] border-0 border-b border-transparent font-kai font-medium text-[0.82rem] tracking-[0.08em] cursor-pointer transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] px-[0.5rem] border-0 border-b border-transparent font-kai font-medium text-[0.82rem] tracking-[0.08em] cursor-pointer transition-colors ${
                     locale === opt.value
                       ? "border-accent text-accent bg-transparent"
                       : "border-transparent text-ink-3 hover:text-accent"

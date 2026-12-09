@@ -25,7 +25,7 @@ export function Button({
   className?: string;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const base =
-    "inline-flex items-center justify-center gap-1.5 min-h-[34px] px-[15px] " +
+    "inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[34px] px-[15px] " +
     "rounded-md border font-medium text-[13.5px] cursor-pointer " +
     "transition-all duration-150 ease-[cubic-bezier(0.22,0.61,0.24,1)] " +
     "active:translate-y-[0.5px] disabled:opacity-50 disabled:pointer-events-none";
@@ -174,7 +174,7 @@ export function Section({
   return (
     <section className={`mt-[26px] pt-[18px] border-t border-line-soft ${className}`} {...props}>
       {title && (
-        <h3 className="m-0 text-xs font-semibold tracking-[0.08em] uppercase text-ink">{title}</h3>
+        <h2 className="m-0 text-xs font-semibold tracking-[0.08em] uppercase text-ink">{title}</h2>
       )}
       {meta && <p className="mt-[5px] text-ink-4 text-xs leading-[1.5]">{meta}</p>}
       {children}

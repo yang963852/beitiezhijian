@@ -222,6 +222,8 @@ export function MapPage({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] lg:items-start">
+      {/* 首页的页面级标题：视觉上隐藏，供读屏与标题层级使用。 */}
+      <h1 className="sr-only">{t.navMap}</h1>
       {/* ── 地图：窄屏置顶，桌面 sticky 左栏 ───────────────── */}
       <div
         role="region"
@@ -337,7 +339,7 @@ export function MapPage({
             }}
             placeholder={t.searchPlaces}
             aria-label={t.searchPlaces}
-            className="focus-accent w-full h-[38px] px-3 rounded-sm bg-surface-sunken border border-transparent text-sm font-zh transition-all"
+            className="focus-accent w-full min-h-[44px] lg:min-h-[38px] px-3 rounded-sm bg-surface-sunken border border-transparent text-sm font-zh transition-all"
           />
 
           <div className="grid grid-cols-2 gap-2">
@@ -345,7 +347,7 @@ export function MapPage({
               value={province}
               onChange={(e) => changeProvince(e.target.value)}
               aria-label={t.provinceLabel}
-              className="h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh"
+              className="min-h-[44px] lg:min-h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh"
             >
               <option value="">{t.provinceAll}</option>
               {provinces.map((name) => (
@@ -359,7 +361,7 @@ export function MapPage({
               onChange={(e) => changeCity(e.target.value)}
               aria-label={t.cityLabel}
               disabled={!province || cities.length === 0}
-              className="h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh disabled:opacity-50"
+              className="min-h-[44px] lg:min-h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh disabled:opacity-50"
             >
               <option value="">{t.cityAll}</option>
               {cities.map((name) => (
@@ -374,7 +376,7 @@ export function MapPage({
             value={kind}
             onChange={(e) => changeKind(e.target.value)}
             aria-label={t.kindLabel}
-            className="w-full h-[34px] px-2 rounded-sm bg-surface border border-line text-sm font-zh"
+            className="w-full min-h-[44px] lg:min-h-[34px] px-2 rounded-sm bg-surface border border-line text-sm font-zh"
           >
             <option value="">{t.kindAll}</option>
             {["institution", "historical-site", "district", "city", "region"].map((k) => (
