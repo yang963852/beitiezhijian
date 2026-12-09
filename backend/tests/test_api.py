@@ -150,3 +150,47 @@ def test_person_detail():
     person = res.json()
     assert person["title_zh"] == "蔡襄"
     assert person["works"]  # attributed works derived via attributions
+
+
+# ── T30：中英文检索（需已导入语料的数据库；否则本模块整体跳过） ──────────
+
+
+def _first_english(records: list[dict], field: str) -> tuple[dict, str]:
+    """返回第一条具有非空英文字段的记录；没有则跳过而不是伪装通过。"""
+    for record in records:
+        value = record.get(field)
+        if isinstance(value, str) and value.strip():
+            return record, value
+    pytest.skip(f"corpus has no {field} to test English search")
+
+
+def test_search_works_by_english_title():
+    work = client.get("/api/works/cao-quan-bei").json()
+    assert work["title_en"]
+    res = client.get("/api/works", params={"q": work["title_en"]})
+    assert res.status_code == 200
+    assert any(w["id"] == "cao-quan-bei" for w in res.json())
+
+
+def test_search_objects_by_english_title():
+    records = client.get("/api/objects").json()
+    record, value = _first_english(records, "title_en")
+    res = client.get("/api/objects", params={"q": value})
+    assert res.status_code == 200
+    assert any(o["id"] == record["id"] for o in res.json())
+
+
+def test_search_places_by_english_name():
+    records = client.get("/api/places").json()
+    record, value = _first_english(records, "name_en")
+    res = client.get("/api/places", params={"q": value})
+    assert res.status_code == 200
+    assert any(p["id"] == record["id"] for p in res.json())
+
+
+def test_search_people_by_english_name():
+    records = client.get("/api/people").json()
+    record, value = _first_english(records, "title_en")
+    res = client.get("/api/people", params={"q": value})
+    assert res.status_code == 200
+    assert any(p["id"] == record["id"] for p in res.json())

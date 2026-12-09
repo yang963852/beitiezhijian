@@ -289,13 +289,12 @@ def _media(session: Session, object_id: str) -> list[Media]:
     return list(rows)
 
 
-def _search_filter(column, q: str):
-    """大小写不敏感的模糊搜索条件（同时匹配中文和英文标题列）。
+def _search_filter(column_zh, column_en, q: str):
+    """大小写不敏感的模糊搜索条件，同时匹配中文列与英文列。
 
-    注意：当前实现对同一列做两次 ilike（中文列 + 英文列），
-    实际使用时传入的是 Work.title_zh 或 DbObject.title_zh。
+    两个列都参与 OR；英文列为 NULL 时 SQL 返回 NULL，不影响另一列命中。
     """
-    return or_(column.ilike(f"%{q}%"), column.ilike(f"%{q}%"))
+    return or_(column_zh.ilike(f"%{q}%"), column_en.ilike(f"%{q}%"))
 
 
 # ================================================================ API 端点
@@ -341,7 +340,7 @@ def list_works(
     if category:
         stmt = stmt.where(Work.study_category == category)
     if q:
-        stmt = stmt.where(_search_filter(Work.title_zh, q))
+        stmt = stmt.where(_search_filter(Work.title_zh, Work.title_en, q))
     # 为每个作品构建摘要（含实物统计），再截断到 limit
     return [_work_summary(session, w) for w in session.execute(stmt).scalars().all()][:limit]
 
@@ -378,7 +377,7 @@ def list_objects(
     if survival:
         stmt = stmt.where(DbObject.survival_status == survival)
     if q:
-        stmt = stmt.where(_search_filter(DbObject.title_zh, q))
+        stmt = stmt.where(_search_filter(DbObject.title_zh, DbObject.title_en, q))
     rows = session.execute(stmt).scalars().all()
     out = []
     for o in rows:
@@ -416,7 +415,7 @@ def list_places(
     if kind:
         stmt = stmt.where(Place.kind == kind)
     if q:
-        stmt = stmt.where(_search_filter(Place.name_zh, q))
+        stmt = stmt.where(_search_filter(Place.name_zh, Place.name_en, q))
     return session.execute(stmt).scalars().all()
 
 
@@ -454,7 +453,7 @@ def list_people(q: Optional[str] = None, session: Session = Depends(get_session)
     """人物列表：书家、学者等，支持关键词搜索。"""
     stmt = select(Person).order_by(Person.title_zh)
     if q:
-        stmt = stmt.where(_search_filter(Person.title_zh, q))
+        stmt = stmt.where(_search_filter(Person.title_zh, Person.title_en, q))
     return session.execute(stmt).scalars().all()
 
 
