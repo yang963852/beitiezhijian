@@ -580,3 +580,75 @@ backend/.venv/bin/python /tmp/verify_t50_pg.py
   成本未测。
 - **T50**：真实语料分布与 T15 §10.1/§11.7 交叉检查仍需导入生产型语料后执行；
   pgserver 合成向量不等于真实碑帖年代结论。
+
+## 真实语料年代读取修正（dev/windows，2026-12-09）
+
+### 问题
+
+真实语料的 `composition_date` 全部使用旧字段 `kind` / `certainty` /
+`startYear` / `endYear` / `eraLabel` / `original` / `meaning` / `note`
+（189 件作品无一使用 `year` / `range_start` / `range_end` / `era` / `raw`），
+而 T15 §3.1 的读取只认现行字段，结果全部作品被派生为 `unknown`：编年页没有
+数值锚点，年份窗口与 `date_kind` 筛选形同虚设，页面只能显示“待考”。
+这是接口契约与真实数据不匹配，不是数据缺失；未修改数据库，也未回填数据。
+
+### 读取规则（只认明确组合，不从原文推断）
+
+| 旧字段组合 | 派生 |
+| --- | --- |
+| `kind=single`/`approximate` + `certainty=documented`/`approximate`，且 `startYear` 为单年 | `certain` / `approximate` |
+| `kind=range` + `certainty=documented`/`approximate` | `range` |
+| `kind=era` 且无 `era` | 取 `eraLabel` → `dynasty` |
+| `certainty=disputed` | 不产生数值锚点 → `unknown`（`kind=era` 时为 `dynasty`） |
+| `meaning` 为 `publication` / `production` / `colophon` | 非创作年代 → `unknown` |
+| `year` / `range_start` / `range_end` 任一为显式 JSON null | 视为现行契约记录，不回退旧字段 |
+
+`main.py` 的排序、`date_kind` 与年份窗口复用同一组表（`LEGACY_KINDS`、
+`CURRENT_YEAR_KEYS`、`OTHER_DATE_MEANINGS`），避免 Python 投影与 SQL 判定漂移；
+排序的 raw 兜底同时读取 `original`。响应结构与 OpenAPI 未变，生成类型无需重新生成。
+
+### 命令与结果
+
+```bash
+# 合成回归库
+cd backend && DATABASE_URL='postgresql+psycopg://zhangyang@127.0.0.1:5432/bt_windows_test' \
+  .venv/Scripts/python -m pytest -q -rs
+# 225 passed, 0 skipped
+
+# 真实语料副本
+DATABASE_URL='postgresql+psycopg://zhangyang@127.0.0.1:5432/bt_windows_dev' \
+  .venv/Scripts/python -m pytest tests/test_api.py -q -rs
+# 41 passed, 1 skipped（仅剩“城市数据未补录”）
+
+# 前端（必须 Node 24；本机默认 Node 26 会让 169 项因 localStorage 未定义而失败）
+cd frontend && npm run lint && npm run format:check -- --end-of-line auto && npm test && npm run build
+# lint / format / build 通过；test 389 passed, 4 failed
+```
+
+真实库逐条核对：SQL 与 Python 判定在 189 件作品上完全一致（certain 104、
+approximate 2、range 9、dynasty 40、unknown 34，合计 189，无重叠无遗漏）。
+前端失败集中在 `/notes/:noteId` 的懒加载块：`navigation` 与 `routing` 两项在
+未改动的基线提交 924079f1 上同样失败（已实测）；`deep-links` 一项在全量并发下
+超时、单独运行通过，未在基线上复测。
+
+### 保守取舍（需维护者确认）
+
+- 旧 `kind=approximate` 且 `startYear ≠ endYear` 的记录（真实库 1 条）按“不推断
+  精度”回退为 `unknown`，未映射为 `range`；原文仍展示。
+- `certainty=disputed` 的单年记录（真实库 4 条）只展示原文并标注“年代有争议”，
+  不进入数值窗口。
+- `meaning` 缺失按创作年代处理（真实库 143 条无 `meaning` 字段）；只有显式标注为
+  刊行 / 制作 / 题跋的记录才排除。
+
+### 未验证
+
+- 未对生产库执行任何写操作，未做数据回填或迁移。
+- 只验证了读取与投影，未校勘年代结论本身是否正确。
+- 编年页、三维视图与筛选在真实浏览器中的人工验收本次未做。
+
+### 风险与回滚
+
+- 提交：`f17bb9d2`（后端读取与 SQL 对齐）、`0ac5a442`（前端日期展示）、
+  `0ce8861f`（省份名称与城市 / 生卒缺口提示）。三者互相独立，可单独 `git revert`。
+- 单独回退 `0ac5a442` 而保留 `f17bb9d2` 时，前端退回本地派生，真实语料会重新
+  显示为“待考”（功能退化但不报错）。
