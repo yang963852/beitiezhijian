@@ -63,8 +63,11 @@ describe("AtlasMap fallback", () => {
   it("offers a user-triggered retry after a script failure, once per click", async () => {
     const failingAdapter: MapAdapter = {
       mount: vi.fn().mockRejectedValue(new MapLoadError("script-error", "offline")),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
       focus: vi.fn(),
       fit: vi.fn(),
+      getBounds: vi.fn(() => null),
       destroy: vi.fn(),
     };
     const factory = vi.fn(() => failingAdapter);

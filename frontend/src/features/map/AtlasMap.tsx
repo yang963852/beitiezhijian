@@ -2,16 +2,15 @@
  * 地图面板：将地图 SDK 挂载到容器中，或在无密钥/无 SDK 时保持纯列表可用。
  * 地图对站点是可选的：无密钥时自动降级，地点检索不受影响。
  *
- * 生命周期：每个 places 数组对应一个适配器。普通重渲染不重新运行此 effect；
- * 地点集合替换（重新获取 / 筛选变更）或用户点击重试时重新挂载。
- * 不可用（无密钥 / 无坐标）从 props 推导；仅异步挂载是状态化的。
- * T38 将把初始化与标记更新分离，届时不再按 places 整体重建。
+ * 生命周期（T38）：地图实例只在首次出现标记时 mount 一次；后续筛选只调用
+ * setMarkers 替换标记层，保留中心与缩放。选中变化只调用 setSelected。
+ * 失败重试由用户点击触发，重新 mount 一次。
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createTiandituAdapter, toMapFailure } from "./tianditu";
 import { mapIsConfigured } from "./config";
-import type { MapFailure, MapMarker } from "./types";
+import type { MapBounds, MapFailure, MapMarker } from "./types";
 import type { PlaceSummary } from "../../api/client";
 import { useLocale } from "../../i18n/use-locale";
 
@@ -20,6 +19,7 @@ export function AtlasMap({
   places,
   selectedPlaceId,
   onSelectPlace,
+  onViewChange,
   loading,
   configured = mapIsConfigured,
   adapterFactory = createTiandituAdapter,
@@ -27,6 +27,7 @@ export function AtlasMap({
   places: PlaceSummary[];
   selectedPlaceId: string | null;
   onSelectPlace: (id: string) => void;
+  onViewChange?: (bounds: MapBounds, reason: "user" | "program") => void;
   loading: boolean;
   /** 测试或受控环境可覆盖；生产默认读取 VITE_TIANDITU_KEY。 */
   configured?: boolean;
@@ -38,14 +39,33 @@ export function AtlasMap({
   const [status, setStatus] = useState<"loading" | "ready" | MapFailure | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
 
-  const markers: MapMarker[] = places
-    .filter((p) => p.longitude !== null && p.latitude !== null)
-    .map((p) => ({
-      placeId: p.id,
-      longitude: p.longitude as number,
-      latitude: p.latitude as number,
-      label: locale === "zh" ? p.name_zh : (p.name_en ?? p.name_zh),
-    }));
+  const markers: MapMarker[] = useMemo(
+    () =>
+      places
+        .filter((p) => p.longitude !== null && p.latitude !== null)
+        .map((p) => ({
+          placeId: p.id,
+          longitude: p.longitude as number,
+          latitude: p.latitude as number,
+          label: locale === "zh" ? p.name_zh : (p.name_en ?? p.name_zh),
+        })),
+    [places, locale]
+  );
+
+  // 回调与最新数据用 ref 保存，避免它们变化时重建地图实例。
+  // ref 只在 effect 中同步，不在渲染期写入。
+  const markersRef = useRef(markers);
+  const selectedRef = useRef(selectedPlaceId);
+  const onSelectRef = useRef(onSelectPlace);
+  const onViewChangeRef = useRef(onViewChange);
+  const appliedMarkersRef = useRef<MapMarker[] | null>(null);
+
+  useEffect(() => {
+    markersRef.current = markers;
+    selectedRef.current = selectedPlaceId;
+    onSelectRef.current = onSelectPlace;
+    onViewChangeRef.current = onViewChange;
+  }, [markers, selectedPlaceId, onSelectPlace, onViewChange]);
 
   const staticFailure: MapFailure | null = !configured
     ? { code: "missing-key", message: "" }
@@ -69,9 +89,12 @@ export function AtlasMap({
     }
   }
 
+  const hasMarkers = markers.length > 0;
+
+  // 初始化：只在首次出现标记、重试或配置变化时 mount 一次。
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || markers.length === 0 || !configured) return;
+    if (!container || !configured || !hasMarkers) return;
 
     let cancelled = false;
     const adapter = adapterFactory();
@@ -79,11 +102,18 @@ export function AtlasMap({
     setStatus("loading");
 
     adapter
-      .mount(container, markers, { onMarkerClick: onSelectPlace })
+      .mount(container, {
+        onMarkerClick: (id) => onSelectRef.current(id),
+        onViewChange: (bounds, reason) => onViewChangeRef.current?.(bounds, reason),
+      })
       .then(() => {
         if (cancelled) return;
+        adapter.setMarkers(markersRef.current);
+        adapter.setSelected(selectedRef.current);
+        if (selectedRef.current) adapter.focus(selectedRef.current);
+        else adapter.fit();
+        appliedMarkersRef.current = markersRef.current;
         setStatus("ready");
-        if (selectedPlaceId) adapter.focus(selectedPlaceId);
       })
       .catch((error: unknown) => {
         if (!cancelled) setStatus(toMapFailure(error));
@@ -93,9 +123,23 @@ export function AtlasMap({
       cancelled = true;
       adapter.destroy();
       adapterRef.current = null;
+      appliedMarkersRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount per place set / retry
-  }, [places, retryNonce, configured, adapterFactory]);
+  }, [configured, adapterFactory, retryNonce, hasMarkers]);
+
+  // 标记更新：同一实例上替换标记层，不重建、不改变视野。
+  useEffect(() => {
+    if (status !== "ready" || !adapterRef.current) return;
+    if (appliedMarkersRef.current === markers) return;
+    adapterRef.current.setMarkers(markers);
+    appliedMarkersRef.current = markers;
+  }, [markers, status]);
+
+  // 选中变化：只更新高亮状态，移动视野由页面显式 focus（T39）。
+  useEffect(() => {
+    if (status !== "ready" || !adapterRef.current) return;
+    adapterRef.current.setSelected(selectedPlaceId);
+  }, [selectedPlaceId, status]);
 
   if (staticFailure?.code === "missing-coordinates") {
     return (

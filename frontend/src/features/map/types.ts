@@ -1,6 +1,6 @@
 /**
  * 地图模块类型定义：应用层与地图提供者之间的边界。
- * 应用层只与 MapMarker、MapFailure、MapAdapter 交互，
+ * 应用层只与 MapMarker、MapBounds、MapFailure、MapAdapter 交互，
  * 具体地图 SDK（天地图等）隐藏在适配器后面。
  * 标记位置使用存储的 WGS84 值原样传给提供者，不做 datum 变换。
  */
@@ -25,13 +25,30 @@ export interface MapFailure {
   message: string;
 }
 
+/** 视野矩形：WGS84 十进制度，闭区间。 */
+export interface MapBounds {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
 export interface MapCallbacks {
   onMarkerClick: (placeId: string) => void;
+  /** 稳定视野变化；reason 区分用户手势与程序 focus/fit（T42）。 */
+  onViewChange?: (bounds: MapBounds, reason: "user" | "program") => void;
 }
 
 export interface MapAdapter {
-  mount(container: HTMLElement, markers: MapMarker[], callbacks: MapCallbacks): Promise<void>;
-  focus: (placeId: string, zoom?: number) => void;
-  fit: () => void;
-  destroy: () => void;
+  /** 创建地图实例并绑定事件；只调用一次。 */
+  mount(container: HTMLElement, callbacks: MapCallbacks): Promise<void>;
+  /** 替换标记层；保留地图实例、中心与缩放。 */
+  setMarkers(markers: MapMarker[]): void;
+  /** 更新选中高亮；不移动视野。 */
+  setSelected(placeId: string | null): void;
+  focus(placeId: string, zoom?: number): void;
+  fit(): void;
+  /** 当前稳定视野；SDK 不支持时返回 null。 */
+  getBounds(): MapBounds | null;
+  destroy(): void;
 }

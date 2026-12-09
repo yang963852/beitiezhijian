@@ -30,26 +30,41 @@ class FakeMap {
   panTo = vi.fn();
   checkResize = vi.fn();
   destroy = vi.fn();
+  listeners = new Map<string, () => void>();
+  addEventListener = vi.fn((type: string, handler: () => void) => {
+    this.listeners.set(type, handler);
+  });
+  removeEventListener = vi.fn((type: string) => {
+    this.listeners.delete(type);
+  });
+  getBounds = vi.fn(() => ({
+    getWest: () => 108,
+    getSouth: () => 30,
+    getEast: () => 110,
+    getNorth: () => 35,
+  }));
 }
 
 function fakeSdk() {
   const map = new FakeMap();
   const markers: FakeMarker[] = [];
   // 使用真正的构造函数（返回对象），适配器内部会 `new sdk.Map(...)`。
-  function MapConstructor() {
-    return map;
-  }
   function MarkerConstructor() {
     const created = new FakeMarker();
     markers.push(created);
     return created;
   }
+  let mapCalls = 0;
+  function CountingMapConstructor() {
+    mapCalls += 1;
+    return map;
+  }
   const sdk = {
-    Map: MapConstructor,
+    Map: CountingMapConstructor,
     LngLat: FakeLngLat,
     Marker: MarkerConstructor,
   } as unknown as TiandituNamespace;
-  return { sdk, map, markers };
+  return { sdk, map, markers, mapCalls: () => mapCalls };
 }
 
 const marker: MapMarker = {
@@ -71,7 +86,8 @@ describe("createTiandituAdapter", () => {
     const adapter = createTiandituAdapter(loadSdk);
     const container = document.createElement("div");
 
-    await adapter.mount(container, [marker], { onMarkerClick });
+    await adapter.mount(container, { onMarkerClick });
+    adapter.setMarkers([marker]);
 
     expect(loadSdk).toHaveBeenCalledTimes(1);
     expect(map.addOverLay).toHaveBeenCalledTimes(1);
@@ -81,10 +97,12 @@ describe("createTiandituAdapter", () => {
 
     adapter.focus("p1", 10);
     expect(map.centerAndZoom).toHaveBeenCalled();
+    expect(adapter.getBounds()).toEqual({ west: 108, south: 30, east: 110, north: 35 });
     adapter.fit();
     adapter.destroy();
     expect(map.clearOverLays).toHaveBeenCalled();
     expect(map.destroy).toHaveBeenCalled();
+    expect(map.listeners.size).toBe(0);
   });
 
   it("propagates a typed load failure", async () => {
@@ -92,9 +110,62 @@ describe("createTiandituAdapter", () => {
       Promise.reject(new MapLoadError("timeout", "timed out"))
     );
     await expect(
-      adapter.mount(document.createElement("div"), [marker], { onMarkerClick: () => {} })
+      adapter.mount(document.createElement("div"), { onMarkerClick: () => {} })
     ).rejects.toMatchObject({ code: "timeout" });
     expect(() => adapter.destroy()).not.toThrow();
+  });
+});
+
+describe("setMarkers lifecycle", () => {
+  it("replaces markers on one instance and filters invalid coordinates", async () => {
+    const { sdk, map, markers, mapCalls } = fakeSdk();
+    const adapter = createTiandituAdapter(vi.fn().mockResolvedValue(sdk));
+    await adapter.mount(document.createElement("div"), { onMarkerClick: () => {} });
+
+    adapter.setMarkers([
+      marker,
+      marker,
+      { ...marker, placeId: "bad", longitude: Number.NaN },
+      { ...marker, placeId: "out", longitude: 200 },
+    ]);
+    expect(markers).toHaveLength(1);
+    expect(map.addOverLay).toHaveBeenCalledTimes(1);
+
+    adapter.setMarkers([{ ...marker, placeId: "p2" }]);
+    // 每次替换标记层前清理旧覆盖物；地图实例不重建。
+    expect(map.clearOverLays).toHaveBeenCalledTimes(2);
+    expect(map.addOverLay).toHaveBeenCalledTimes(2);
+    expect(mapCalls()).toBe(1);
+    adapter.destroy();
+  });
+
+  it("reports view changes with user/program reasons", async () => {
+    vi.useFakeTimers();
+    const { sdk, map } = fakeSdk();
+    const onViewChange = vi.fn();
+    const adapter = createTiandituAdapter(vi.fn().mockResolvedValue(sdk));
+    await adapter.mount(document.createElement("div"), {
+      onMarkerClick: () => {},
+      onViewChange,
+    });
+    adapter.setMarkers([marker]);
+
+    map.listeners.get("moveend")?.();
+    vi.advanceTimersByTime(300);
+    expect(onViewChange).toHaveBeenLastCalledWith(
+      { west: 108, south: 30, east: 110, north: 35 },
+      "user"
+    );
+
+    adapter.focus("p1", 10);
+    map.listeners.get("zoomend")?.();
+    vi.advanceTimersByTime(300);
+    expect(onViewChange).toHaveBeenLastCalledWith(
+      { west: 108, south: 30, east: 110, north: 35 },
+      "program"
+    );
+    adapter.destroy();
+    vi.useRealTimers();
   });
 });
 
