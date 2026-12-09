@@ -82,12 +82,37 @@ def test_invalid_life_date_shapes_are_rejected(payload):
         LifeDateEstimate(**payload)
 
 
-def test_life_dates_reject_birth_after_death():
+def test_life_dates_reject_guaranteed_birth_after_death():
     with pytest.raises(ValidationError):
         PersonLifeDates(
             birth=LifeDateEstimate(kind="certain", year=1100),
             death=LifeDateEstimate(kind="certain", year=1050),
         )
+    # 最早生年（1010）晚于最晚卒年（1000）同样是确定矛盾。
+    with pytest.raises(ValidationError):
+        PersonLifeDates(
+            birth=LifeDateEstimate(kind="range", year=1010, end_year=1100),
+            death=LifeDateEstimate(kind="certain", year=1000),
+        )
+
+
+def test_life_dates_allow_consistent_one_sided_ranges():
+    # 生于 1015 年前、卒于 1000 年：可以成立（生于 900），不能误杀。
+    dates = PersonLifeDates(
+        birth=LifeDateEstimate(kind="range", end_year=1015),
+        death=LifeDateEstimate(kind="certain", year=1000),
+    )
+    assert dates.birth is not None
+    # 生于 1005 年、卒于 1000 年后：可以成立（卒于 1010），不能误杀。
+    PersonLifeDates(
+        birth=LifeDateEstimate(kind="certain", year=1005),
+        death=LifeDateEstimate(kind="range", year=1000),
+    )
+    # 生于 1010–1015、卒于 1012：区间有重叠，可以成立。
+    PersonLifeDates(
+        birth=LifeDateEstimate(kind="range", year=1010, end_year=1015),
+        death=LifeDateEstimate(kind="certain", year=1012),
+    )
 
 
 def test_life_dates_accept_birth_before_death_and_missing_side():

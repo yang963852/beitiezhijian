@@ -248,6 +248,14 @@ describe("PersonDetailPage", () => {
     expect(screen.getByRole("link", { name: "Calligraphers" })).toHaveAttribute("href", "/persons");
   });
 
+  it("hides structured life dates when no person-level source exists", async () => {
+    vi.stubGlobal("fetch", mockApi({ ...personDetail, sources: [] }));
+    renderPage();
+
+    expect(await screen.findByText("生卒待考")).toBeInTheDocument();
+    expect(screen.queryByText("约 1012 年–1067 年")).not.toBeInTheDocument();
+  });
+
   it("marks missing life dates and empty lists without inventing values", async () => {
     vi.stubGlobal(
       "fetch",

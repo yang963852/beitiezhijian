@@ -12,19 +12,19 @@
 | --- | --- | --- |
 | `npm run lint` | 0 | 通过 |
 | `npm run format:check` | 0 | 通过 |
-| `npm test` | 0 | 44 个测试文件、368 项全部通过 |
+| `npm test` | 0 | 44 个测试文件、369 项全部通过 |
 | `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.65 kB（gzip 38.21 kB），`NotesPage` chunk 2.86 kB（gzip 1.35 kB） |
 
 后端（`backend/.venv`，`DATABASE_URL` 指向不可达地址以确认跳过路径）：
 
 | 命令 | 结果 |
 | --- | --- |
-| `python -m pytest -q -rs` | **164 passed, 42 skipped**；42 项为 `tests/test_api.py` 依赖真实语料的跳过，**不计为通过** |
+| `python -m pytest -q -rs` | **168 passed, 42 skipped**；42 项为 `tests/test_api.py` 依赖真实语料的跳过，**不计为通过** |
 | `alembic heads` | `t61_note_publication (head)` |
 | `alembic upgrade head --sql` | 生成 `t58_person_life_dates` 与 `t61_note_publication` 的升级 SQL |
 | `alembic downgrade t61_note_publication:t58_person_life_dates --sql` / `...:t31_place_city --sql` | 生成对应回退 SQL |
 
-OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` 产物校验和一致；快照包含 16 条路径（新增 `/api/notes`、`/api/notes/{note_id}`）与 `NoteSummary`/`NotePage`/`NoteDetail`/`PersonPage`/`PersonWorkLink`/`PersonObjectLink`/`LifeDateEstimate`/`PersonLifeDates` 等模型。生成源为本地 FastAPI 应用，**不含真实数据库数据**。
+OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` 产物校验和一致；快照包含 16 条路径（新增 `/api/notes`、`/api/notes/{note_id}`）与 `NoteSummary`/`NotePage`/`NoteDetail`/`PersonPage`/`PersonWorkLink`/`PersonObjectLink`/`LifeDateEstimate`/`PersonLifeDates` 等模型。`backend/tests/test_openapi_snapshot.py` 在无数据库环境下比较 `app.openapi()` 与 `frontend/openapi.json`，防止契约漂移。生成源为本地 FastAPI 应用，**不含真实数据库数据**。
 
 ## 2. 逐项证据
 
@@ -33,15 +33,15 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 - `GET /api/people` 新增 `q`、`dynasty`、`scope=all|calligrapher`、`page`、`limit`；不传 `page` 保持裸数组，传 `page` 返回 `PersonPage` 信封。
 - `PersonSummary` 新增 `calligrapher_state`、`roles`、`attributed_work_count`、`attributed_object_count`、`works_preview`；`PersonDetail` 新增 `sources`、`work_links`、`object_links`，保留旧 `works`/`objects`。
 - 列表按“朝代 `sort_order` → `title_zh` → `Person.id`”排序，未知朝代排最后；署名与作品预览各一次批量查询，无逐卡详情请求。
-- 证据：`backend/tests/test_people_contract.py`（22 项：P1–P9 状态向量、角色排序、预览选择、响应形态、SQL 接线）、`frontend/tests/people-query.test.tsx`（3 项）。
+- 证据：`backend/tests/test_people_contract.py`（23 项：P1–P9 状态向量、角色排序、预览选择、响应形态、scope/dynasty SQL 接线）、`frontend/tests/people-query.test.tsx`（3 项）。
 - 未验证：真实库的角色/确定度分布、collation、别名检索、分页稳定性与 N+1；T30 真实语料检索仍未验证。
 
 ### T58 补充书家生卒与历史信息
 
-- `people.life_dates` 为可空 JSONB 列（按批准方案）；`LifeDateEstimate` 支持 `certain`/`approximate`/`range`/`unknown`，校验 0、布尔、字符串、越界年份、倒置区间与多余字段；`PersonLifeDates` 拒绝“生年晚于卒年”。
+- `people.life_dates` 为可空 JSONB 列（按批准方案）；`LifeDateEstimate` 支持 `certain`/`approximate`/`range`/`unknown`，校验 0、布尔、字符串、越界年份、倒置区间与多余字段；`PersonLifeDates` 只拒绝确定矛盾（最早生年 > 最晚卒年），单侧/重叠区间不误杀。
 - 迁移 `t58_person_life_dates` 只加列、不回填、不设默认值；无效或非对象 JSON（缺字段、多余 key、倒置区间）在详情响应中归一为 `NULL` 并记录日志，不 500。
 - 历史介绍继续使用 `zh`/`en`；人物级来源复用 `source_refs.entity_type='person'`（T16 D6）；未引入逐条生卒来源指针。
-- 证据：`backend/tests/test_person_life_dates.py`（30 项）、offline upgrade/downgrade SQL。
+- 证据：`backend/tests/test_person_life_dates.py`（31 项）、offline upgrade/downgrade SQL。
 - 未验证：真实 PostgreSQL 升级/回退与旧记录读取；真实人物语料未填入任何生卒值。
 
 ### T59 书家图录与 PersonCard
@@ -54,10 +54,10 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T60 书家详情完善
 
-- 姓名按界面语言显示；生卒按 `life_dates` 展示确年/约年/区间/单侧/公元前，缺失显示“生卒待考”；简介按当前语言优先。
+- 姓名按界面语言显示；生卒按 `life_dates` 展示确年/约年/区间/单侧/公元前，缺失或**人物级来源为空**时显示“生卒待考”（缺来源不呈现确定结论）；简介按当前语言优先。
 - `work_links` 分为“主要署名作品”与“其他关联”，复用 `WorkCard`；同一作品多角色合并，均显示角色/确定度；不写“代表作”。
 - `object_links` 单独展示实物类型、存世、馆藏与角色；人物级来源按安全 URL 规则渲染；朝代链接到 `/chronology?dynasty=...`；返回 `/persons`。
-- 证据：`frontend/tests/person-detail.test.tsx`（4 项）、`tests/dates.test.ts` 中生卒格式测试。
+- 证据：`frontend/tests/person-detail.test.tsx`（5 项）、`tests/dates.test.ts` 中生卒格式测试。
 - 未验证：真实人物/作品/实物语料；浏览器布局与键盘焦点；逐条生卒来源（当前为人物级来源）。
 
 ### T61 笔记公开数据与发布日期
@@ -82,7 +82,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 - `GET /api/notes/{note_id}` 复用同一公开谓词，只返回 `id/title_zh/title_en/published_at/zh/en`。
 - 私有、草稿、无日期、未来日期与不存在统一 404 `note not found`，不泄露标题、日期或存在性。
 - 两种正文均可为空，由前端区分“暂无正文”和“缺译”。
-- 证据：`backend/tests/test_note_detail_contract.py`（6 项）。
+- 证据：`backend/tests/test_note_detail_contract.py`（7 项）。
 - 未验证：真实库上的统一 404 与正文读取。
 
 ### T64 个人笔记列表页面

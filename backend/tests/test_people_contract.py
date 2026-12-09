@@ -361,6 +361,9 @@ def test_bare_people_list_keeps_array_shape(client_and_session):
     assert isinstance(body, list)
     assert body[0]["id"] == "p1"
     assert body[0]["calligrapher_state"] == "none"
+    # scope=all（默认）不得误加 calligrapher 范围条件。
+    sql = _sql(session.statements[0])
+    assert "attributions.role IN" not in sql
 
 
 def test_paginated_people_list_returns_envelope_and_batched_preview(client_and_session):
@@ -396,6 +399,21 @@ def test_paginated_people_list_returns_envelope_and_batched_preview(client_and_s
     ]
     # 人物列表、合同一批署名、一批预览作品；不逐人请求详情。
     assert len(session.statements) == 3
+    assert "attributions.role IN" in _sql(session.statements[0])
+
+
+def test_people_dynasty_filter_is_wired_and_unknown_returns_empty(client_and_session):
+    client, session = client_and_session
+    session.execute_results = [
+        _Rows(scalars_values=[]),
+        _Rows(scalars_values=[]),
+    ]
+
+    response = client.get("/api/people", params={"dynasty": "missing"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+    assert "people.dynasty_id = 'missing'" in _sql(session.statements[0])
 
 
 def test_person_summaries_batches_attributions_without_detail_queries():

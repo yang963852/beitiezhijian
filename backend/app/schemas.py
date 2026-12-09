@@ -338,15 +338,36 @@ class PersonLifeDates(BaseModel):
     def _validate_order(self) -> "PersonLifeDates":
         if self.birth is None or self.death is None:
             return self
-        birth_latest = self.birth.end_year or self.birth.year
-        death_earliest = self.death.year or self.death.end_year
+        # 只有“最早可能的生年 > 最晚可能的卒年”才是确定矛盾。
+        # 单侧区间（如“生于 1015 年前”“卒于 1000 年后”）另一端未知，
+        # 不能拿确定端当边界，否则会误杀合法数据。
+        birth_earliest = _earliest_life_year(self.birth)
+        death_latest = _latest_life_year(self.death)
         if (
-            birth_latest is not None
-            and death_earliest is not None
-            and birth_latest > death_earliest
+            birth_earliest is not None
+            and death_latest is not None
+            and birth_earliest > death_latest
         ):
             raise ValueError("birth date must not be after death date")
         return self
+
+
+def _earliest_life_year(estimate: LifeDateEstimate) -> Optional[int]:
+    """生年最早可能值：确年/约年取 year；区间取起点，开区间返回 None。"""
+    if estimate.kind in ("certain", "approximate"):
+        return estimate.year
+    if estimate.kind == "range":
+        return estimate.year
+    return None
+
+
+def _latest_life_year(estimate: LifeDateEstimate) -> Optional[int]:
+    """卒年最晚可能值：确年/约年取 year；区间取终点，开区间返回 None。"""
+    if estimate.kind in ("certain", "approximate"):
+        return estimate.year
+    if estimate.kind == "range":
+        return estimate.end_year
+    return None
 
 
 class WorkPreview(BaseModel):

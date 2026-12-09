@@ -71,13 +71,15 @@ export function PersonDetailPage() {
   );
   const primaryName = locale === "en" && person.title_en ? person.title_en : person.title_zh;
   const secondaryName = primaryName === person.title_zh ? person.title_en : person.title_zh;
-  const lifeDates = formatPersonLifeDates(person.life_dates, locale);
 
   const workLinks = person.work_links ?? [];
   const primaryWorks = workLinks.filter((link) => link.primary_attribution);
   const otherWorks = workLinks.filter((link) => !link.primary_attribution);
   const roles = person.roles ?? [];
   const sources = person.sources ?? [];
+  // T58 验收：缺来源不显示确定结论。生卒信息只有在人物级来源存在时展示，
+  // 否则回退为“生卒待考”；数据仍保留在 API 中，待编辑补来源后再呈现。
+  const lifeDates = formatPersonLifeDates(sources.length > 0 ? person.life_dates : null, locale);
   const objectLinks = person.object_links ?? [];
   const objectItems =
     objectLinks.length > 0

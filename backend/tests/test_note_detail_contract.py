@@ -142,6 +142,18 @@ def test_private_and_missing_notes_share_the_same_404(client_and_session, note_i
     assert response.json() == {"detail": "note not found"}
 
 
+def test_public_note_with_only_chinese_body_is_valid(client_and_session):
+    client, session = client_and_session
+    session.execute_results = [_Rows(scalars_values=[_note(en=None)])]
+
+    response = client.get("/api/notes/note-example")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["zh"] == "## 小标题\n\n中文正文"
+    assert body["en"] is None
+
+
 def test_public_note_without_body_returns_null_bodies(client_and_session):
     client, session = client_and_session
     session.execute_results = [_Rows(scalars_values=[_note(zh=None, en=None)])]

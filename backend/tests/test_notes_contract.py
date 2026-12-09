@@ -111,6 +111,8 @@ def test_public_condition_requires_visibility_reviewed_date_and_not_future():
     assert "notes.state = 'reviewed'" in sql
     assert "notes.published_at IS NOT NULL" in sql
     assert "notes.published_at <= CURRENT_DATE" in sql
+    # 四个条件必须 AND 组合；改成 OR 会泄露私有记录。
+    assert sql.count(" AND ") == 3
 
 
 # ── 列表响应 ────────────────────────────────────────────────────────────
@@ -142,6 +144,15 @@ def test_list_notes_returns_minimal_envelope_in_published_order(client_and_sessi
     assert "ORDER BY notes.published_at DESC, notes.id ASC" in sql
     assert "LIMIT 20" in sql
     assert "OFFSET 0" in sql
+    # 列表语句必须自身携带完整公开谓词；四个条件以 AND 连接。
+    for fragment in (
+        "notes.visibility = 'public'",
+        "notes.state = 'reviewed'",
+        "notes.published_at IS NOT NULL",
+        "notes.published_at <= CURRENT_DATE",
+    ):
+        assert fragment in sql
+    assert sql.count(" AND ") >= 3
 
 
 def test_list_notes_searches_titles_only(client_and_session):
