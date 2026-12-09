@@ -9,7 +9,7 @@
 import { Link } from "react-router-dom";
 import type { PlaceSummary } from "../../api/client";
 import { useLocale } from "../../i18n/use-locale";
-import { labelOf, placeKindsEn, placeKindsZh } from "../../lib/labels";
+import { labelOf, placeKindsEn, placeKindsZh, provinceLabel } from "../../lib/labels";
 import { Tag } from "../../components/ui";
 
 export function PlaceRow({
@@ -26,7 +26,7 @@ export function PlaceRow({
   const { t, locale } = useLocale();
   const hasCoords = place.longitude !== null && place.latitude !== null;
   const kindLabel = labelOf(locale === "zh" ? placeKindsZh : placeKindsEn, place.kind);
-  const admin = [place.province, place.city].filter(Boolean).join(" · ");
+  const admin = [provinceLabel(place.province, locale), place.city].filter(Boolean).join(" · ");
 
   const body = (
     <>

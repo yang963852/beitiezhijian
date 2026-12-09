@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { usePlace } from "../../api/queries";
 import { useLocale } from "../../i18n/use-locale";
+import { provinceLabel } from "../../lib/labels";
 import { ErrorNotice, Loading, Tag } from "../../components/ui";
 
 export function PlacePreview({
@@ -53,7 +54,7 @@ export function PlacePreview({
 
   if (!query.data) return null;
   const place = query.data;
-  const admin = [place.province, place.city].filter(Boolean).join(" · ");
+  const admin = [provinceLabel(place.province, locale), place.city].filter(Boolean).join(" · ");
 
   return (
     <section

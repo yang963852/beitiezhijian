@@ -49,6 +49,8 @@ export interface Strings {
   provinceAll: string;
   cityLabel: string;
   cityAll: string;
+  cityUnavailable: string;
+  lifeDatesUnrecorded: string;
   objectCountLabel: (count: number) => string;
   noCoordinatesLabel: string;
   institutionVerifiedLabel: string;
@@ -241,6 +243,8 @@ export const zhStrings: Strings = {
   provinceAll: "全部省份",
   cityLabel: "城市",
   cityAll: "全部城市",
+  cityUnavailable: "暂无城市资料",
+  lifeDatesUnrecorded: "生卒未单列，参见下方小传",
   objectCountLabel: (count) => `${count} 件实物`,
   noCoordinatesLabel: "无坐标",
   institutionVerifiedLabel: "机构核实",

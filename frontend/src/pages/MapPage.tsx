@@ -26,7 +26,7 @@ import {
 } from "../features/map/location";
 import { usePlaces, useRegions } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
-import { labelOf, placeKindsEn, placeKindsZh } from "../lib/labels";
+import { labelOf, placeKindsEn, placeKindsZh, provinceLabel } from "../lib/labels";
 import {
   PLACES_PARAM_SPEC,
   placesQueryParams,
@@ -352,7 +352,7 @@ export function MapPage({
               <option value="">{t.provinceAll}</option>
               {provinces.map((name) => (
                 <option key={name} value={name}>
-                  {name}
+                  {provinceLabel(name, locale)}
                 </option>
               ))}
             </select>
@@ -363,7 +363,11 @@ export function MapPage({
               disabled={!province || cities.length === 0}
               className="min-h-[44px] lg:min-h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh disabled:opacity-50"
             >
-              <option value="">{t.cityAll}</option>
+              <option value="">
+                {province && regionsQuery.isSuccess && !cities.length
+                  ? t.cityUnavailable
+                  : t.cityAll}
+              </option>
               {cities.map((name) => (
                 <option key={name} value={name}>
                   {name}

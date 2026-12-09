@@ -46,6 +46,8 @@ export const enStrings: Strings = {
   provinceAll: "All provinces",
   cityLabel: "City",
   cityAll: "All cities",
+  cityUnavailable: "No city data",
+  lifeDatesUnrecorded: "Life dates not listed separately. See biography below.",
   objectCountLabel: (count) => `${count} ${count === 1 ? "object" : "objects"}`,
   noCoordinatesLabel: "No coordinates",
   institutionVerifiedLabel: "Institution-verified",

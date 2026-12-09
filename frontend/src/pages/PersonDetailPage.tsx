@@ -79,7 +79,11 @@ export function PersonDetailPage() {
   const sources = person.sources ?? [];
   // T58 验收：缺来源不显示确定结论。生卒信息只有在人物级来源存在时展示，
   // 否则回退为“生卒待考”；数据仍保留在 API 中，待编辑补来源后再呈现。
-  const lifeDates = formatPersonLifeDates(sources.length > 0 ? person.life_dates : null, locale);
+  // 有来源的小传可能保留纪年，未单独著录不等于史料中未载。不要从正文抽取数值。
+  const lifeDates =
+    !person.life_dates && sources.length > 0 && (person.zh?.trim() || person.en?.trim())
+      ? t.lifeDatesUnrecorded
+      : formatPersonLifeDates(sources.length > 0 ? person.life_dates : null, locale);
   const objectLinks = person.object_links ?? [];
   const objectItems =
     objectLinks.length > 0

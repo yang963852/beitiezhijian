@@ -6,6 +6,33 @@
  * 添加后端枚举值只需在此文件中添加对应条目。
  */
 
+// 省区代码保留在 API、URL 和本地偏好中，仅翻译显示文字。旧库也可能直接给出中文。
+const regions = new Map<string, [string, string]>([
+  ["beijing", ["北京", "Beijing"]],
+  ["gansu", ["甘肃", "Gansu"]],
+  ["hebei", ["河北", "Hebei"]],
+  ["henan", ["河南", "Henan"]],
+  ["hong-kong", ["香港", "Hong Kong"]],
+  ["hubei", ["湖北", "Hubei"]],
+  ["hunan", ["湖南", "Hunan"]],
+  ["jiangsu", ["江苏", "Jiangsu"]],
+  ["jilin", ["吉林", "Jilin"]],
+  ["liaoning", ["辽宁", "Liaoning"]],
+  ["overseas", ["海外", "Overseas"]],
+  ["shaanxi", ["陕西", "Shaanxi"]],
+  ["shandong", ["山东", "Shandong"]],
+  ["shanghai", ["上海", "Shanghai"]],
+  ["shanxi", ["山西", "Shanxi"]],
+  ["taiwan", ["台湾", "Taiwan"]],
+  ["tianjin", ["天津", "Tianjin"]],
+  ["yunnan", ["云南", "Yunnan"]],
+]);
+
+export function provinceLabel(code: string | null | undefined, locale: "zh" | "en") {
+  if (!code) return "";
+  return regions.get(code)?.[locale === "zh" ? 0 : 1] ?? code;
+}
+
 // 地点类型 → 中文标签
 export const placeKindsZh: Record<string, string> = {
   institution: "收藏机构",

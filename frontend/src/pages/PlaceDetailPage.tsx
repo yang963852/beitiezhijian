@@ -24,6 +24,7 @@ import {
   objectTypesZh,
   placeKindsEn,
   placeKindsZh,
+  provinceLabel,
   survivalEn,
   survivalZh,
 } from "../lib/labels";
@@ -78,7 +79,7 @@ export function PlaceDetailPage() {
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
           <Tag>{labelOf(kinds, place.kind)}</Tag>
-          {place.province && <Tag>{place.province}</Tag>}
+          {place.province && <Tag>{provinceLabel(place.province, locale)}</Tag>}
         </p>
         <h1
           lang="zh-Hans"
@@ -152,7 +153,9 @@ export function PlaceDetailPage() {
       {/* ── 事实表 ──────────────────────────────────────── */}
       <dl className="mt-5 pt-4 border-t border-line-soft">
         <Fact term={t.kindLabel}>{labelOf(kinds, place.kind)}</Fact>
-        {place.province && <Fact term={t.provinceLabel}>{place.province}</Fact>}
+        {place.province && (
+          <Fact term={t.provinceLabel}>{provinceLabel(place.province, locale)}</Fact>
+        )}
         {place.city && <Fact term={t.cityLabel}>{place.city}</Fact>}
         {place.historical_name && (
           <Fact term={t.historicalNameLabel}>
