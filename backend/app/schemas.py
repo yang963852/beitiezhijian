@@ -128,6 +128,7 @@ class PlaceSummary(Omittable):
     name_en: Optional[str] = None
     kind: str
     province: Optional[str] = None
+    city: Optional[str] = None
     longitude: Optional[float] = None
     latitude: Optional[float] = None
 

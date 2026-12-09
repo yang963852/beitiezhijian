@@ -274,6 +274,7 @@ class Place(Base):
             name="places_coordinates_complete_check",
         ),
         Index("ix_places_province", "province"),  # 按省份查询索引
+        Index("ix_places_city", "city"),  # 按城市查询索引（T31）
     )
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)          # 如 "place-xian-beilin-museum"
@@ -282,6 +283,9 @@ class Place(Base):
     historical_name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # 历史旧称
     kind: Mapped[str] = mapped_column(String(32), nullable=False)           # 地点类型
     province: Mapped[Optional[str]] = mapped_column(Text, nullable=True)    # 所属省份
+    # 所属城市（地级）：可空。只在有可追溯来源时填写，不得按地名推测；
+    # 未补齐语料前保持 NULL，接口视为"未知"。
+    city: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     longitude: Mapped[Optional[float]] = mapped_column(Numeric(10, 6), nullable=True)  # 经度
     latitude: Mapped[Optional[float]] = mapped_column(Numeric(10, 6), nullable=True)   # 纬度
     coordinate_meta: Mapped[Optional[dict]] = mapped_column(
