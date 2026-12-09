@@ -1422,7 +1422,9 @@ def get_note(note_id: str, session: Session = Depends(get_session)):
     """
     note = (
         session.execute(
-            select(Note).where(Note.id == note_id, _note_public_condition())
+            select(Note)
+            .where(Note.id == note_id, _note_public_condition())
+            .limit(1)
         )
         .scalars()
         .first()
