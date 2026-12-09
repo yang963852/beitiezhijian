@@ -38,7 +38,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T58 补充书家生卒与历史信息
 
-- `people.life_dates` 为可空 JSON 列；`LifeDateEstimate` 支持 `certain`/`approximate`/`range`/`unknown`，校验 0、布尔、字符串、越界年份、倒置区间与多余字段；`PersonLifeDates` 拒绝“生年晚于卒年”。
+- `people.life_dates` 为可空 JSONB 列（按批准方案）；`LifeDateEstimate` 支持 `certain`/`approximate`/`range`/`unknown`，校验 0、布尔、字符串、越界年份、倒置区间与多余字段；`PersonLifeDates` 拒绝“生年晚于卒年”。
 - 迁移 `t58_person_life_dates` 只加列、不回填、不设默认值；无效或非对象 JSON（缺字段、多余 key、倒置区间）在详情响应中归一为 `NULL` 并记录日志，不 500。
 - 历史介绍继续使用 `zh`/`en`；人物级来源复用 `source_refs.entity_type='person'`（T16 D6）；未引入逐条生卒来源指针。
 - 证据：`backend/tests/test_person_life_dates.py`（30 项）、offline upgrade/downgrade SQL。

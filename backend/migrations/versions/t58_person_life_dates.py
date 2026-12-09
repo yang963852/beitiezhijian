@@ -12,6 +12,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "t58_person_life_dates"
@@ -21,8 +22,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """新增可空 JSON 列，不触碰现有行。"""
-    op.add_column("people", sa.Column("life_dates", sa.JSON(), nullable=True))
+    """新增可空 JSONB 列，不触碰现有行。"""
+    op.add_column(
+        "people", sa.Column("life_dates", postgresql.JSONB(), nullable=True)
+    )
 
 
 def downgrade() -> None:
