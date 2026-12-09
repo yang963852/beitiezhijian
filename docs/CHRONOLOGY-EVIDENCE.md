@@ -622,14 +622,15 @@ DATABASE_URL='postgresql+psycopg://zhangyang@127.0.0.1:5432/bt_windows_dev' \
 
 # 前端（必须 Node 24；本机默认 Node 26 会让 169 项因 localStorage 未定义而失败）
 cd frontend && npm run lint && npm run format:check -- --end-of-line auto && npm test && npm run build
-# lint / format / build 通过；test 389 passed, 4 failed
+# lint / format / build 通过；test 46 个文件 393 项通过
 ```
 
 真实库逐条核对：SQL 与 Python 判定在 189 件作品上完全一致（certain 104、
 approximate 2、range 9、dynasty 40、unknown 34，合计 189，无重叠无遗漏）。
-前端失败集中在 `/notes/:noteId` 的懒加载块：`navigation` 与 `routing` 两项在
-未改动的基线提交 924079f1 上同样失败（已实测）；`deep-links` 一项在全量并发下
-超时、单独运行通过，未在基线上复测。
+前端曾有 4 项失败集中在 `/notes/:noteId` 的懒加载块（`navigation`、`routing`、
+`deep-links`），在未改动的基线提交 924079f1 上同样复现，属既有问题。根因是测试中途
+首次加载 `react-markdown` 模块图的冷启动开销超过等待上限，与产品代码无关；
+`tests/setup.ts` 预热该依赖后 46 个文件 393 项全部通过，未放宽任何超时。
 
 ### 裁定结论（2026-12-10）
 
@@ -667,3 +668,6 @@ approximate 2、range 9、dynasty 40、unknown 34，合计 189，无重叠无遗
   `0ce8861f`（省份名称与城市 / 生卒缺口提示）。三者互相独立，可单独 `git revert`。
 - 单独回退 `0ac5a442` 而保留 `f17bb9d2` 时，前端退回本地派生，真实语料会重新
   显示为“待考”（功能退化但不报错）。
+- 后续提交：`11db9fea`（本节文档）、`5308cd61`（三项裁定的依据与测试注释），
+  以及预热 `react-markdown` 的测试设置提交。三者只涉及文档与测试，不影响运行时
+  行为，可单独 `git revert`。
