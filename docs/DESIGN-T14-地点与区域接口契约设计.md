@@ -1,6 +1,6 @@
 # T14 地点与区域接口契约设计
 
-> **任务状态**：设计完成，待维护者确认（§9 建议决策未经确认前不进入实施）。
+> **任务状态**：设计完成，决策已确认（2026-12-09，见 §9）。
 > **前置条件**：T07 OpenAPI 与后端能力审计、T10 状态归属与 URL 参数设计。
 > **关联文件**：`B/app/models.py`、`B/app/schemas.py`、`B/app/main.py`
 
@@ -210,17 +210,57 @@ GET /api/regions → 选项全部来自已收录地点的 province/city 列派�
 
 ---
 
-## 9. 建议决策清单（**待维护者确认**，确认后另提交记录并勾选索引）
+## 9. 决策记录（2026-12-09 维护者确认）
 
-| 编号 | 事项 | 建议 | 影响 |
+维护者同意按建议采纳以下五项决策，实施细则按 §9.1–§9.5 执行。本记录**只冻结接口契约**，不构成 T31/T32/T33/T34 的实施授权——各任务仍按自身前置条件（数据来源与迁移批准、接口方案批准）单独确认后落地。
+
+| 编号 | 事项 | 决策 | 影响 |
 |------|------|------|------|
-| Q1 | 区域选项端点形态 | **单端点 `GET /api/regions`**（provinces+cities 一次返回） | T32/T36 省市级联一次请求 |
-| Q2 | PlaceSummary 新增字段集 | **city + object_count + coords_state 三字段**，服务端派生/批量计算，**无迁移**（city 列结构变更归 T31 审批） | T33/T36/T48 |
-| Q3 | 范围查询参数命名 | **west/south/east/north 四命名参数**，包含边界，全有或全无（如缺则 400）；URL 侧 T10 `bounds=w,s,e,n` 由 T27 转换 | T34/T42 |
-| Q4 | object_count 计算策略 | **单次 GROUP BY 批量回填**，口径同 T13 §5，禁止逐行 count | T33 实现 |
-| Q5 | 坐标核实状态 | **派生枚举 institution/secondary/unknown**，verification 缺失回退 secondary，unknown 不污染列表可用性 | T36/T48/T68 |
+| Q1 | 区域选项端点形态 | **单端点 `GET /api/regions`**（§9.1）——provinces+cities 一次返回，全部从已收录地点派生 | T32/T36 |
+| Q2 | PlaceSummary 新增字段集 | **city + object_count + coords_state 三字段**（§9.2）——可选带默认，服务端派生，本设计不引入迁移 | T33/T36/T48 |
+| Q3 | 范围查询参数与边界 | **west/south/east/north 四命名参数，包含边界**（§9.3）——全有或全无，违例 400 | T34/T42 |
+| Q4 | object_count 计算策略 | **单次 GROUP BY 批量回填**（§9.4）——同源同值，禁止逐地点 count | T33 |
+| Q5 | 坐标核实状态 | **派生枚举 institution/secondary/unknown**（§9.5）——缺失保守回退，不污染列表可用性 | T36/T48/T68 |
 
-**未决实施前置**（不在本设计批准范围）：city 列迁移（T31，须"数据来源和必要迁移获批准"）；regions/筛选/范围端点实施（T32/T33/T34，各卡"接口方案获批准"）。
+### 9.1 Q1 区域选项细则
+
+- 响应形态冻结：`{"provinces": string[], "cities": {"<省名>": string[]}}`，字段名不再议。
+- `provinces` = 非空 `province` 去重后按中文排序；`cities` 的键为省名，值为该省非空 `city` 去重后按中文排序。两者均从 places 表派生，是“已收录”的镜像，不是行政区划全集。
+- 省市级联由一次请求完成，不拆两个端点、不引入缓存层（选项量级 <100 行，YAGNI）。
+- city 列（T31）补齐前，`cities` 返回空对象 `{}`（不是 `null`，前端遍历安全）；接口永远 200，不以缺数据报错。
+- 无省数据的地点不进选项，但仍出现在地点列表（§6.1）。
+- 前端不得以浏览器定位结果写入 `province`/`city` 筛选；定位只影响视野（T41 独立方案，§8.3）。
+
+### 9.2 Q2 摘要字段细则
+
+- 三字段全部可选、带默认：`city: Optional[str] = None`、`object_count: int = 0`、`coords_state: "institution"|"secondary"|"unknown" = "unknown"`。
+- **无 Alembic 迁移**：`city` 在响应层为可空字段；其列结构与数据补齐属 T31，须“数据来源和必要迁移获批准”后另行实施。
+- `object_count` 与 `PlaceDetail.object_count` 同源同值（§9.4），两处共用同一口径。
+- `coordinate_meta` 保持自由字典，详情页原样展示；摘要只暴露派生枚举（§9.5）。
+- 旧生成类型重生成后兼容：新增字段有默认值，旧客户端按未知字段忽略。
+
+### 9.3 Q3 范围查询细则
+
+- 四个参数均为浮点、各自校验：经度 ∈ [-180, 180]，纬度 ∈ [-90, 90]。
+- **全有或全无**：任一参数出现而其余缺失 → 400，错误信息指明缺失参数；四个全缺 → 不施加边界条件（现有请求零改动）。
+- **包含边界**：`west <= longitude <= east AND south <= latitude <= north`（边界点计入）。
+- 另校验 `west <= east`、`south <= north`；v1 不支持跨 180° 经线回绕（中国语料无此需求），违反 → 400。
+- 与 `province`/`city`/`kind`/`q` 按 AND 组合；省市与范围同时存在时省市仍生效。
+- 无坐标地点在范围查询中排除；矩形内无结果返回 `[]`（合法空态，§6.2）。
+- URL 侧 `bounds=w,s,e,n`（T10）仅作前端契约，由 T27 拆写四参数；非法 bounds 在 URL 侧清理，不依赖 API 400 兜底。
+
+### 9.4 Q4 统计计算细则
+
+- 列表摘要的 `object_count` 由**单次 `GROUP BY objects.collection_place_id`** 批量回填，按 object.id 去重；禁止逐地点 count（N+1）。
+- 口径同 T13 §5：现藏关系 `collection_place_id = place.id` 的实物行数；多作品同地不按作品压缩；空馆藏计 0 且保留行。
+- 摘要数字必须等于详情 `object_count`（T33 验收），两处共用同一查询函数，不复制口径实现。
+
+### 9.5 Q5 坐标核实状态细则
+
+- 派生规则：有坐标且 `coordinate_meta.verification` 表明机构核实 → `institution`；有坐标但 verification 缺失/非机构核实 → `secondary`；无坐标或无 coordinate_meta → `unknown`。
+- verification 的实际取值未核实（§1.4）：判定函数须对缺失与未知取值**保守回退 `secondary`**，绝不冒充机构核实；真实取值映射在 T31 数据核实后补齐，枚举与回退方向不变。
+- `unknown` 地点普通列表照常渲染、详情可达；地图标记按坐标过滤不绘制（现状行为冻结）。
+- UI 标签映射（T36/T48）不得把 `secondary` 渲染为“已核实”。
 
 ---
 
