@@ -9,6 +9,7 @@
  */
 
 import { Link, useParams } from "react-router-dom";
+import { ApiError } from "../api/client";
 import { useDynasties, usePerson } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
@@ -20,9 +21,13 @@ export function PersonDetailPage() {
   const query = usePerson(personId);
   const dynastiesQuery = useDynasties();
 
-  if (!personId) return <NotFoundPage />;
-  if (query.isError)
+  if (!personId) return <NotFoundPage backTo="/persons" backLabel={t.navPersons} />;
+  if (query.isError) {
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return <NotFoundPage backTo="/persons" backLabel={t.navPersons} />;
+    }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
+  }
   if (!query.data) return <Loading />;
   const person = query.data;
 
@@ -84,7 +89,7 @@ export function PersonDetailPage() {
             {person.works.map((w) => (
               <li key={w.id}>
                 <Link
-                  to={`/work/${w.id}`}
+                  to={`/works/${w.id}`}
                   className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
                 >
                   {w.title_zh}
@@ -103,7 +108,7 @@ export function PersonDetailPage() {
             {person.objects.map((o) => (
               <li key={o.id}>
                 <Link
-                  to={`/object/${o.id}`}
+                  to={`/objects/${o.id}`}
                   className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
                 >
                   {o.title_zh}
@@ -114,7 +119,7 @@ export function PersonDetailPage() {
         )}
       </Section>
 
-      <BackLink to="/library" label={t.notesTitle} />
+      <BackLink to="/persons" label={t.navPersons} />
     </article>
   );
 }

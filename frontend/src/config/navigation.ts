@@ -1,5 +1,5 @@
 /**
- * 导航配置数据：报头三个入口的路由与文案键。
+ * 导航配置数据：四栏目（访碑、编年、书家、笔记）的路由与文案键。
  *
  * 数据与界面分离：Shell 不硬编码导航项，而是从此配置渲染。
  * 调整入口只需修改此文件，无需改动组件逻辑。
@@ -26,6 +26,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", end: true, labelKey: "navMap" },
-  { to: "/catalogue", labelKey: "navCatalogue" },
-  { to: "/library", labelKey: "navNotes" },
+  { to: "/chronology", labelKey: "navChronology" },
+  { to: "/persons", labelKey: "navPersons" },
+  { to: "/notes", labelKey: "navNotes" },
 ] as const;

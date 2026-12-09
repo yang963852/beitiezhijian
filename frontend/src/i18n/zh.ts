@@ -82,6 +82,11 @@ export interface Strings {
 
   notesTitle: string;
   notesHint: string;
+  noteDetailUnavailable: string;
+  underConstructionTitle: string;
+  underConstructionHint: string;
+  personsTitle: string;
+  personsHint: string;
   peopleCountLabel: string;
   noPeople: string;
 
@@ -171,7 +176,12 @@ export const zhStrings: Strings = {
   noDynastyWorks: "该朝代暂无作品记录。",
 
   notesTitle: "笔记",
-  notesHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
+  notesHint: "笔记内容按主题整理，开放后会在此列出。",
+  noteDetailUnavailable: "这篇笔记尚未开放。",
+  underConstructionTitle: "栏目建设中",
+  underConstructionHint: "内容正在整理，稍后开放；可先浏览访碑、编年与书家。",
+  personsTitle: "书家",
+  personsHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
   peopleCountLabel: "位书家",
   noPeople: "没有符合条件的书家。",
 

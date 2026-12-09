@@ -120,7 +120,7 @@ export function MapPage() {
                 </div>
                 {p.province && <p className="mt-1 text-xs text-ink-3 font-kai">{p.province}</p>}
                 <Link
-                  to={`/place/${p.id}`}
+                  to={`/places/${p.id}`}
                   className="block mt-2 text-accent font-kai text-[13px] hover:underline"
                 >
                   {t.explorePlace} →
@@ -137,7 +137,7 @@ export function MapPage() {
           places={places}
           selectedPlaceId={null}
           loading={query.isLoading}
-          onSelectPlace={(id) => navigate(`/place/${id}`)}
+          onSelectPlace={(id) => navigate(`/places/${id}`)}
         />
       </div>
 

@@ -79,7 +79,13 @@ export const enStrings: Strings = {
   noDynastyWorks: "No works are recorded for this dynasty yet.",
 
   notesTitle: "Notes",
-  notesHint: "Browse the calligraphers of every era; open a stele from their works.",
+  notesHint: "Notes will be listed here by topic once they are published.",
+  noteDetailUnavailable: "This note is not published yet.",
+  underConstructionTitle: "Under construction",
+  underConstructionHint:
+    "Content is being prepared. In the meantime, browse places, chronology and calligraphers.",
+  personsTitle: "Calligraphers",
+  personsHint: "Browse the calligraphers of every era; open a stele from their works.",
   peopleCountLabel: "calligraphers",
   noPeople: "No calligraphers match the filters.",
 

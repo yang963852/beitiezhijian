@@ -63,9 +63,9 @@ export function LibraryPage() {
     <div className="max-w-[920px] mx-auto">
       <header className="px-1 mb-4">
         <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
-          {t.notesTitle}
+          {t.personsTitle}
         </h1>
-        <p className="font-kai text-sm text-ink-3">{t.notesHint}</p>
+        <p className="font-kai text-sm text-ink-3">{t.personsHint}</p>
       </header>
 
       {peopleQuery.isLoading || dynastiesQuery.isLoading ? <Loading /> : null}
@@ -73,7 +73,7 @@ export function LibraryPage() {
       {total === 0 && !peopleQuery.isLoading && <Empty label={t.noPeople} />}
 
       {total > 0 && (
-        <nav className="grid gap-6" aria-label={t.notesTitle}>
+        <nav className="grid gap-6" aria-label={t.personsTitle}>
           {grouped.groups.map(({ dynasty, people }) => (
             <section key={dynasty.id}>
               <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
@@ -86,7 +86,7 @@ export function LibraryPage() {
                 {people.map((p) => (
                   <li key={p.id}>
                     <Link
-                      to={`/person/${p.id}`}
+                      to={`/persons/${p.id}`}
                       className="block py-[9px] px-1 border-b border-line-soft last:border-b-0 hover:bg-surface-hover rounded-sm transition-colors"
                     >
                       <span
@@ -116,7 +116,7 @@ export function LibraryPage() {
                 {grouped.undated.map((p) => (
                   <li key={p.id}>
                     <Link
-                      to={`/person/${p.id}`}
+                      to={`/persons/${p.id}`}
                       className="block py-[9px] px-1 border-b border-line-soft last:border-b-0 hover:bg-surface-hover rounded-sm transition-colors"
                     >
                       <span

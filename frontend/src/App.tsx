@@ -1,53 +1,21 @@
 /**
- * 碑帖之间 — 访碑. 路由入口。
+ * 碑帖之间 — 应用入口。
  *
- * 路由结构：
- *   /            地图首页（三栏工作台）
- *   /works       碑帖作品检索
- *   /work/:id    作品详情
- *   /object/:id  实物详情
- *   /place/:id   地点详情
- *   /catalogue   编年（按朝代浏览全部作品）
- *   /library     笔记（书家索引）
- *   /person/:id 书家详情
- *
+ * 路由表在 src/router.tsx（可被测试以 createMemoryRouter 复用）。
  * 数据流：页面 → TanStack Query hooks → api/client → FastAPI。
  * 各页面经 React.lazy 懒加载，入口 chunk 只含路由骨架；
- * 加载失败由 ErrorRouteBoundary 显示重试而非白屏。
+ * 加载失败由 RouteErrorBoundary 显示重试而非白屏。
  */
 
-import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, type ErrorInfo, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { ApiError } from "./api/client";
 import { LocaleProvider } from "./i18n";
 import { useLocale } from "./i18n/use-locale";
 import { ThemeProvider } from "./theme";
-import { Shell } from "./components/layout/Shell";
+import { routes } from "./router";
 import { Loading } from "./components/ui";
-
-const MapPage = lazy(() => import("./pages/MapPage").then((m) => ({ default: m.MapPage })));
-const WorksPage = lazy(() => import("./pages/WorksPage").then((m) => ({ default: m.WorksPage })));
-const WorkDetailPage = lazy(() =>
-  import("./pages/WorkDetailPage").then((m) => ({ default: m.WorkDetailPage }))
-);
-const ObjectDetailPage = lazy(() =>
-  import("./pages/ObjectDetailPage").then((m) => ({ default: m.ObjectDetailPage }))
-);
-const PlaceDetailPage = lazy(() =>
-  import("./pages/PlaceDetailPage").then((m) => ({ default: m.PlaceDetailPage }))
-);
-const CataloguePage = lazy(() =>
-  import("./pages/CataloguePage").then((m) => ({ default: m.CataloguePage }))
-);
-const LibraryPage = lazy(() =>
-  import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage }))
-);
-const PersonDetailPage = lazy(() =>
-  import("./pages/PersonDetailPage").then((m) => ({ default: m.PersonDetailPage }))
-);
-const NotFoundPage = lazy(() =>
-  import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
-);
 
 /** 路由 chunk 加载失败时的视图：提示 + 重试按钮。 */
 function RouteErrorView() {
@@ -101,27 +69,19 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
+      // 4xx 是确定性失败（如记录不存在），重试只会拖慢错误呈现；
+      // 网络/5xx 保留一次自动重试，之后由用户手动重试。
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+          return false;
+        }
+        return failureCount < 1;
+      },
     },
   },
 });
 
-const router = createBrowserRouter([
-  {
-    path: "/",
-    element: <Shell />,
-    children: [
-      { index: true, element: <MapPage /> },
-      { path: "works", element: <WorksPage /> },
-      { path: "work/:workId", element: <WorkDetailPage /> },
-      { path: "object/:objectId", element: <ObjectDetailPage /> },
-      { path: "place/:placeId", element: <PlaceDetailPage /> },
-      { path: "catalogue", element: <CataloguePage /> },
-      { path: "library", element: <LibraryPage /> },
-      { path: "person/:personId", element: <PersonDetailPage /> },
-      { path: "*", element: <NotFoundPage /> },
-    ],
-  },
-]);
+const router = createBrowserRouter(routes);
 
 export function App() {
   return (

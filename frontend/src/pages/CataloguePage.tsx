@@ -114,7 +114,7 @@ export function CataloguePage() {
                     return (
                       <li key={w.id} className="min-w-0">
                         <Link
-                          to={`/work/${w.id}`}
+                          to={`/works/${w.id}`}
                           className="group block p-[10px_14px] border border-line-soft rounded-sm bg-surface hover:border-line hover:bg-surface-hover transition-colors"
                         >
                           <span className="flex items-baseline gap-2 min-w-0">

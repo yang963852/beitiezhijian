@@ -8,6 +8,7 @@
  */
 
 import { Link, useParams } from "react-router-dom";
+import { ApiError } from "../api/client";
 import { useWork, useObjects } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
@@ -19,9 +20,13 @@ export function WorkDetailPage() {
   const workQuery = useWork(workId);
   const objectsQuery = useObjects({ work_id: workId ?? "" });
 
-  if (!workId) return <NotFoundPage />;
-  if (workQuery.isError)
+  if (!workId) return <NotFoundPage backTo="/works" backLabel={t.backToWorks} />;
+  if (workQuery.isError) {
+    if (workQuery.error instanceof ApiError && workQuery.error.status === 404) {
+      return <NotFoundPage backTo="/works" backLabel={t.backToWorks} />;
+    }
     return <ErrorNotice message={String(workQuery.error)} onRetry={() => workQuery.refetch()} />;
+  }
   if (!workQuery.data) return <Loading />;
   const work = workQuery.data;
 
@@ -31,11 +36,16 @@ export function WorkDetailPage() {
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
           <Badge>{work.study_category === "bei" ? t.studyBei : t.studyTie}</Badge>
         </p>
-        <h1 lang="zh-Hans" className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0">
+        <h1
+          lang="zh-Hans"
+          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+        >
           {work.title_zh}
         </h1>
         {work.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">{work.title_en}</p>
+          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">
+            {work.title_en}
+          </p>
         )}
       </header>
 
@@ -65,8 +75,15 @@ export function WorkDetailPage() {
                 <span className="min-w-[5em] text-ink-4 text-[11.5px] tracking-[0.04em] font-kai">
                   [{a.role}]
                 </span>
-                <span lang="zh-Hans" className="font-zh text-[15px] text-ink">{a.name_zh}</span>
-                {a.name_en && <span lang="en" className="text-xs text-ink-4"> · {a.name_en}</span>}
+                <span lang="zh-Hans" className="font-zh text-[15px] text-ink">
+                  {a.name_zh}
+                </span>
+                {a.name_en && (
+                  <span lang="en" className="text-xs text-ink-4">
+                    {" "}
+                    · {a.name_en}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -91,14 +108,20 @@ export function WorkDetailPage() {
       <Section title={t.objectsLabel}>
         {objectsQuery.isLoading && <Loading />}
         {objectsQuery.isError && (
-          <ErrorNotice message={String(objectsQuery.error)} onRetry={() => objectsQuery.refetch()} />
+          <ErrorNotice
+            message={String(objectsQuery.error)}
+            onRetry={() => objectsQuery.refetch()}
+          />
         )}
         {objectsQuery.data && objectsQuery.data.length === 0 && <Empty label={t.noObjects} />}
         {objectsQuery.data && objectsQuery.data.length > 0 && (
           <ul className="list-none mt-2 p-0 grid gap-1">
             {objectsQuery.data.map((o) => (
               <li key={o.id}>
-                <Link to={`/object/${o.id}`} className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm">
+                <Link
+                  to={`/objects/${o.id}`}
+                  className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
+                >
                   {o.title_zh}
                 </Link>
               </li>
@@ -109,13 +132,20 @@ export function WorkDetailPage() {
 
       {work.sources.length > 0 && (
         <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">{t.sourcesLabel}</summary>
+          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
+            {t.sourcesLabel}
+          </summary>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {work.sources.map((s) => (
               <li key={s.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
                 <span className="text-ink">{s.title}</span>
                 {s.url && (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-accent no-underline hover:underline ml-1">
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent no-underline hover:underline ml-1"
+                  >
                     {s.url}
                   </a>
                 )}
@@ -131,11 +161,15 @@ export function WorkDetailPage() {
             {t.reviewNoteLabel} / {t.notesLabel}
           </summary>
           {work.review_note_zh && (
-            <p className="mt-2 text-sm text-ink-2 bg-accent-wash p-2.5 rounded-sm">{work.review_note_zh}</p>
+            <p className="mt-2 text-sm text-ink-2 bg-accent-wash p-2.5 rounded-sm">
+              {work.review_note_zh}
+            </p>
           )}
           {work.notes_zh.length > 0 && (
             <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
-              {work.notes_zh.map((n, i) => <li key={i}>{n}</li>)}
+              {work.notes_zh.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
             </ul>
           )}
         </details>

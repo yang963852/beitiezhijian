@@ -7,6 +7,7 @@
  */
 
 import { Link, useParams } from "react-router-dom";
+import { ApiError } from "../api/client";
 import { useObject } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
@@ -18,9 +19,13 @@ export function ObjectDetailPage() {
   const { objectId } = useParams();
   const query = useObject(objectId);
 
-  if (!objectId) return <NotFoundPage />;
-  if (query.isError)
+  if (!objectId) return <NotFoundPage backTo="/" />;
+  if (query.isError) {
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return <NotFoundPage backTo="/" />;
+    }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
+  }
   if (!query.data) return <Loading />;
   const obj = query.data;
   const labels = locale === "zh" ? objectTypesZh : objectTypesEn;
@@ -54,7 +59,7 @@ export function ObjectDetailPage() {
         {obj.collection_place && (
           <Fact term={t.collectionLabel}>
             <Link
-              to={`/place/${obj.collection_place.id}`}
+              to={`/places/${obj.collection_place.id}`}
               className="text-accent no-underline hover:underline"
             >
               {obj.collection_place.name_zh}
@@ -132,7 +137,7 @@ export function ObjectDetailPage() {
             {obj.relationships.map((r) => (
               <li key={r.to_object_id}>
                 <Link
-                  to={`/object/${r.to_object_id}`}
+                  to={`/objects/${r.to_object_id}`}
                   className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
                 >
                   {r.type}

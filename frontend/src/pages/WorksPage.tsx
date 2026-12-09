@@ -143,7 +143,7 @@ export function WorksPage() {
               >
                 {CJK_NUMS[i] ?? i + 1}
               </span>
-              <Link to={`/work/${w.id}`} className="block">
+              <Link to={`/works/${w.id}`} className="block">
                 <span
                   lang="zh-Hans"
                   className="font-zh font-medium text-base text-ink leading-[1.55] block"

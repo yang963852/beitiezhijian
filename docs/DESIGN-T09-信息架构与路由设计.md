@@ -117,7 +117,8 @@
 |------|------|
 | 路径匹配但实体 ID 不存在 | 页面渲染 404 视图（如知识库中无此作品），不重定向 |
 | 路径不匹配任何路由 | NotFoundPage（现有通配） |
-| 路径格式错误（如 `/works/` 缺 ID） | NotFoundPage |
+| `/works/` 尾斜杠 | 视为作品列表（React Router 实测行为）；不为此单独造 404 |
+| 路径格式错误（如 `/work/` 缺 ID） | NotFoundPage |
 | 查询参数含非法值（如 `?year=abc`） | 页面加载，参数由工具解析为空，回退默认值 |
 
 > 区分"路径不存在"与"实体不存在"：前者是路由未定义，后者是路由匹配但数据查不到。实体不存在时仍渲染目标页面布局，主体区域显示 404 文案，导航高亮保持当前栏目——让用户知道自己在哪个栏目下、只是内容不存在。
@@ -367,3 +368,12 @@ URL: /works/invalid-id-9999
 | 实体 ID 不存在时误用通配 404 | 用户丢失导航上下文 | 详情页内 404 文案，不跳通配页 |
 
 **回滚方案**：路由注册集中在 `App.tsx`，兼容别名集中在路由 children 数组。回滚只需将新路由替换为旧路由表，旧路径自动生效。无需数据库迁移或后端变更。
+
+## 11. T28 实施记录（2026-12-09）
+
+- 路由表抽到 `S/router.tsx`（导出 `routes`），`App.tsx` 用 `createBrowserRouter(routes)`；懒加载页面集中在 `S/pages/lazy-pages.ts`，旧路径组件在 `S/components/LegacyRedirect.tsx`。测试用 `createMemoryRouter(routes, …)` 复现真实路由。
+- `LegacyRedirect` 使用 `useLocation()` 的 `search/hash/state` 与 `useParams()`，`<Navigate replace>`；不读 `window.location`，MemoryRouter 下可测。六条旧路径全部单向重定向，无环。
+- 详情页区分 `ApiError.status === 404` 与网络/5xx：404 在详情页内渲染「未找到该记录」并给出所属列表出口（作品→`/works`、实物/地点→`/`、书家→`/persons`），不显示重试；其他错误保留 `ErrorNotice` 重试。QueryClient 对 4xx 不自动重试，对网络/5xx 保留一次自动重试。
+- `/notes` 与 `/notes/:noteId` 注册为真实建设状态占位页（不伪造正文），T64/T65 替换。
+- 站内链接统一改为复数新路径；`NAV_ITEMS` 同步改为四栏目（`/`、`/chronology`、`/persons`、`/notes`），T29 在此基础上做悬浮导航、当前栏目归属与设置入口。
+- 验收测试 `F/tests/routing.test.tsx`：六条旧路径查询串保留、后退跳过旧路径、通配 404、实体 404 与 502 可重试、五个动态参数名对应正确端点、笔记占位页。共 16 项。
