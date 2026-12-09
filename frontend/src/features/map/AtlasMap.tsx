@@ -3,8 +3,9 @@
  * 地图对站点是可选的：无密钥时自动降级，地点检索不受影响。
  *
  * 生命周期：每个 places 数组对应一个适配器。普通重渲染不重新运行此 effect；
- * 地点集合替换（重新获取 / 筛选变更）时重新挂载。
+ * 地点集合替换（重新获取 / 筛选变更）或用户点击重试时重新挂载。
  * 不可用（无密钥 / 无坐标）从 props 推导；仅异步挂载是状态化的。
+ * T38 将把初始化与标记更新分离，届时不再按 places 整体重建。
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -20,16 +21,22 @@ export function AtlasMap({
   selectedPlaceId,
   onSelectPlace,
   loading,
+  configured = mapIsConfigured,
+  adapterFactory = createTiandituAdapter,
 }: {
   places: PlaceSummary[];
   selectedPlaceId: string | null;
   onSelectPlace: (id: string) => void;
   loading: boolean;
+  /** 测试或受控环境可覆盖；生产默认读取 VITE_TIANDITU_KEY。 */
+  configured?: boolean;
+  adapterFactory?: typeof createTiandituAdapter;
 }) {
   const { t, locale } = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const adapterRef = useRef<ReturnType<typeof createTiandituAdapter> | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | MapFailure | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const markers: MapMarker[] = places
     .filter((p) => p.longitude !== null && p.latitude !== null)
@@ -40,7 +47,7 @@ export function AtlasMap({
       label: locale === "zh" ? p.name_zh : (p.name_en ?? p.name_zh),
     }));
 
-  const staticFailure: MapFailure | null = !mapIsConfigured
+  const staticFailure: MapFailure | null = !configured
     ? { code: "missing-key", message: "" }
     : markers.length === 0
       ? { code: "missing-coordinates", message: "" }
@@ -64,10 +71,10 @@ export function AtlasMap({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || markers.length === 0 || !mapIsConfigured) return;
+    if (!container || markers.length === 0 || !configured) return;
 
     let cancelled = false;
-    const adapter = createTiandituAdapter();
+    const adapter = adapterFactory();
     adapterRef.current = adapter;
     setStatus("loading");
 
@@ -87,8 +94,8 @@ export function AtlasMap({
       adapter.destroy();
       adapterRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount per place set
-  }, [places]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount per place set / retry
+  }, [places, retryNonce, configured, adapterFactory]);
 
   if (staticFailure?.code === "missing-coordinates") {
     return (
@@ -102,13 +109,28 @@ export function AtlasMap({
     staticFailure ??
     (status !== null && status !== "loading" && status !== "ready" ? status : null);
   const noKey = effectiveFailure?.code === "missing-key";
+  const retryable =
+    effectiveFailure !== null &&
+    ["script-error", "timeout", "sdk-error"].includes(effectiveFailure.code);
 
   return (
     <div className="map-panel">
       <div ref={containerRef} className="map-container" data-testid="atlas-map" />
       {status !== "ready" && status !== null && (
         <div className="map-status" role="status">
-          {status === "loading" ? t.mapLoading : failureText(status as MapFailure)}
+          <span>{status === "loading" ? t.mapLoading : failureText(status as MapFailure)}</span>
+          {retryable && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatus("loading");
+                setRetryNonce((nonce) => nonce + 1);
+              }}
+              className="ml-2 font-kai text-accent-strong hover:underline"
+            >
+              {t.retry}
+            </button>
+          )}
         </div>
       )}
       <span className="map-attribution">{t.mapAttribution}</span>

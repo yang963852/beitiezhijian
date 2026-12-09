@@ -1,9 +1,12 @@
 /** 地图降级文案随界面语言切换，且不再用显示字符串判断状态。 */
 
-import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { AtlasMap } from "../src/features/map/AtlasMap";
+import { MapLoadError } from "../src/features/map/tianditu";
+import type { MapAdapter } from "../src/features/map/types";
 
 const place = {
   id: "p1",
@@ -16,6 +19,7 @@ const place = {
 };
 
 afterEach(() => {
+  vi.restoreAllMocks();
   localStorage.clear();
   document.documentElement.lang = "zh-Hans";
 });
@@ -54,5 +58,33 @@ describe("AtlasMap fallback", () => {
       screen.getByText("No map key is configured; the place list remains available.")
     ).toBeInTheDocument();
     expect(screen.getByText("Tianditu")).toBeInTheDocument();
+  });
+
+  it("offers a user-triggered retry after a script failure, once per click", async () => {
+    const failingAdapter: MapAdapter = {
+      mount: vi.fn().mockRejectedValue(new MapLoadError("script-error", "offline")),
+      focus: vi.fn(),
+      fit: vi.fn(),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => failingAdapter);
+
+    render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[place]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          loading={false}
+          configured
+          adapterFactory={factory}
+        />
+      </LocaleProvider>
+    );
+
+    expect(await screen.findByText("地图脚本加载失败。")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "重新加载" }));
+    await waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("地图脚本加载失败。")).toBeInTheDocument();
   });
 });
