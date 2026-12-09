@@ -148,7 +148,7 @@ GET /api/works?page=3&limit=50
 
 ### 6.2 署名确定度 `Attribution.certainty` 枚举
 
-`certain`（确证）| `attributed`（传说署名）| `uncertain`（存疑）。UI 以 tag 呈现，`attributed`/`uncertain` 不链接到人物断言性页（人物页展示原始角色并标确定度）。
+以数据库 CHECK 四值为准（T16 D1 更正）：`documented`（有据署名）| `approximate`（大致署名）| `disputed`（争议署名）| `unknown`（署名待考）。UI 以 tag 呈现；`disputed`/`unknown` 可以链接人物页，但必须带确定度标签，人物页展示原始角色，不渲染成确证。未识别值原样保留并按 `unknown` 处理，不得冒充 `documented`。
 
 ### 1.3 升级叙述
 
