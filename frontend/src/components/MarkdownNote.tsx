@@ -20,6 +20,13 @@ const markdownUrlTransform: UrlTransform = (url, key) =>
   safeMarkdownUrl(url, key === "src" ? "image" : "link") ?? "";
 
 const components: Components = {
+  // 正文标题整体降一级，避免与页面 h1 形成两个顶级标题或跳级。
+  h1: ({ children }) => <h2>{children}</h2>,
+  h2: ({ children }) => <h3>{children}</h3>,
+  h3: ({ children }) => <h4>{children}</h4>,
+  h4: ({ children }) => <h5>{children}</h5>,
+  h5: ({ children }) => <h6>{children}</h6>,
+  h6: ({ children }) => <h6>{children}</h6>,
   a({ href, children }) {
     const safe = safeMarkdownUrl(href, "link");
     if (!safe) return <span>{children}</span>;
@@ -72,7 +79,8 @@ class MarkdownErrorBoundary extends Component<
 export function MarkdownNote({ markdown, lang }: { markdown: string; lang: "zh-Hans" | "en" }) {
   return (
     <div className="note-markdown" lang={lang}>
-      <MarkdownErrorBoundary markdown={markdown}>
+      {/* key 使正文变化时重建边界，避免上一篇的渲染失败锁死后续文章。 */}
+      <MarkdownErrorBoundary key={`${lang}:${markdown}`} markdown={markdown}>
         <ReactMarkdown skipHtml urlTransform={markdownUrlTransform} components={components}>
           {markdown}
         </ReactMarkdown>

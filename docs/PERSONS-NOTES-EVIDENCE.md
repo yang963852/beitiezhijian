@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | `npm run lint` | 0 | 通过 |
 | `npm run format:check` | 0 | 通过 |
-| `npm test` | 0 | 44 个测试文件、369 项全部通过 |
-| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.65 kB（gzip 38.21 kB），`NotesPage` chunk 2.86 kB（gzip 1.35 kB） |
+| `npm test` | 0 | 44 个测试文件、372 项全部通过 |
+| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.93 kB（gzip 38.27 kB），`NotesPage` chunk 2.88 kB（gzip 1.36 kB） |
 
 后端（`backend/.venv`，`DATABASE_URL` 指向不可达地址以确认跳过路径）：
 
@@ -48,8 +48,8 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 - 新增 `PersonCard`：姓名、英文名、别号、书家状态、原始角色、最多三条 `works_preview`，无作品但有实物署名时显示实物数；不发请求、不写“代表作”。
 - `/persons` 以 `scope=calligrapher` 为默认，支持 `q`/`dynasty`/`scope`/`page` URL；显式 `?scope=all` 保留全人物查询并在总数上改用“人物”口径；无效 `scope` 被清理。
-- 服务端顺序分组；未知朝代组兜底排在最后；分页、越界页“回到第一页”、加载、空态与失败重试接入。
-- 证据：`frontend/tests/library-page.test.tsx`（9 项：默认/显式 scope、分组顺序、URL 往返、分页、空态、无逐卡详情请求）。
+- 服务端顺序分组；未知朝代组兜底排在最后；分页、越界页“回到第一页”、加载、空态与失败重试接入；朝代名称加载失败时显示可重试错误与“朝代名称暂不可用”，不再暴露原始 ID。
+- 证据：`frontend/tests/library-page.test.tsx`（10 项：默认/显式 scope、分组顺序、URL 往返、分页、空态、朝代名失败、无逐卡详情请求）。
 - 未验证：360/768/1440 浏览器视觉与键盘操作；“时代待考”组和组内人数是**当前页**口径，跨页时该组可能只在最后一页出现。
 
 ### T60 书家详情完善
@@ -89,14 +89,14 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 - `/notes` 改为真实目录：标题、发布日期、当前语言摘要、详情链接；按接口顺序显示，不请求正文。
 - `q`/`page` 进入 URL，支持分享恢复与翻页；搜索变化回到第一页。
-- 空列表显示“暂无公开笔记。”，加载失败显示可重试错误，越界页显示“这一页没有结果”并可回到第一页；缺英文摘要时不回退中文摘要。
-- 证据：`frontend/tests/notes-page.test.tsx`（7 项）、`tests/dates.test.ts` 发布日期格式测试。
+- 空目录显示“暂无公开笔记。”，带 q 的空结果显示“没有符合条件的笔记。”，加载失败显示可重试错误，越界页显示“这一页没有结果”并可回到第一页；缺英文摘要时不回退中文摘要。
+- 证据：`frontend/tests/notes-page.test.tsx`（9 项）、`tests/dates.test.ts` 发布日期格式测试。
 - 未验证：浏览器视觉、真实公开笔记数据。
 
 ### T65 Markdown 笔记阅读页面
 
-- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.65 kB / 38.21 kB gzip，列表 chunk 2.86 kB / 1.35 kB gzip。
-- 安全边界：`skipHtml` 丢弃原始 HTML；不引入 `rehype-raw`；链接仅允许 http/https、同源根路径、页内 fragment；图片仅允许 https 与同源根路径；外链统一 `target=_blank` + `rel=noopener noreferrer` 并带 `↗` 外链标记；图片 `loading=lazy`、`decoding=async`；渲染异常回退转义纯文本。
+- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.93 kB / 38.27 kB gzip，列表 chunk 2.88 kB / 1.36 kB gzip。
+- 安全边界：`skipHtml` 丢弃原始 HTML；不引入 `rehype-raw`；链接仅允许 http/https、同源根路径、页内 fragment；图片仅允许 https 与同源根路径；外链统一 `target=_blank` + `rel=noopener noreferrer` 并带 `↗` 外链标记；图片 `loading=lazy`、`decoding=async`；正文标题整体降一级，缺译提示在正文之前；渲染异常回退转义纯文本，正文变化时重建错误边界。
 - 缺译与空正文使用不同文案；统一 404 复用详情页。
 - 证据：`frontend/tests/note-detail.test.tsx`（11 项，含 T17 §5.7 XSS/危险协议/图片向量）。
 - 未验证：真实浏览器（Chromium/Firefox/Safari）中的脚本执行、窄屏溢出、真实图片加载与版权；jsdom 只能验证 DOM 结构。
@@ -117,6 +117,9 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 | 生卒坏数据 | 详情将无效 `life_dates` 归一为 NULL 并记日志；不会 500 或推断 |
 | Markdown 注入/危险链接 | 协议白名单 + `skipHtml` + 自定义组件；测试覆盖；出现新绕过时回退到转义纯文本（`MarkdownErrorBoundary`） |
 | 书家范围误标 | `scope=all` 保留全部人物；卡片/详情显示原始角色与确定度；不写“代表作” |
+| 别名检索跨别名误命中 | 当前以空格拼接 `aliases` 数组做子串匹配；真实库若出现跨别名命中，改用 `unnest` 逐元素匹配并补测试 |
+| 公开日期受数据库时区影响 | 公开谓词使用数据库 `CURRENT_DATE`；部署时确认会话时区与编辑口径一致，必要时改用显式日期参数 |
+| 待考组跨页 | “时代待考”按服务端 `NULLS LAST` 排序，可能只在最后一页出现；页面已按当前页分组，完整定位依赖翻页 |
 | 前端回归 | 每个任务独立提交，可按提交回退；OpenAPI/类型由生成脚本重建 |
 
 ## 5. PR 与审批记录

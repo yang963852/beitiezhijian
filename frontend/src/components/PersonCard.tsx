@@ -87,7 +87,12 @@ export function PersonCard({
                 to={`/works/${work.id}`}
                 className="text-accent no-underline hover:underline"
               >
-                {work.title_zh}
+                <span lang="zh-Hans">{work.title_zh}</span>
+                {work.title_en && (
+                  <span lang="en" className="ml-1">
+                    {work.title_en}
+                  </span>
+                )}
                 <span className="ml-1 text-ink-4">
                   {locale === "zh"
                     ? `（${labelOf(roleLabels, work.role)} · ${labelOf(

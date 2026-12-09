@@ -83,7 +83,7 @@ export function LibraryPage() {
     ];
     return orderedKeys.map((key) => ({
       key,
-      dynastyName: key === "__undated__" ? null : (dynastyNames.get(key) ?? key),
+      dynastyName: key === "__undated__" ? null : (dynastyNames.get(key) ?? null),
       people: byDynasty.get(key) ?? [],
     }));
   }, [data, dynastiesQuery.data, locale]);
@@ -154,6 +154,12 @@ export function LibraryPage() {
       {peopleQuery.isError && (
         <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
       )}
+      {dynastiesQuery.isError && (
+        <ErrorNotice
+          message={String(dynastiesQuery.error)}
+          onRetry={() => dynastiesQuery.refetch()}
+        />
+      )}
       {data && groups.length === 0 && page > 1 && total > 0 && (
         <div role="status" className="py-3">
           <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
@@ -171,7 +177,10 @@ export function LibraryPage() {
           {groups.map((group) => (
             <section key={group.key}>
               <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
-                {group.dynastyName ?? t.periodUnknownLabel}
+                {group.key === "__undated__"
+                  ? t.periodUnknownLabel
+                  : (group.dynastyName ??
+                    (dynastiesQuery.isLoading ? t.loading : t.dynastyNameUnavailable))}
               </h2>
               <ul className="list-none p-0 m-0">
                 {group.people.map((person) => (

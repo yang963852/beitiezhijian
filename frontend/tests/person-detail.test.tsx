@@ -56,7 +56,7 @@ const object = {
   collection_place: {
     id: "place-xian-beilin-museum",
     name_zh: "西安碑林博物馆",
-    name_en: null,
+    name_en: "Xi'an Beilin Museum",
     kind: "institution",
     province: "陕西",
     city: "西安",
@@ -219,6 +219,8 @@ describe("PersonDetailPage", () => {
     expect(screen.getAllByText("万安桥记")).toHaveLength(1);
     expect(screen.getByText("书写 · 有据署名；撰文 · 有据署名")).toBeInTheDocument();
     expect(screen.getByText("撰文 · 争议署名")).toBeInTheDocument();
+    // 未知创作年代由 WorkCard 显示“待考”，不构造虚构年份。
+    expect(screen.getAllByText(/待考/).length).toBeGreaterThan(0);
 
     expect(screen.getByRole("link", { name: /示例拓本/ })).toHaveAttribute(
       "href",
@@ -245,6 +247,9 @@ describe("PersonDetailPage", () => {
     expect(screen.getByText("c. 1012–1067")).toBeInTheDocument();
     expect(screen.getByText("Works with primary attribution")).toBeInTheDocument();
     expect(screen.getByText("Other associations")).toBeInTheDocument();
+    expect(screen.getByText("Northern Song")).toBeInTheDocument();
+    expect(screen.getByText("English biography.")).toBeInTheDocument();
+    expect(screen.getByText(/Xi'an Beilin Museum/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Calligraphers" })).toHaveAttribute("href", "/persons");
   });
 

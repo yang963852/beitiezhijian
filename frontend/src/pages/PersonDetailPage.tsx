@@ -56,7 +56,7 @@ export function PersonDetailPage() {
   const dynastyName = (() => {
     if (!person.dynasty_id) return null;
     const dynasty = (dynastiesQuery.data ?? []).find((item) => item.id === person.dynasty_id);
-    return dynasty ? (locale === "zh" ? dynasty.zh : dynasty.en) : person.dynasty_id;
+    return dynasty ? (locale === "zh" ? dynasty.zh : dynasty.en) : null;
   })();
 
   const stateLabels = locale === "zh" ? calligrapherStatesZh : calligrapherStatesEn;
@@ -154,9 +154,21 @@ export function PersonDetailPage() {
         )}
       </header>
 
+      {dynastiesQuery.isError && (
+        <ErrorNotice
+          message={String(dynastiesQuery.error)}
+          onRetry={() => dynastiesQuery.refetch()}
+        />
+      )}
+
       <dl className="mt-5 pt-4 border-t border-line-soft">
         <Fact term={t.personDynastyLabel}>
-          {dynastyName ?? t.periodUnknownLabel}
+          {dynastyName ??
+            (person.dynasty_id
+              ? dynastiesQuery.isLoading
+                ? t.loading
+                : t.dynastyNameUnavailable
+              : t.periodUnknownLabel)}
           {person.dynasty_id && (
             <span className="block mt-0.5">
               <Link
@@ -221,13 +233,16 @@ export function PersonDetailPage() {
         ) : (
           <ul className="list-none mt-2 p-0 grid gap-1">
             {objectItems.map((item) => {
+              const placeName = item.object.collection_place
+                ? locale === "zh"
+                  ? item.object.collection_place.name_zh
+                  : (item.object.collection_place.name_en ?? item.object.collection_place.name_zh)
+                : null;
               const meta = [
                 labelOf(objectTypeLabels, item.object.object_type),
                 labelOf(survivalLabels, item.object.survival_status),
-                item.object.collection_place
-                  ? `${labelOf(collectionKindLabels, item.object.collection_kind)} · ${
-                      item.object.collection_place.name_zh
-                    }`
+                placeName
+                  ? `${labelOf(collectionKindLabels, item.object.collection_kind)} · ${placeName}`
                   : labelOf(collectionKindLabels, item.object.collection_kind),
               ].filter(Boolean);
               return (

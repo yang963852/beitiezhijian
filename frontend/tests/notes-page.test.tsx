@@ -165,6 +165,41 @@ describe("NotesPage", () => {
     });
   });
 
+  it("uses a search-specific empty state when q matches nothing", async () => {
+    vi.stubGlobal("fetch", mockApi([], 0));
+    renderPage(["/notes?q=%E6%97%A0%E5%8C%B9%E9%85%8D"]);
+
+    expect(await screen.findByText("没有符合条件的笔记。")).toBeInTheDocument();
+    expect(screen.queryByText("暂无公开笔记。")).not.toBeInTheDocument();
+  });
+
+  it("retries a failed catalogue request exactly once", async () => {
+    let calls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (!url.includes("/api/notes")) return Promise.reject(new Error(`unexpected ${url}`));
+      calls += 1;
+      if (calls === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "temporary outage" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      return Promise.resolve(
+        jsonResponse({ items: notes, total: notes.length, page: 1, limit: 20 })
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("temporary outage");
+    await userEvent.click(screen.getByRole("button", { name: "重新加载" }));
+    expect(await screen.findByText("新近笔记")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
   it("shows an empty state without pretending the request failed", async () => {
     vi.stubGlobal("fetch", mockApi([], 0));
     renderPage();

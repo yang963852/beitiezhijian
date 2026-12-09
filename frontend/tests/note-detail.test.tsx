@@ -119,7 +119,8 @@ describe("NoteDetailPage", () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "一级标题" })).toBeInTheDocument();
+    // 正文标题降为 h2，避免与页面 h1 形成两个顶级标题。
+    expect(await screen.findByRole("heading", { name: "一级标题", level: 2 })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "示例笔记" })).toBeInTheDocument();
     expect(screen.getByText("2026年12月1日")).toBeInTheDocument();
     expect(screen.getByText("第一项")).toBeInTheDocument();
@@ -191,8 +192,13 @@ describe("NoteDetailPage", () => {
     renderPage("en");
 
     expect(await screen.findByRole("heading", { name: "Example note" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "一级标题" })).toBeInTheDocument();
-    expect(screen.getByText("English translation unavailable")).toBeInTheDocument();
+    const bodyHeading = screen.getByRole("heading", { name: "一级标题" });
+    expect(bodyHeading).toBeInTheDocument();
+    const notice = screen.getByText("English translation unavailable");
+    // 缺译提示必须出现在正文之前，长文阅读时读者能立即看到。
+    expect(
+      notice.compareDocumentPosition(bodyHeading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("marks a missing Chinese body when only English exists", async () => {

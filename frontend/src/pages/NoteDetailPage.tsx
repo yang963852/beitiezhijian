@@ -78,12 +78,12 @@ export function NoteDetailPage() {
 
       {body ? (
         <>
-          <MarkdownNote markdown={body.text} lang={body.lang} />
           {body.missing && (
-            <p className="mt-4">
+            <p className="mb-4">
               <Tag variant="warn">{body.missing}</Tag>
             </p>
           )}
+          <MarkdownNote markdown={body.text} lang={body.lang} />
         </>
       ) : (
         <p className="font-kai text-sm text-ink-3">{t.noteNoBody}</p>

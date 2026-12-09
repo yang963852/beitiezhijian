@@ -164,6 +164,7 @@ export interface Strings {
   searchNotes: string;
   notesTotal: (total: number) => string;
   noNotes: string;
+  noMatchingNotes: string;
   noteNoBody: string;
   noteMissingEn: string;
   noteMissingZh: string;
@@ -173,6 +174,7 @@ export interface Strings {
   searchPersons: string;
   personsTotal: (total: number) => string;
   personsTotalAll: (total: number) => string;
+  dynastyNameUnavailable: string;
   personWorksPreviewLabel: string;
   personObjectCount: (count: number) => string;
   noPeople: string;
@@ -352,6 +354,7 @@ export const zhStrings: Strings = {
   searchNotes: "搜索笔记",
   notesTotal: (total) => `共 ${total} 篇`,
   noNotes: "暂无公开笔记。",
+  noMatchingNotes: "没有符合条件的笔记。",
   noteNoBody: "暂无正文。",
   noteMissingEn: "暂无英文译文",
   noteMissingZh: "暂无中文正文",
@@ -361,6 +364,7 @@ export const zhStrings: Strings = {
   searchPersons: "搜索书家",
   personsTotal: (total) => `共 ${total} 位书家`,
   personsTotalAll: (total) => `共 ${total} 位人物`,
+  dynastyNameUnavailable: "朝代名称暂不可用",
   personWorksPreviewLabel: "署名作品",
   personObjectCount: (count) => `另有 ${count} 件实物署名`,
   noPeople: "没有符合条件的书家。",

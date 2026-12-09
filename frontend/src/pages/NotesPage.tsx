@@ -90,7 +90,9 @@ export function NotesPage() {
           </Button>
         </div>
       )}
-      {!query.isLoading && !query.isError && total === 0 && <Empty label={t.noNotes} />}
+      {!query.isLoading && !query.isError && total === 0 && (
+        <Empty label={q ? t.noMatchingNotes : t.noNotes} />
+      )}
 
       {notes.length > 0 && (
         <nav aria-label={t.notesTitle}>

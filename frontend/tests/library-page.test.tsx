@@ -46,7 +46,7 @@ function person(overrides: Record<string, unknown> = {}) {
       {
         id: "wan-an-qiao-ji",
         title_zh: "万安桥记",
-        title_en: null,
+        title_en: "Wan'an Bridge Record",
         role: "calligrapher",
         certainty: "documented",
       },
@@ -162,6 +162,7 @@ describe("LibraryPage", () => {
     expect(await screen.findByText("有据署名")).toBeInTheDocument();
     expect(screen.getByText("大致署名")).toBeInTheDocument();
     expect(screen.getByText("争议署名")).toBeInTheDocument();
+    expect(screen.getByText("Wan'an Bridge Record")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /万安桥记/ })).toHaveAttribute(
       "href",
       "/works/wan-an-qiao-ji"
@@ -241,6 +242,32 @@ describe("LibraryPage", () => {
       expect(screen.getByTestId("location").textContent).toContain("page=2");
       expect(peopleCalls(fetchMock).some((url) => url.includes("page=2"))).toBe(true);
     });
+  });
+
+  it("surfaces a dynasty-name failure while keeping the person list usable", async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/dynasties")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "dynasties down" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      if (url.includes("/api/people")) {
+        return Promise.resolve(
+          jsonResponse({ items: people, total: people.length, page: 1, limit: 100 })
+        );
+      }
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("dynasties down");
+    // 两个有朝代的人物分组都无法解析名称；列表仍可用。
+    expect((await screen.findAllByText("朝代名称暂不可用")).length).toBeGreaterThan(0);
+    expect(screen.getByText("蔡襄")).toBeInTheDocument();
   });
 
   it("shows an empty state without pretending the request failed", async () => {

@@ -288,6 +288,11 @@ body {
   font-size: 1rem;
 }
 
+.note-markdown h5,
+.note-markdown h6 {
+  font-size: 0.95rem;
+}
+
 .note-markdown p {
   margin: 0.85em 0;
 }
