@@ -463,6 +463,21 @@ class NotePage(BaseModel):
     limit: int
 
 
+class NoteDetail(Omittable):
+    """公开笔记详情（T17 §4.2）：只含标题、日期与双语 Markdown 源文本。
+
+    不返回摘要、校对/公开状态、内部排序号、分类、时期或关联 ID；
+    zh/en 为 Markdown 源文本，允许为 null（由前端区分缺译与暂无正文）。
+    """
+
+    id: str
+    title_zh: str
+    title_en: Optional[str] = None
+    published_at: date
+    zh: Optional[str] = None
+    en: Optional[str] = None
+
+
 # ================================================================ 统计
 class Stats(BaseModel):
     """统计响应模型：各表记录总数。"""

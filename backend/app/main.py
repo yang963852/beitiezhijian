@@ -61,6 +61,7 @@ from .schemas import (
     ChronologyBlock,
     Dynasty as DynastySchema,
     Media as MediaSchema,
+    NoteDetail,
     NotePage,
     NoteSummary,
     ObjectDetail,
@@ -1410,6 +1411,25 @@ def list_notes(
     )
     items = [NoteSummary.model_validate(note) for note in rows]
     return NotePage(items=items, total=total, page=page, limit=limit)
+
+
+@app.get("/api/notes/{note_id}", response_model=NoteDetail)
+def get_note(note_id: str, session: Session = Depends(get_session)):
+    """公开笔记详情（T17 §4.2）：复用列表的公开谓词。
+
+    私有、草稿、无日期、未来日期与不存在的 ID 统一返回 404，
+    不泄露标题、日期、正文或“存在但未公开”的差异。
+    """
+    note = (
+        session.execute(
+            select(Note).where(Note.id == note_id, _note_public_condition())
+        )
+        .scalars()
+        .first()
+    )
+    if note is None:
+        raise HTTPException(status_code=404, detail="note not found")
+    return NoteDetail.model_validate(note)
 
 
 @app.get("/api/stats", response_model=Stats)

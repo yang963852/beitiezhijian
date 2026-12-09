@@ -998,6 +998,46 @@
         }
       }
     },
+    "/api/notes/{note_id}": {
+      "get": {
+        "summary": "Get Note",
+        "description": "公开笔记详情（T17 §4.2）：复用列表的公开谓词。\n\n私有、草稿、无日期、未来日期与不存在的 ID 统一返回 404，\n不泄露标题、日期、正文或“存在但未公开”的差异。",
+        "operationId": "get_note_api_notes__note_id__get",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stats": {
       "get": {
         "summary": "Stats",
@@ -1473,6 +1513,60 @@
         "required": ["id", "asset_path_or_url"],
         "title": "Media",
         "description": "图像媒体响应模型。"
+      },
+      "NoteDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Published At"
+          },
+          "zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zh"
+          },
+          "en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "En"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "published_at"],
+        "title": "NoteDetail",
+        "description": "公开笔记详情（T17 §4.2）：只含标题、日期与双语 Markdown 源文本。\n\n不返回摘要、校对/公开状态、内部排序号、分类、时期或关联 ID；\nzh/en 为 Markdown 源文本，允许为 null（由前端区分缺译与暂无正文）。"
       },
       "NotePage": {
         "properties": {

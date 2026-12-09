@@ -306,6 +306,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/notes/{note_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Note
+     * @description 公开笔记详情（T17 §4.2）：复用列表的公开谓词。
+     *
+     *     私有、草稿、无日期、未来日期与不存在的 ID 统一返回 404，
+     *     不泄露标题、日期、正文或“存在但未公开”的差异。
+     */
+    get: operations["get_note_api_notes__note_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/stats": {
     parameters: {
       query?: never;
@@ -497,6 +520,30 @@ export interface components {
       rights_evidence?: string | null;
       /** Acquired At */
       acquired_at?: string | null;
+    };
+    /**
+     * NoteDetail
+     * @description 公开笔记详情（T17 §4.2）：只含标题、日期与双语 Markdown 源文本。
+     *
+     *     不返回摘要、校对/公开状态、内部排序号、分类、时期或关联 ID；
+     *     zh/en 为 Markdown 源文本，允许为 null（由前端区分缺译与暂无正文）。
+     */
+    NoteDetail: {
+      /** Id */
+      id: string;
+      /** Title Zh */
+      title_zh: string;
+      /** Title En */
+      title_en?: string | null;
+      /**
+       * Published At
+       * Format: date
+       */
+      published_at: string;
+      /** Zh */
+      zh?: string | null;
+      /** En */
+      en?: string | null;
     };
     /**
      * NotePage
@@ -1640,6 +1687,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["NotePage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_note_api_notes__note_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        note_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NoteDetail"];
         };
       };
       /** @description Validation Error */

@@ -41,6 +41,7 @@ export type PersonObjectLink = Schema["PersonObjectLink"]; // 人物—实物关
 export type AttributionRef = Schema["AttributionRef"]; // 人物详情中的署名引用
 export type NoteSummary = Schema["NoteSummary"]; // 公开笔记摘要
 export type NotePage = Schema["NotePage"]; // 公开笔记分页信封
+export type NoteDetail = Schema["NoteDetail"]; // 公开笔记详情（Markdown 源文本）
 
 /** API 错误类：携带 HTTP 状态码和后端返回的 detail 消息 */
 export class ApiError extends Error {
@@ -113,5 +114,6 @@ export const api = {
   notes: (params: Record<string, string | number> = {}) =>
     // GET /api/notes?q=&page=&limit=：始终返回分页信封
     fetchJson<NotePage>(withQuery("/api/notes", params)),
+  note: (id: string) => fetchJson<NoteDetail>(`/api/notes/${id}`), // GET /api/notes/{id}
   stats: () => fetchJson<Schema["Stats"]>("/api/stats"), // GET /api/stats
 };
