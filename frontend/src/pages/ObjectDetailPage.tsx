@@ -8,16 +8,27 @@
 
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
-import { useObject } from "../api/queries";
+import { useObject, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
 import { Badge, BackLink, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
-import { labelOf, objectTypesEn, objectTypesZh, survivalEn, survivalZh } from "../lib/labels";
+import {
+  collectionKindsEn,
+  collectionKindsZh,
+  labelOf,
+  objectTypesEn,
+  objectTypesZh,
+  survivalEn,
+  survivalZh,
+} from "../lib/labels";
+import { isSafeSourceUrl } from "../lib/url-safety";
 
 export function ObjectDetailPage() {
   const { t, locale } = useLocale();
   const { objectId } = useParams();
   const query = useObject(objectId);
+  // 所属作品：实物响应只带 work_id，标题按需读取；无实物时不请求。
+  const workQuery = useWork(query.data?.work_id);
 
   if (!objectId) return <NotFoundPage backTo="/" />;
   if (query.isError) {
@@ -30,6 +41,7 @@ export function ObjectDetailPage() {
   const obj = query.data;
   const labels = locale === "zh" ? objectTypesZh : objectTypesEn;
   const survival = locale === "zh" ? survivalZh : survivalEn;
+  const collectionKinds = locale === "zh" ? collectionKindsZh : collectionKindsEn;
 
   return (
     <article className="max-w-[920px] mx-auto">
@@ -56,14 +68,41 @@ export function ObjectDetailPage() {
 
       {/* ── 事实表 ────────────────────────────────────── */}
       <dl className="mt-5 pt-4 border-t border-line-soft">
+        <Fact term={t.belongsToWorkLabel}>
+          <Link to={`/works/${obj.work_id}`} className="text-accent no-underline hover:underline">
+            {workQuery.data?.title_zh ?? t.belongsToWorkLabel}
+          </Link>
+          {workQuery.data?.title_en && (
+            <span lang="en" className="ml-1 text-xs text-ink-4">
+              · {workQuery.data.title_en}
+            </span>
+          )}
+        </Fact>
         {obj.collection_place && (
-          <Fact term={t.collectionLabel}>
-            <Link
-              to={`/places/${obj.collection_place.id}`}
-              className="text-accent no-underline hover:underline"
-            >
-              {obj.collection_place.name_zh}
-            </Link>
+          <Fact term={labelOf(collectionKinds, obj.collection_kind)}>
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <Link
+                to={`/places/${obj.collection_place.id}`}
+                className="text-accent no-underline hover:underline"
+              >
+                {obj.collection_place.name_zh}
+              </Link>
+              {obj.collection_place.coords_state === "institution" ? (
+                <Tag variant="ok">{t.institutionVerifiedLabel}</Tag>
+              ) : obj.collection_place.coords_state === "secondary" ? (
+                <Tag variant="warn">{t.unverifiedLabel}</Tag>
+              ) : (
+                <Tag variant="warn">{t.noCoordinatesLabel}</Tag>
+              )}
+              {obj.collection_place.coords_state !== "unknown" && (
+                <Link
+                  to={`/?place=${obj.collection_place.id}`}
+                  className="font-kai text-[12.5px] text-accent no-underline hover:underline"
+                >
+                  {t.viewOnMap} →
+                </Link>
+              )}
+            </span>
           </Fact>
         )}
         {obj.dimensions_raw && <Fact term={t.dimensionsLabel}>{obj.dimensions_raw}</Fact>}
@@ -122,6 +161,21 @@ export function ObjectDetailPage() {
                 {(e.summary_zh ?? e.summary_en) && (
                   <p className="mt-1.5 text-[14px] leading-[1.62] font-reading">
                     {e.summary_zh ?? e.summary_en}
+                  </p>
+                )}
+                {(e.place_id || e.place_wording) && (
+                  <p className="mt-1 font-kai text-xs text-ink-3">
+                    {t.historicalPlaceLabel}：
+                    {e.place_id ? (
+                      <Link
+                        to={`/places/${e.place_id}`}
+                        className="text-accent no-underline hover:underline"
+                      >
+                        {e.place_wording ?? e.short_label ?? t.historicalPlaceLabel}
+                      </Link>
+                    ) : (
+                      e.place_wording
+                    )}
                   </p>
                 )}
               </li>
@@ -188,16 +242,19 @@ export function ObjectDetailPage() {
             {obj.sources.map((s) => (
               <li key={s.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
                 <span className="text-ink">{s.title}</span>
-                {s.url && (
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent no-underline hover:underline ml-1"
-                  >
-                    {s.url}
-                  </a>
-                )}
+                {s.url &&
+                  (isSafeSourceUrl(s.url) ? (
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent no-underline hover:underline ml-1"
+                    >
+                      {s.url}
+                    </a>
+                  ) : (
+                    <span className="ml-1 font-mono text-[11px] text-ink-4">{s.url}</span>
+                  ))}
               </li>
             ))}
           </ul>

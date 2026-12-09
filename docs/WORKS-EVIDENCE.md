@@ -131,3 +131,34 @@
 
 - 争议署名若被误读为定论会误导读者；确定度 tag 与原始 role 同时展示，未做断言性措辞。回退该提交即恢复旧详情页；无接口变更（除 T44 已交付字段）。
 
+## T48 实物与地点详情关联跳转
+
+### 实际修改
+
+- `ObjectDetailPage`：
+  - 所属作品链接：`useWork(work_id)` 按需取标题，加载/失败时回退“所属作品”，不阻塞实物正文。
+  - 现藏地点按 `collection_kind` 使用不同事实标签：`collection-institution→现藏`、`in-situ→原址保存`、`last-known→最后著录地点`、`unknown→馆藏待考`；不再把最后著录地点写成“现藏”。
+  - `coords_state` 三态 tag：机构核实/二手来源/无坐标；只有非 `unknown` 才提供 `/?place=<id>` 地图链接。
+  - 流传事件地点改标“历史流传地点”，链接文字取 `place_wording / short_label / 通用标签`，不逐事件请求地点详情。
+  - 来源 URL 仅允许 http/https，其他协议降级为纯文本。
+- `PlaceDetailPage`：
+  - `coords_state` 替代固定“二手来源”；无坐标不提供地图链接，并显示“坐标信息：无坐标”。
+  - `coordinate_meta` 以结构化键值原样展开（React 转义）。
+  - 馆藏实物节增加说明与逐件 `collection_kind` 标签（现藏/原址/最后著录/待考）。
+  - 地图链接固定 `/?place=<id>`（T09 §5.1；AtlasMap 已有深链选中聚焦）。
+- `labels.ts`：`collectionKindsZh/En`；`survival` 补 `lost`。
+- 新增 `frontend/src/lib/url-safety.ts`（与 T47/T49 共用）。
+- `tests/object-detail.test.tsx`（8 项）、`tests/place-detail.test.tsx`（5 项）。
+
+### 未验证 / 已知限制
+
+- 真实地图选中、历史/现藏地点的实际数据分布、`coordinate_meta` 真实取值未验证；T14 §4.3 与 §9.5 对 verification 缺失的回退表述不一致，实现按后端 §9.5（secondary）。
+- `PlaceDetail.coordinate_meta` 在 Pydantic 中仍是 `Optional[dict]`；若真实数据为数组/字符串，详情可能 500。**未修改契约，需维护者决定是否放宽为自由 JSON**。
+- 页内 BackLink 仍是固定出口（作品→/works、实物/地点→/）；完整路径返回依赖浏览器后退。未增加 history-aware 返回。
+- 真实地图深链 `/?place=<id>` 的浏览器行为未验证（AtlasMap 深链聚焦有既有单测）。
+
+### 风险与回滚
+
+- `collection_kind` 误标会把历史地点读成现藏；四类标签与“历史流传地点”分离由单测覆盖。回退该提交即恢复旧详情页；无接口/数据变更。
+- 地图链接仅在坐标非 `unknown` 时生成；不会产生假坐标。
+
