@@ -137,7 +137,14 @@ class PlaceSummary(Omittable):
 
 # ================================================================ 作品
 class WorkSummary(Omittable):
-    """作品摘要（列表项）：含实物统计。"""
+    """作品摘要（列表项）：含实物统计与馆藏地点集合。
+
+    collections 为全作品口径（T13 §3.2）：按 place 筛选时也不收窄，
+    统计与地点集合始终是作品自身的真值。集合按 place.id 排序，包含
+    全部非空 collection_place_id（含 last-known 等历史著录地点），
+    因此 UI 必须结合 ObjectSummary.collection_kind 判断“现藏”语义；
+    PlaceSummary.object_count 是该地点的全量实物数，不是本作品在该地的件数。
+    """
     id: str
     title_zh: str
     title_en: Optional[str] = None
@@ -148,6 +155,7 @@ class WorkSummary(Omittable):
     script: Optional[str] = None
     object_count: int = 0
     surviving_object_count: int = 0
+    collections: list[PlaceSummary] = []
 
 
 class WorkDetail(WorkSummary):
@@ -165,6 +173,17 @@ class WorkDetail(WorkSummary):
     attributions: list[Attribution] = []
     claims: list[Claim] = []
     sources: list[Source] = []
+
+
+class WorkPage(BaseModel):
+    """作品分页信封（T13 §4.1）：仅在请求带 page 参数时返回。
+
+    不传 page 时列表端点保持裸数组，兼容既有客户端。
+    """
+    items: list[WorkSummary] = []
+    total: int
+    page: int
+    limit: int
 
 
 # ================================================================ 实物

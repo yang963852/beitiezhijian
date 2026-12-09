@@ -53,10 +53,13 @@ export interface paths {
     };
     /**
      * List Works
-     * @description 作品检索：支持按朝代、类别（碑/帖）、关键词筛选。
+     * @description 作品检索：朝代、碑/帖、书家、现藏地点、关键词，可选分页。
      *
-     *     category 参数通过 pattern 约束只接受 'bei' 或 'tie'。
-     *     limit 限制返回条数（1-500），用于防止一次性返回过大数据。
+     *     - 不传 page：返回裸数组，既有调用方零改动；
+     *     - 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。
+     *     - 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因
+     *       多角色署名或多件实物而重复。
+     *     - 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。
      */
     get: operations["list_works_api_works_get"];
     put?: never;
@@ -800,6 +803,11 @@ export interface components {
        */
       surviving_object_count: number;
       /**
+       * Collections
+       * @default []
+       */
+      collections: components["schemas"]["PlaceSummary"][];
+      /**
        * Aliases
        * @default []
        */
@@ -845,8 +853,33 @@ export interface components {
       sources: components["schemas"]["Source"][];
     };
     /**
+     * WorkPage
+     * @description 作品分页信封（T13 §4.1）：仅在请求带 page 参数时返回。
+     *
+     *     不传 page 时列表端点保持裸数组，兼容既有客户端。
+     */
+    WorkPage: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["WorkSummary"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Limit */
+      limit: number;
+    };
+    /**
      * WorkSummary
-     * @description 作品摘要（列表项）：含实物统计。
+     * @description 作品摘要（列表项）：含实物统计与馆藏地点集合。
+     *
+     *     collections 为全作品口径（T13 §3.2）：按 place 筛选时也不收窄，
+     *     统计与地点集合始终是作品自身的真值。集合按 place.id 排序，包含
+     *     全部非空 collection_place_id（含 last-known 等历史著录地点），
+     *     因此 UI 必须结合 ObjectSummary.collection_kind 判断“现藏”语义；
+     *     PlaceSummary.object_count 是该地点的全量实物数，不是本作品在该地的件数。
      */
     WorkSummary: {
       /** Id */
@@ -877,6 +910,11 @@ export interface components {
        * @default 0
        */
       surviving_object_count: number;
+      /**
+       * Collections
+       * @default []
+       */
+      collections: components["schemas"]["PlaceSummary"][];
     };
   };
   responses: never;
@@ -934,8 +972,12 @@ export interface operations {
       query?: {
         dynasty?: string | null;
         category?: string | null;
+        person?: string | null;
+        place?: string | null;
         q?: string | null;
+        page?: number | null;
         limit?: number;
+        sort?: string | null;
       };
       header?: never;
       path?: never;
@@ -949,7 +991,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["WorkSummary"][];
+          "application/json":
+            components["schemas"]["WorkSummary"][] | components["schemas"]["WorkPage"];
         };
       };
       /** @description Validation Error */

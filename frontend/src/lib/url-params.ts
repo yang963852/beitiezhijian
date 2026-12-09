@@ -175,6 +175,8 @@ export interface WorksParams {
   place?: string;
   page?: number;
   limit?: number;
+  /** T13 §9.4 兼容参数：旧链接显式要求「朝代 → ID」排序。 */
+  sort?: "id";
 }
 
 export const WORKS_PARAM_SPEC: ParamSpec<WorksParams> = {
@@ -185,6 +187,7 @@ export const WORKS_PARAM_SPEC: ParamSpec<WorksParams> = {
   place: stringCodec,
   page: positiveIntCodec(1, 100_000),
   limit: positiveIntCodec(1, 500),
+  sort: enumCodec(["id"] as const),
 };
 
 /* ── 访碑页参数契约（T10 §3.1 / T14 §5） ───────────────────────────── */

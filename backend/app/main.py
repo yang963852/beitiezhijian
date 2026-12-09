@@ -15,11 +15,12 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import Optional, Sequence
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, case, cast, exists, func, Integer, Numeric, or_, select
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -63,6 +64,7 @@ from .schemas import (
     Source as SourceSchema,
     Stats,
     WorkDetail,
+    WorkPage,
     WorkSummary,
 )
 
@@ -194,26 +196,84 @@ def _objects_at_place(session: Session, place_id: str) -> list[DbObject]:
     return list(rows)
 
 
-def _work_summary(session: Session, work: Work) -> WorkSummary:
-    """构建作品摘要：统计关联的实物总数与存世数。
+@dataclass
+class _WorkStats:
+    """一批作品的实物统计与馆藏地点（T13 §3.2 / §5）。
 
-    存世数 = survival_status == 'surviving' 的实物数量。
+    collection_place_ids 为该作品全部实物（不按筛选收窄）的现藏地点集合。
     """
-    summary = WorkSummary.model_validate(work)
-    surviving = session.scalar(
-        select(func.count())
-        .select_from(DbObject)
-        .where(
-            DbObject.work_id == work.id,
-            DbObject.survival_status == "surviving",
+
+    object_count: int = 0
+    surviving_object_count: int = 0
+    collection_place_ids: list[str] = field(default_factory=list)
+
+
+def _work_stats(session: Session, work_ids: Sequence[str]) -> dict[str, _WorkStats]:
+    """一次 GROUP BY 统计多件作品的实物数与馆藏地点，避免逐作品 count。"""
+    unique_ids = list(dict.fromkeys(work_ids))
+    stats = {work_id: _WorkStats() for work_id in unique_ids}
+    if not unique_ids:
+        return stats
+    rows = session.execute(
+        select(
+            DbObject.work_id,
+            DbObject.collection_place_id,
+            func.count(DbObject.id),
+            func.count(DbObject.id).filter(DbObject.survival_status == "surviving"),
         )
+        .where(DbObject.work_id.in_(unique_ids))
+        .group_by(DbObject.work_id, DbObject.collection_place_id)
+    ).all()
+    places_by_work: dict[str, set[str]] = {}
+    for work_id, place_id, total, surviving in rows:
+        entry = stats[work_id]
+        entry.object_count += int(total or 0)
+        entry.surviving_object_count += int(surviving or 0)
+        if place_id:
+            places_by_work.setdefault(work_id, set()).add(place_id)
+    for work_id, place_ids in places_by_work.items():
+        stats[work_id].collection_place_ids = sorted(place_ids)
+    return stats
+
+
+def _work_collections(
+    session: Session, stats: dict[str, _WorkStats]
+) -> dict[str, list[PlaceSummary]]:
+    """批量回填每件作品的馆藏地点摘要（与 /api/places 同源同值）。"""
+    place_ids = sorted({pid for entry in stats.values() for pid in entry.collection_place_ids})
+    if not place_ids:
+        return {}
+    places = (
+        session.execute(select(Place).where(Place.id.in_(place_ids))).scalars().all()
     )
-    total = session.scalar(
-        select(func.count()).select_from(DbObject).where(DbObject.work_id == work.id)
-    )
-    summary.object_count = int(total or 0)
-    summary.surviving_object_count = int(surviving or 0)
-    return summary
+    object_counts = _object_counts(session)
+    by_id = {place.id: _place_summary(session, place, object_counts) for place in places}
+    return {
+        work_id: [by_id[pid] for pid in entry.collection_place_ids if pid in by_id]
+        for work_id, entry in stats.items()
+    }
+
+
+def _work_summaries(session: Session, works: Sequence[Work]) -> list[WorkSummary]:
+    """批量构建作品摘要：统计与馆藏地点各用一次查询，避免 N+1。"""
+    work_list = list(works)
+    stats = _work_stats(session, [work.id for work in work_list])
+    collections = _work_collections(session, stats)
+    out: list[WorkSummary] = []
+    for work in work_list:
+        summary = WorkSummary.model_validate(work)
+        entry = stats.get(work.id)
+        if entry is not None:
+            summary.object_count = entry.object_count
+            summary.surviving_object_count = entry.surviving_object_count
+        summary.collections = collections.get(work.id, [])
+        out.append(summary)
+    return out
+
+
+def _work_summary(session: Session, work: Work) -> WorkSummary:
+    """构建单件作品摘要（详情页/人物页复用同一条批量路径）。"""
+    return _work_summaries(session, [work])[0]
 
 
 def _work_detail(session: Session, work: Work) -> WorkDetail:
@@ -222,6 +282,7 @@ def _work_detail(session: Session, work: Work) -> WorkDetail:
     detail = WorkDetail.model_validate(work)
     detail.object_count = summary.object_count
     detail.surviving_object_count = summary.surviving_object_count
+    detail.collections = summary.collections
     detail.attributions = [
         AttributionSchema.model_validate(a) for a in _attributions(session, "work", work.id)
     ]
@@ -341,6 +402,115 @@ def _search_filter(column_zh, column_en, q: str):
     return or_(column_zh.ilike(f"%{q}%"), column_en.ilike(f"%{q}%"))
 
 
+# JavaScript 安全整数范围：与前端 dates.ts 的有效年份判定对齐，
+# 同时避免 Numeric → INTEGER 溢出导致排序查询 500。
+_SAFE_YEAR_LIMIT = 9_007_199_254_740_991
+
+
+def _json_numeric_expression(key: str):
+    """读取 composition_date[key] 的 JSON 数字，无效时返回 NULL。
+
+    T15 §3.1：只接受 JSON number（json_typeof='number'，字符串 "185" 无效）；
+    0 不是有效历史锚点；整数值浮点（185.0 / 1.85e2）归一为数值；
+    非整数浮点与超出 JavaScript 安全整数范围的值无效。
+
+    非 number 值不会执行 CAST：先由 CASE 判 json_typeof，再在 THEN
+    分支内转换，避免非法文本让 PostgreSQL 报错。
+    """
+    raw_json = Work.composition_date[key]
+    raw_text = raw_json.as_string()
+    is_number = func.json_typeof(raw_json) == "number"
+    numeric_value = case((is_number, cast(raw_text, Numeric)), else_=None)
+    valid = and_(
+        numeric_value.is_not(None),
+        numeric_value != 0,
+        numeric_value == func.trunc(numeric_value),
+        numeric_value.between(-_SAFE_YEAR_LIMIT, _SAFE_YEAR_LIMIT),
+    )
+    return case((valid, numeric_value), else_=None)
+
+
+def _work_order(sort: Optional[str]):
+    """作品稳定排序（T15 §6.1/Q5，细化 T13 §9.4）。
+
+    朝代 → 类型等级（数值组 0 / 仅朝代 1 / 待考 2）→ 数值锚点或 raw
+    码点 → Work.id。certain/approximate 用 year；range 用 start_year，
+    缺失时用 end_year；倒置区间不修补，回退到朝代/待考。raw 使用
+    COLLATE "C" 的 Unicode 码点序，缺失按空串。sort=id 保留旧的
+    「朝代 → ID」次序。
+    """
+    if sort == "id":
+        return (Dynasty.sort_order, Work.id)
+
+    certainty = Work.composition_date["certainty"].as_string()
+    era = Work.composition_date["era"].as_string()
+    raw_text = Work.composition_date["raw"].as_string()
+
+    year_value = _json_numeric_expression("year")
+    start_value = _json_numeric_expression("range_start")
+    end_value = _json_numeric_expression("range_end")
+
+    point_valid = and_(
+        or_(certainty == "certain", certainty == "approximate"),
+        year_value.is_not(None),
+    )
+    range_valid = and_(
+        or_(start_value.is_not(None), end_value.is_not(None)),
+        or_(start_value.is_(None), end_value.is_(None), start_value <= end_value),
+    )
+    numeric_valid = or_(point_valid, and_(certainty == "range", range_valid))
+    numeric_anchor = case(
+        (point_valid, year_value),
+        (
+            and_(certainty == "range", range_valid),
+            func.coalesce(start_value, end_value),
+        ),
+        else_=None,
+    )
+    rank = case(
+        (numeric_valid, 0),
+        (and_(era.is_not(None), era != ""), 1),
+        else_=2,
+    )
+    # raw 只在非数值组参与排序；数值组同锚点时由 Work.id 决定次序。
+    raw_fallback = case(
+        (numeric_valid, None),
+        else_=func.coalesce(raw_text, "").collate("C"),
+    )
+    return (
+        Dynasty.sort_order,
+        rank,
+        numeric_anchor.asc().nulls_last(),
+        raw_fallback.asc().nulls_last(),
+        Work.id,
+    )
+
+
+def _work_person_condition(person_id: str):
+    """作品挂有该人物的任一署名（T13 §3.1），EXISTS 保证作品只出现一次。"""
+    return exists(
+        select(Attribution.id)
+        .where(
+            Attribution.owner_type == "work",
+            Attribution.work_id == Work.id,
+            Attribution.person_id == person_id,
+        )
+        .correlate(Work)
+    )
+
+
+def _work_place_condition(place_id: str):
+    """作品任一实物现藏于该地点（T13 §3.2），EXISTS 去重。"""
+    return exists(
+        select(DbObject.id)
+        .where(
+            DbObject.work_id == Work.id,
+            DbObject.collection_place_id == place_id,
+        )
+        .correlate(Work)
+    )
+
+
 # ================================================================ API 端点
 # 所有端点均为 GET，只读操作。通过 Depends(get_session) 自动注入数据库会话。
 
@@ -361,32 +531,64 @@ def list_dynasties(session: Session = Depends(get_session)):
     )
 
 
-@app.get("/api/works", response_model=list[WorkSummary])
+@app.get("/api/works", response_model=list[WorkSummary] | WorkPage)
 def list_works(
     dynasty: Optional[str] = None,
     category: Optional[str] = Query(None, pattern="^(bei|tie)$"),
+    person: Optional[str] = None,
+    place: Optional[str] = None,
     q: Optional[str] = None,
+    page: Optional[int] = Query(None, ge=1),
     limit: int = Query(100, ge=1, le=500),
+    sort: Optional[str] = Query(None, pattern="^id$"),
     session: Session = Depends(get_session),
 ):
-    """作品检索：支持按朝代、类别（碑/帖）、关键词筛选。
+    """作品检索：朝代、碑/帖、书家、现藏地点、关键词，可选分页。
 
-    category 参数通过 pattern 约束只接受 'bei' 或 'tie'。
-    limit 限制返回条数（1-500），用于防止一次性返回过大数据。
+    - 不传 page：返回裸数组，既有调用方零改动；
+    - 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。
+    - 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因
+      多角色署名或多件实物而重复。
+    - 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。
     """
+    conditions = []
+    if dynasty:
+        conditions.append(Work.dynasty_id == dynasty)
+    if category:
+        conditions.append(Work.study_category == category)
+    if person:
+        conditions.append(_work_person_condition(person))
+    if place:
+        conditions.append(_work_place_condition(place))
+    if q:
+        conditions.append(_search_filter(Work.title_zh, Work.title_en, q))
+
+    total: int | None = None
+    if page is not None:
+        total = int(
+            session.scalar(
+                select(func.count(Work.id))
+                .select_from(Work)
+                .join(Dynasty, Dynasty.id == Work.dynasty_id)
+                .where(*conditions)
+            )
+            or 0
+        )
+
     stmt = (
         select(Work)
         .join(Dynasty, Dynasty.id == Work.dynasty_id)
-        .order_by(Dynasty.sort_order, Work.id)
+        .where(*conditions)
+        .order_by(*_work_order(sort))
+        .limit(limit)
     )
-    if dynasty:
-        stmt = stmt.where(Work.dynasty_id == dynasty)
-    if category:
-        stmt = stmt.where(Work.study_category == category)
-    if q:
-        stmt = stmt.where(_search_filter(Work.title_zh, Work.title_en, q))
-    # 为每个作品构建摘要（含实物统计），再截断到 limit
-    return [_work_summary(session, w) for w in session.execute(stmt).scalars().all()][:limit]
+    if page is not None:
+        stmt = stmt.offset((page - 1) * limit)
+
+    items = _work_summaries(session, session.execute(stmt).scalars().all())
+    if page is not None:
+        return WorkPage(items=items, total=total or 0, page=page, limit=limit)
+    return items
 
 
 @app.get("/api/works/{work_id}", response_model=WorkDetail)
@@ -593,15 +795,20 @@ def get_person(person_id: str, session: Session = Depends(get_session)):
     if not person:
         raise HTTPException(status_code=404, detail=f"person {person_id} not found")
     detail = PersonDetail.model_validate(person)
-    # 反查：该人物署名的作品（owner_type='work'）
-    detail.works = [
-        _work_summary(session, w)
-        for w in session.execute(
-            select(Work).join(Attribution, Attribution.work_id == Work.id).where(
-                Attribution.owner_type == "work", Attribution.person_id == person_id
-            )
-        ).scalars().all()
-    ]
+    # 反查：该人物署名的作品（owner_type='work'）。
+    # 用 EXISTS 去重，避免 SELECT DISTINCT 覆盖 json 列（PostgreSQL 的 json
+    # 类型没有等值运算符，DISTINCT 会直接报错）。同时使用与作品列表一致的
+    # 稳定排序；批量构建摘要，避免每件作品各发统计查询。
+    attributed_works = (
+        session.execute(
+            select(Work)
+            .where(_work_person_condition(person_id))
+            .order_by(*_work_order(None))
+        )
+        .scalars()
+        .all()
+    )
+    detail.works = _work_summaries(session, attributed_works)
     # 反查：该人物署名的实物（owner_type='object'）
     detail.objects = [
         ObjectSummary.model_validate(o)

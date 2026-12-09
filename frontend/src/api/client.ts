@@ -25,6 +25,7 @@ export type PlaceSummary = Schema["PlaceSummary"]; // 地点摘要
 export type RegionOptions = Schema["RegionOptions"]; // 省市选项
 export type WorkSummary = Schema["WorkSummary"]; // 作品摘要
 export type WorkDetail = Schema["WorkDetail"]; // 作品详情
+export type WorkPage = Schema["WorkPage"]; // 作品分页信封（带 page 参数时）
 export type ObjectSummary = Schema["ObjectSummary"]; // 实物摘要
 export type ObjectDetail = Schema["ObjectDetail"]; // 实物详情
 export type PlaceDetail = Schema["PlaceDetail"]; // 地点详情
@@ -81,8 +82,9 @@ function withQuery(path: string, params: Record<string, string | number>): strin
 export const api = {
   dynasties: () => fetchJson<Dynasty[]>("/api/dynasties"), // GET /api/dynasties
   works: (params: Record<string, string | number> = {}) =>
-    // GET /api/works?dynasty=&category=&q=
-    fetchJson<WorkSummary[]>(withQuery("/api/works", params)),
+    // GET /api/works?dynasty=&category=&person=&place=&q=&page=&limit=
+    // 不传 page 时后端返回裸数组；传 page 时返回 {items,total,page,limit}。
+    fetchJson<WorkSummary[] | WorkPage>(withQuery("/api/works", params)),
   work: (id: string) => fetchJson<WorkDetail>(`/api/works/${id}`), // GET /api/works/{id}
   objects: (params: Record<string, string | number> = {}) =>
     // GET /api/objects?work_id=&type=&place_id=&survival=&q=

@@ -33,7 +33,7 @@ export function CataloguePage() {
 
   /** 朝代 → 作品列表，按朝代 sort_order 排列 */
   const grouped = useMemo(() => {
-    const works = worksQuery.data ?? [];
+    const works = worksQuery.data?.items ?? [];
     const byDynasty = new Map<string, typeof works>();
     for (const w of works) {
       const list = byDynasty.get(w.dynasty_id);
@@ -62,7 +62,7 @@ export function CataloguePage() {
     return <ErrorNotice message={String(worksQuery.error)} onRetry={() => worksQuery.refetch()} />;
   }
 
-  const total = (worksQuery.data ?? []).length;
+  const total = (worksQuery.data?.items ?? []).length;
 
   return (
     <div className="max-w-[1720px] mx-auto">

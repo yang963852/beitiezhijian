@@ -136,12 +136,12 @@ export function WorksPage() {
           onRetry={() => dynastiesQuery.refetch()}
         />
       )}
-      {query.data && query.data.length === 0 && <Empty label={t.noWorks} />}
+      {query.data && query.data.items.length === 0 && <Empty label={t.noWorks} />}
 
       {/* ── 作品目录：CJK 编号行 ────────────────────────── */}
-      {query.data && query.data.length > 0 && (
+      {query.data && query.data.items.length > 0 && (
         <ol className="list-none p-0 m-0">
-          {query.data.map((w, i) => (
+          {query.data.items.map((w, i) => (
             <li
               key={w.id}
               className="row-accent grid grid-cols-[1.55rem_minmax(0,1fr)] gap-[0.45rem] py-[0.55rem] pr-[0.55rem] border-b border-line-soft transition-colors"

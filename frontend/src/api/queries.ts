@@ -5,9 +5,36 @@
  */
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { api } from "./client";
+import { api, type WorkPage, type WorkSummary } from "./client";
 
 export type { UseQueryResult };
+
+/** useWorks 的规范化结果：裸数组与分页信封在这里统一为同一形态。 */
+export interface WorkListResult {
+  items: WorkSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  /** true 表示后端返回了分页信封（请求带 page）；total 为筛选全集。 */
+  paged: boolean;
+}
+
+/**
+ * 作品列表的唯一响应解析点（T13 §4.1 / §9.1）。
+ *
+ * 不传 page 的旧调用形态返回裸数组，此时 total 只能是本页长度；
+ * 传 page 时返回信封，total 为满足条件的去重作品总数。
+ */
+function normalizeWorkList(
+  data: WorkSummary[] | WorkPage,
+  params: Record<string, string | number>
+): WorkListResult {
+  if (Array.isArray(data)) {
+    const limit = typeof params.limit === "number" ? params.limit : data.length;
+    return { items: data, total: data.length, page: 1, limit, paged: false };
+  }
+  return { ...data, paged: true };
+}
 
 /** Query key 工厂：每个 key 对应一个后端端点，含参数时附加参数对象 */
 export const queryKeys = {
@@ -28,11 +55,14 @@ export function useDynasties(): UseQueryResult<Awaited<ReturnType<typeof api.dyn
   return useQuery({ queryKey: queryKeys.dynasties, queryFn: api.dynasties });
 }
 
-/** 作品列表 hook：params 包含 dynasty / category / q 等筛选参数 */
+/** 作品列表 hook：params 包含 dynasty / category / person / place / q / page / limit */
 export function useWorks(
   params: Record<string, string | number> = {}
-): UseQueryResult<Awaited<ReturnType<typeof api.works>>> {
-  return useQuery({ queryKey: queryKeys.works(params), queryFn: () => api.works(params) });
+): UseQueryResult<WorkListResult> {
+  return useQuery({
+    queryKey: queryKeys.works(params),
+    queryFn: async () => normalizeWorkList(await api.works(params), params),
+  });
 }
 
 /** 作品详情 hook：id 为 undefined 时不发起请求（enabled: false） */

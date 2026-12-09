@@ -1,0 +1,64 @@
+# 作品与实物任务证据（T44–T49）
+
+> 记录日期：2026-12-09
+> 分支：`dev/wsl`
+> 用途：按任务记录实际修改、可复跑命令、结果与未验证边界。未验证项不得计为通过。
+> 环境限制：本机无可用 PostgreSQL 与种子语料，无浏览器自动化；因此真实库、真实语料与浏览器验收均标未验证。
+
+> 本文件随 T44–T49 各提交逐步补充；完整验证矩阵、待确认事项与回滚方式见 T49 提交的最终版本。
+
+## T44 作品筛选与分页接口
+
+### 实际修改
+
+- `backend/app/schemas.py`：`WorkSummary` 增加 `collections: PlaceSummary[]`；新增 `WorkPage {items,total,page,limit}`。
+- `backend/app/main.py`
+  - `/api/works` 新增 `person`、`place`、`page`、`sort=id`；`limit` 默认 100、上限 500。
+  - 不传 `page` 保持裸数组；传 `page` 返回信封。实测 FastAPI/Pydantic 的 `response_model=list[WorkSummary] | WorkPage` 可用，OpenAPI 生成 `anyOf`（推翻 T13 §4.1 “union 不可行”的旧判断；已由 `frontend/src/api/queries.ts` 作为唯一解析点）。
+  - `person`/`place` 使用相关 `EXISTS` 子查询，作品不因多角色或多实物重复。
+  - 排序按 T15 §6.1/Q5（细化 T13 §9.4）：`Dynasty.sort_order → 类型等级（数值组 0 / 仅朝代 1 / 待考 2）→ 数值锚点或 raw → Work.id`。`certain`/`approximate` 用 `year`；`range` 用 `start_year`（缺失用 `end_year`）；倒置区间不修补。年份只接受 JSON number（`json_typeof='number'`），`0`、字符串、非整数浮点与超出 JS 安全整数范围的值无效；`raw` 使用 `COLLATE "C"` 的码点序，缺失按空串。`sort=id` 保留旧的「朝代 → ID」次序。
+  - 先在 SQL 完成筛选、排序、`LIMIT/OFFSET`，再批量构建摘要；实物统计与 `collections` 用一次 `GROUP BY`，地点摘要与地点计数各一次。
+  - 人物详情的作品反查改用 `EXISTS`，不再对含 `json` 列的 `Works` 做 `SELECT DISTINCT`（PostgreSQL 的 `json` 无等值运算符，普通 `DISTINCT` 会 500）。
+- `frontend/openapi.json`、`frontend/src/api/schema.ts`：重新生成。
+- `frontend/src/api/client.ts`：`api.works` 返回 `WorkSummary[] | WorkPage`。
+- `frontend/src/api/queries.ts`：`useWorks` 归一化为 `WorkListResult {items,total,page,limit,paged}`。
+- `frontend/src/lib/url-params.ts`：`WORKS_PARAM_SPEC` 增加 `sort: "id"`，旧 `?sort=id` 链接会透传。
+- `frontend/src/pages/CataloguePage.tsx`、`WorksPage.tsx`：适配 `.items`；T46 再重构检索页。
+
+### 查询次数（后端 SQL 语句）
+
+| 请求形态 | count | 作品页 | 批量统计 | 地点摘要 | 地点计数 | 合计 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?page=1&limit=50`（有实物地点） | 1 | 1 | 1 | 1 | 1 | **5** |
+| 不带 `page`（有实物地点） | 0 | 1 | 1 | 1 | 1 | **4** |
+| 无作品/无地点 | 1 或 0 | 1 | 0 | 0 | 0 | **2 或 1** |
+
+- 调整前：先为全量作品逐条发两条 count，再截断；查询数随作品数线性增长。
+- 调整后：与页大小无关，最多 5 条；真实 P50/P95 未测（无数据库）。
+
+### 命令与结果
+
+```bash
+(cd backend && DATABASE_URL='postgresql+psycopg://test:test@127.0.0.1:1/test' \
+  .venv/bin/python -m pytest -q -rs)   # 51 passed, 35 skipped
+(cd frontend && source ~/.nvm/nvm.sh && nvm use 24 && \
+  npm test && npm run lint && npm run format:check && npm run build)  # 226 passed
+```
+
+- `backend/tests/test_works_contract.py`（18 项，无需数据库）：双形态 OpenAPI、裸数组/信封、`LIMIT/OFFSET`、`EXISTS` 去重、count 查询覆盖全部筛选、T15 排序表达式（`json_typeof`/certainty/range/`COLLATE "C"`）、`sort=id`、批量统计、人物查询无 `DISTINCT`、查询次数。
+- `backend/tests/test_api.py` 新增 6 项集成用例（跨页拼接无重复遗漏、人物/地点筛选集合、统计不收窄、T15 排序、越界页），本机无测试库全部跳过。
+- `frontend/tests/works-query.test.tsx`（3 项）：裸数组/信封归一化与请求参数。
+- `frontend/tests/works-page.test.tsx` 覆盖 `sort=id` 透传与非法值清理。
+
+### 未验证
+
+- 真实 PostgreSQL 上的跨页拼接、人物/地点筛选、T15 排序与查询耗时；`EXISTS` 执行计划与索引命中。
+- `collections` 语义：按 T13 §3.2 冻结为全部非空 `collection_place_id`（含 `last-known`）去重、按 `place.id` 排序；`PlaceSummary.object_count` 是该地点全量实物数，不是本作品在该地的件数。该字段目前无前端消费者，保留为已批准契约。
+- `surviving_object_count` 口径：T13 §5 文字“非空非佚失”字面上会包含 `unknown`；实现沿用既有 `survival_status = 'surviving'`（`unknown` 不是存世证据，符合 AGENTS §4 缺失数据不得填充）。**待维护者确认并修订 T13 文字**。
+
+### 风险与回滚
+
+- T15 排序表达式展开后 SQL 较长；真实数据量下的执行计划与耗时未测。若成为瓶颈，可按 T50 的 `chronology` 派生列/表达式索引另行优化。
+- 回归风险：年份/区间解析或排序键错误会影响作品列表次序。无数据库迁移、无生产结构变更；回退该提交即恢复旧排序与参数集。
+- `sort=id` 的语义冻结为旧的 `Dynasty.sort_order, Work.id`；T15 §11.5 的表述需同步修订。
+

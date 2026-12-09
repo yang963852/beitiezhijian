@@ -356,3 +356,159 @@ def test_bounds_exclude_outside_point():
 def test_bounds_invalid_combinations_return_400(params):
     res = client.get("/api/places", params=params)
     assert res.status_code == 400
+
+
+# ── T44：作品筛选与分页（需已导入语料；否则本模块整体跳过） ──────────────
+
+
+def _valid_year(value: object) -> int | None:
+    """与后端排序一致的有效年份：整数或整数值浮点，0 无效。"""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        year = value
+    elif isinstance(value, float) and value.is_integer():
+        year = int(value)
+    else:
+        return None
+    return None if year == 0 else year
+
+
+def _works_total() -> int:
+    res = client.get("/api/works", params={"page": 1, "limit": 1})
+    assert res.status_code == 200
+    return res.json()["total"]
+
+
+def test_works_paged_cross_page_is_stable_and_complete():
+    total = _works_total()
+    if total > 500:
+        pytest.skip("corpus exceeds the single-request limit; page comparison needs all ids")
+    expected = [w["id"] for w in client.get("/api/works", params={"limit": 500}).json()]
+    assert len(expected) == total
+
+    ids: list[str] = []
+    page = 1
+    while True:
+        body = client.get("/api/works", params={"page": page, "limit": 50}).json()
+        assert body["page"] == page
+        assert body["limit"] == 50
+        assert body["total"] == total
+        if not body["items"]:
+            break
+        ids.extend(item["id"] for item in body["items"])
+        page += 1
+        assert page <= total // 50 + 2, "pagination did not terminate"
+
+    assert len(ids) == total
+    assert len(set(ids)) == total
+    assert ids == expected
+
+
+def test_works_person_filter_dedupes_works():
+    candidate = None
+    for person in client.get("/api/people").json():
+        detail = client.get(f"/api/people/{person['id']}").json()
+        if detail["works"]:
+            candidate = detail
+            break
+    if candidate is None:
+        pytest.skip("corpus has no person with attributed works")
+
+    expected = {work["id"] for work in candidate["works"]}
+    if len(expected) > 500:
+        pytest.skip("attributed works exceed the single-request limit")
+    items = client.get(
+        "/api/works", params={"person": candidate["id"], "limit": 500}
+    ).json()
+    assert {work["id"] for work in items} == expected
+    assert len(items) == len(expected)  # 多角色署名不得让作品重复
+
+
+def test_works_place_filter_matches_objects_at_place():
+    place = next(
+        (p for p in client.get("/api/places").json() if p["object_count"] > 0), None
+    )
+    if place is None:
+        pytest.skip("corpus has no place with objects")
+
+    objects = client.get("/api/objects", params={"place_id": place["id"]}).json()
+    expected = {obj["work_id"] for obj in objects}
+    if len(expected) > 500:
+        pytest.skip("works at place exceed the single-request limit")
+    items = client.get("/api/works", params={"place": place["id"], "limit": 500}).json()
+    assert {work["id"] for work in items} == expected
+    assert len(items) == len(expected)  # 一作多物只出现一次
+
+
+def test_works_place_filter_does_not_narrow_work_statistics():
+    place = next(
+        (p for p in client.get("/api/places").json() if p["object_count"] > 0), None
+    )
+    if place is None:
+        pytest.skip("corpus has no place with objects")
+    works = client.get("/api/works", params={"place": place["id"], "limit": 500}).json()
+    if not works:
+        pytest.skip("place objects do not map to works")
+
+    filtered = next((w for w in works if w["object_count"] > 0), None)
+    if filtered is None:
+        pytest.skip("filtered works have no object statistics")
+    detail = client.get(f"/api/works/{filtered['id']}").json()
+    assert filtered["object_count"] == detail["object_count"]
+    assert filtered["surviving_object_count"] == detail["surviving_object_count"]
+    assert filtered["collections"] == detail["collections"]
+    assert any(collection["id"] == place["id"] for collection in filtered["collections"])
+
+
+def _chronology_key(work: dict) -> tuple[int, int | None, str]:
+    """T15 §6.1 的排序键：类型等级、数值锚点、raw 码点。"""
+    date = work["composition_date"]
+    certainty = date.get("certainty")
+    year = _valid_year(date.get("year"))
+    start = _valid_year(date.get("range_start"))
+    end = _valid_year(date.get("range_end"))
+    if certainty in ("certain", "approximate") and year is not None:
+        return 0, year, ""
+    if certainty == "range" and (start is not None or end is not None):
+        if start is None or end is None or start <= end:
+            return 0, start if start is not None else end, ""
+    era = date.get("era")
+    raw = date.get("raw") if isinstance(date.get("raw"), str) else ""
+    return (1 if isinstance(era, str) and era.strip() else 2), None, raw
+
+
+def test_works_default_sort_follows_t15_ranks_within_dynasty():
+    total = _works_total()
+    if total > 500:
+        pytest.skip("corpus exceeds the single-request limit")
+    works = client.get("/api/works", params={"limit": 500}).json()
+
+    compared = 0
+    for previous, current in zip(works, works[1:]):
+        if previous["dynasty_id"] != current["dynasty_id"]:
+            continue
+        previous_key = _chronology_key(previous)
+        current_key = _chronology_key(current)
+        assert previous_key[0] <= current_key[0]
+        if previous_key[0] != current_key[0]:
+            continue
+        if previous_key[0] == 0:
+            assert previous_key[1] <= current_key[1]
+            if previous_key[1] == current_key[1]:
+                assert previous["id"] <= current["id"]
+        else:
+            # PostgreSQL COLLATE "C" 的 UTF-8 字节序与 Python 码点序一致。
+            assert previous_key[2] <= current_key[2]
+            if previous_key[2] == current_key[2]:
+                assert previous["id"] <= current["id"]
+        compared += 1
+    if compared == 0:
+        pytest.skip("no adjacent comparable pair within a dynasty")
+
+
+def test_works_page_overflow_returns_empty_items():
+    total = _works_total()
+    body = client.get("/api/works", params={"page": 9999, "limit": 50}).json()
+    assert body["total"] == total
+    assert body["items"] == []
