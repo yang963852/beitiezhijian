@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
+import { ThemeProvider } from "../src/theme";
 import { CataloguePage } from "../src/pages/CataloguePage";
 
 const dynasties = [
@@ -112,11 +113,13 @@ function renderPage(initialEntries: string[] = ["/chronology"], extra?: ReactNod
   return render(
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
-        <MemoryRouter initialEntries={initialEntries}>
-          <CataloguePage />
-          <LocationProbe />
-          {extra}
-        </MemoryRouter>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <CataloguePage />
+            <LocationProbe />
+            {extra}
+          </MemoryRouter>
+        </ThemeProvider>
       </LocaleProvider>
     </QueryClientProvider>
   );
@@ -135,10 +138,11 @@ describe("CataloguePage", () => {
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
     expect(screen.getByText("曹全碑")).toBeInTheDocument();
     // 同一朝代内数值年代在前，待考组在后。
-    const groups = screen.getAllByRole("group");
-    expect(groups[0]).toHaveTextContent("九成宫醴泉铭");
-    expect(groups[0]).toHaveTextContent("年代待考 / 仅朝代");
-    expect(groups[0]).toHaveTextContent("待考唐碑");
+    const tangGroup = screen.getByRole("group", { name: "唐" });
+    expect(tangGroup).toHaveTextContent("九成宫醴泉铭");
+    expect(tangGroup).toHaveTextContent("年代待考 / 仅朝代");
+    expect(tangGroup).toHaveTextContent("待考唐碑");
+    expect(screen.getByRole("group", { name: "汉" })).toHaveTextContent("曹全碑");
     expect(screen.getByText("共 3 件")).toBeInTheDocument();
   });
 

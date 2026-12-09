@@ -139,6 +139,24 @@ export const enStrings: Strings = {
   chronologyViewDynasty: "View this dynasty in chronology",
   chronologyYearNotOnPage: (year) =>
     `No work for ${year} on this page; page through or show all years.`,
+  chronologyViewModeLabel: "Reading mode",
+  chronologyView2D: "List view",
+  chronologyView3D: "3D view",
+  chronologyBackToList: "Back to list",
+  chronology3DNoWindow:
+    "Choose a dynasty or enter the chronology from a work's year to open the 3D view.",
+  chronology3DOpenEnded:
+    "This dynasty has no fixed end year, so no 3D window can be built; enter from a work year.",
+  chronology3DLoading: "Loading the 3D chronology…",
+  chronology3DLabel: "3D chronology cylinder: early years at the bottom, later at the top",
+  chronology3DError: (message) => `The 3D view failed to load: ${message}`,
+  chronology3DEarly: "Early",
+  chronology3DLate: "Late",
+  chronology3DCaption:
+    "Early years at the bottom, later at the top; switch to the list to read every work.",
+  chronology3DNoNumeric:
+    "No works in this window can be placed on the axis; see the list for date-uncertain works.",
+  chronology3DWorks: (numeric, total) => `${numeric} on the axis / ${total} in the window`,
 
   notesTitle: "Notes",
   notesHint: "Notes will be listed here by topic once they are published.",

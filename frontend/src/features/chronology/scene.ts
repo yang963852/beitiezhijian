@@ -1,0 +1,221 @@
+/**
+ * 三维编年基础场景（T53）：单一竖直开口圆柱 + 朝代色带/年份刻度纹理。
+ *
+ * 边界（T19 §2.2/§7）：
+ * - 不请求数据、不读 URL、不依赖 React；
+ * - 按需渲染（只在挂载、resize、update、旋转后画一帧），无持续 RAF；
+ * - dispose 释放几何/材质/纹理/渲染器并移除 canvas；
+ * - labels/picking 由 T54 的 labels 模块挂到 cylinderGroup。
+ */
+
+import {
+  CanvasTexture,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Scene,
+  SRGBColorSpace,
+  WebGLRenderer,
+} from "three";
+import type { Dynasty } from "../../api/client";
+import type { Locale } from "../../i18n/use-locale";
+import { buildCylinderTexture } from "./cylinder-texture";
+import type { TimelineWindow } from "./timeline-data";
+import type { TimelineTheme } from "./theme";
+
+export const CYLINDER_RADIUS = 1.6;
+export const CYLINDER_HEIGHT = 6;
+export const CYLINDER_RADIAL_SEGMENTS = 64;
+export const CAMERA_DISTANCE = 8.5;
+export const MAX_PIXEL_RATIO = 2;
+
+export interface TimelineSceneOptions {
+  container: HTMLElement;
+  window: TimelineWindow;
+  dynasties: readonly Dynasty[];
+  theme: TimelineTheme;
+  locale: Locale;
+  /** 测试注入 2D canvas；浏览器默认 document.createElement。 */
+  createCanvas?: () => HTMLCanvasElement;
+  /** 测试注入 DPR；默认 window.devicePixelRatio。 */
+  devicePixelRatio?: number;
+}
+
+export interface TimelineSceneUpdate {
+  window?: TimelineWindow;
+  dynasties?: readonly Dynasty[];
+  theme?: TimelineTheme;
+  locale?: Locale;
+}
+
+interface SceneState {
+  window: TimelineWindow;
+  dynasties: readonly Dynasty[];
+  theme: TimelineTheme;
+  locale: Locale;
+}
+
+export class TimelineScene {
+  readonly renderer: WebGLRenderer;
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  /** 旋转/标签都挂在这里（T55）。 */
+  readonly cylinderGroup: Group;
+  readonly geometry: CylinderGeometry;
+  readonly material: MeshBasicMaterial;
+
+  private readonly container: HTMLElement;
+  private readonly createCanvas?: () => HTMLCanvasElement;
+  private state: SceneState;
+  private texture: CanvasTexture | null = null;
+  private disposed = false;
+  private rotationY = 0;
+
+  constructor(options: TimelineSceneOptions) {
+    this.container = options.container;
+    this.createCanvas = options.createCanvas;
+    this.state = {
+      window: options.window,
+      dynasties: options.dynasties,
+      theme: options.theme,
+      locale: options.locale,
+    };
+
+    this.renderer = new WebGLRenderer({
+      antialias: false,
+      alpha: true,
+      powerPreference: "low-power",
+    });
+    const ratio =
+      options.devicePixelRatio ?? (typeof window !== "undefined" ? window.devicePixelRatio : 1);
+    this.renderer.setPixelRatio(Math.min(ratio || 1, MAX_PIXEL_RATIO));
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.domElement.style.display = "block";
+    this.renderer.domElement.style.width = "100%";
+    this.renderer.domElement.style.height = "100%";
+    this.renderer.domElement.setAttribute("aria-hidden", "true");
+    this.container.appendChild(this.renderer.domElement);
+
+    this.scene = new Scene();
+    this.camera = new PerspectiveCamera(45, 1, 0.1, 100);
+    this.camera.position.set(0, 0, CAMERA_DISTANCE);
+    this.camera.lookAt(0, 0, 0);
+
+    this.geometry = new CylinderGeometry(
+      CYLINDER_RADIUS,
+      CYLINDER_RADIUS,
+      CYLINDER_HEIGHT,
+      CYLINDER_RADIAL_SEGMENTS,
+      1,
+      true
+    );
+    this.material = new MeshBasicMaterial({ color: 0xffffff });
+    const mesh = new Mesh(this.geometry, this.material);
+    this.cylinderGroup = new Group();
+    this.cylinderGroup.add(mesh);
+    this.scene.add(this.cylinderGroup);
+
+    this.rebuildTexture();
+    this.resize(
+      Math.max(this.container.clientWidth, 1) || 640,
+      Math.max(this.container.clientHeight, 1) || 480
+    );
+    this.render();
+  }
+
+  /** 窗口/朝代/主题/语言变化时重建纹理；不重建场景。 */
+  update(update: TimelineSceneUpdate): void {
+    if (this.disposed) return;
+    const next: SceneState = {
+      window: update.window ?? this.state.window,
+      dynasties: update.dynasties ?? this.state.dynasties,
+      theme: update.theme ?? this.state.theme,
+      locale: update.locale ?? this.state.locale,
+    };
+    const changed =
+      next.window.startYear !== this.state.window.startYear ||
+      next.window.endYear !== this.state.window.endYear ||
+      next.dynasties !== this.state.dynasties ||
+      next.theme !== this.state.theme ||
+      next.locale !== this.state.locale;
+    this.state = next;
+    if (changed) {
+      this.rebuildTexture();
+      this.render();
+    }
+  }
+
+  /** 水平旋转（弧度）；T55 的输入层调用。 */
+  setRotation(angle: number): void {
+    if (this.disposed) return;
+    this.rotationY = angle;
+    this.cylinderGroup.rotation.y = angle;
+    this.render();
+  }
+
+  getRotation(): number {
+    return this.rotationY;
+  }
+
+  resize(width: number, height: number): void {
+    if (this.disposed || width <= 0 || height <= 0) return;
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    // 窄屏时后退相机，保证圆柱（含未来标签余量）不被横向裁切。
+    const halfFov = (this.camera.fov * Math.PI) / 360;
+    const neededDistance = (CYLINDER_RADIUS + 0.5) / (Math.tan(halfFov) * this.camera.aspect);
+    this.camera.position.z = Math.max(CAMERA_DISTANCE, neededDistance);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateProjectionMatrix();
+    this.render();
+  }
+
+  render(): void {
+    if (this.disposed) return;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+
+    this.scene.traverse((object) => {
+      const mesh = object as Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const material = mesh.material;
+      if (Array.isArray(material)) {
+        for (const entry of material) entry.dispose();
+      } else if (material) {
+        material.dispose();
+      }
+    });
+    this.texture?.dispose();
+    this.texture = null;
+
+    this.renderer.dispose();
+    this.renderer.forceContextLoss?.();
+    this.renderer.domElement.remove();
+    this.scene.clear();
+  }
+
+  private rebuildTexture(): void {
+    const result = buildCylinderTexture({
+      window: this.state.window,
+      dynasties: this.state.dynasties,
+      theme: this.state.theme,
+      locale: this.state.locale,
+      createCanvas: this.createCanvas,
+    });
+    const texture = new CanvasTexture(result.canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.needsUpdate = true;
+
+    const previous = this.texture;
+    this.texture = texture;
+    this.material.map = texture;
+    this.material.needsUpdate = true;
+    previous?.dispose();
+  }
+}

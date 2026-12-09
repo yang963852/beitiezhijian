@@ -191,3 +191,83 @@ npm run lint && npm run format:check && npm test && npm run build
 | 等数据就绪再定位 | `useEffect` 依赖查询结果；测试等待数据后断言聚焦 |
 | 不存在年份与历史返回 | 缺失提示测试；URL 由 `useListParams` 恢复 |
 | 焦点不被导航遮挡 | `scroll-mt-24` + `scrollIntoView({block:"center"})` |
+
+## T53 创建基础 Three.js 圆柱场景
+
+### 依赖授权核对
+
+`docs/DESIGN-T19` §10 已记录 2026-12-09 维护者授权：固定
+`three@0.187.0` + `@types/three@0.187.0`，只导入所需命名类，不使用
+`examples/jsm`/addons。本任务按该记录安装精确版本，未引入其它依赖。
+
+### 改动
+
+- `frontend/package.json`、`package-lock.json`：`three@0.187.0`（runtime）、
+  `@types/three@0.187.0`（dev）。
+- `frontend/src/features/chronology/timeline-data.ts`（新增）：年份→高度、
+  窗口裁剪、数值组作品、刻度步长、朝代色带；不 import three。
+- `frontend/src/features/chronology/theme.ts`（新增）：从 T12 CSS 变量读取
+  语义色，缺值回退浅色令牌；`withAlpha`。
+- `frontend/src/features/chronology/cylinder-texture.ts`（新增）：1024×2048
+  CanvasTexture，背景 + 半透明朝代带 + 年份刻度；早下晚上；跳过年份 0；
+  2D 上下文缺失时抛错而不是静默空场景。
+- `frontend/src/features/chronology/scene.ts`（新增）：单一开口竖直圆柱
+  （半径 1.6、高 6、64 分段）、`PerspectiveCamera` 45°、`WebGLRenderer`
+  `antialias:false`/`alpha:true`/`powerPreference:"low-power"`、DPR≤2；
+  按需渲染；窄屏自动后退相机；dispose 释放几何/材质/纹理/渲染器并移除 canvas。
+- `frontend/src/features/chronology/Timeline3D.tsx`（新增）：React 容器，
+  挂载/ResizeObserver/主题更新/卸载清理；只在动态 import 时进入三维 chunk。
+- `frontend/src/pages/CataloguePage.tsx`：二维/三维切换；三维需要明确窗口
+  （`year` → ±25 年；选中朝代 → 该朝代起止年）；无窗口或结束年未知时提示，
+  不加载 three。视图切换不写 URL。
+- `frontend/src/api/queries.ts`：`useWorks` 支持 `enabled`，三维窗口未确定时
+  不发请求。
+- `frontend/src/i18n/zh.ts`、`en.ts`：三维入口/返回/加载/无窗口/开放朝代/
+  图例文案。
+- 测试：`timeline-data.test.ts`、`cylinder-texture.test.ts`、
+  `timeline-scene.test.ts`、`catalogue-3d.test.tsx`（新增）。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；31 个测试文件、273 项通过；build 通过
+
+# 构建产物（2026-12-09 本次构建）
+# Timeline3D-D3wk9Jkc.js  523.09 kB / gzip 131.34 kB；gzip -9 实测 130,108 B
+# CataloguePage-BMQMhpay.js 10.36 kB / gzip 3.89 kB
+# index-G-v9mTOV.js 370.02 kB / gzip 118.57 kB
+dist/index.html 只加载 index-*.js
+grep 'Timeline3D' dist/assets/index-*.js        # 无命中
+grep -o 'import("[^"]*")' dist/assets/CataloguePage-*.js  # import("./Timeline3D-….js")
+grep -l 'WebGLRenderer' dist/assets/*.js        # 仅 Timeline3D-D3wk9Jkc.js
+grep -rn 'from "three"' src | grep -v features/chronology  # 无命中
+grep -rn 'three/addons\|examples/jsm' src       # 无命中
+```
+
+### 未验证
+
+- 桌面/窄屏真实浏览器截图、WebGL2 初始化、CJK Canvas 字体与刻度可读性
+  未验证（无浏览器/GPU）。
+- 真实设备上的 resize/DPR、圆柱方向观感未验证；仅验证相机 aspect 与窄屏
+  距离计算。
+- 三维 chunk 包含 three 全量命名导入的部分；523 kB 未压缩 / 131 kB gzip
+  在 T19 ≤180 kB gzip 初值内，但未做逐模块 tree-shake 分析。
+- 旋转、标签、拾取与性能分别由 T54–T56 实现/验证。
+
+### 风险与回滚
+
+- 三维是可选视图：关闭/隐藏入口即回到纯二维；删除 three 依赖不影响 T50–T52。
+- 无数据库/接口变更；回滚本任务提交即可。浏览器可能缓存动态 import 失败，
+  T56 记录重试策略。
+
+### 验收对照
+
+| T53 条款 | 证据 |
+| --- | --- |
+| 按批准版本引入，仅三维模式加载 | T19 F2；构建产物：index 无 Timeline3D，CataloguePage 动态 import，WebGLRenderer 仅在三维 chunk |
+| 场景、相机、渲染器、圆柱、刻度、色带 | `scene.ts` + `cylinder-texture.ts` + 单测 |
+| 响应尺寸变化，卸载清理 | resize 相机 aspect/窄屏距离；dispose 移除 canvas/释放资源单测 |
+| 访碑与纯列表不加载三维主包 | 源码边界 + 构建产物 grep |
+| 桌面截图可辨方向 | **未验证**（无浏览器） |

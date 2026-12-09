@@ -9,18 +9,57 @@
  * - 复用 WorkCard 与共享 Pagination，不再用 surviving_object_count 断言原石。
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
 import { useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
+import { useTheme } from "../theme/use-theme";
 import { CHRONOLOGY_PARAM_SPEC, useListParams, type ChronologyParams } from "../lib/url-params";
-import { CHRONOLOGY_WINDOW_RADIUS, chronologyWindowQuery, workChronology } from "../lib/chronology";
+import {
+  CHRONOLOGY_WINDOW_RADIUS,
+  chronologyWindowQuery,
+  windowAroundYear,
+  workChronology,
+} from "../lib/chronology";
+import { numericMarkers, type TimelineWindow } from "../features/chronology/timeline-data";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
 import { Empty, ErrorNotice, Loading } from "../components/ui";
 
 const PAGE_LIMIT = 100;
+
+// 三维主包只在进入三维模式时加载（T19 F1）；二维列表不 import three。
+const Timeline3DView = lazy(() => import("../features/chronology/Timeline3D"));
+
+/** 捕获动态 import / 场景初始化异常，保留二维列表并提供重试。 */
+class Timeline3DBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode; onError: (error: Error) => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error): void {
+    this.props.onError(error);
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 interface DynastyGroup {
   dynasty: Dynasty;
@@ -50,7 +89,13 @@ function workContainsYear(work: WorkSummary, year: number): boolean {
 
 export function CataloguePage() {
   const { t, locale } = useLocale();
+  const { theme } = useTheme();
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
+
+  // 视图是临时 UI 状态，不进 URL（T19 §2.3）；筛选/年份仍由 URL 决定。
+  const [view, setView] = useState<"list" | "3d">("list");
+  const [timelineError, setTimelineError] = useState<string | null>(null);
+  const [timelineAttempt, setTimelineAttempt] = useState(0);
 
   const year = values.year;
   const dynasty = values.dynasty ?? "";
@@ -84,6 +129,50 @@ export function CataloguePage() {
   const total = worksQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
+  // 三维需要明确的窗口：年份定位用 ±25 年；选中朝代用朝代的起止年；
+  // 未选择或朝代结束年未知时不建窗口，直接提示返回二维入口。
+  const selectedDynasty = useMemo(
+    () => dynasties.find((entry) => entry.id === dynasty) ?? null,
+    [dynasties, dynasty]
+  );
+  const timelineWindow = useMemo<TimelineWindow | null>(() => {
+    if (year !== undefined) {
+      const window = windowAroundYear(year);
+      return { startYear: window.start, endYear: window.end };
+    }
+    if (selectedDynasty && selectedDynasty.end_year != null) {
+      return {
+        startYear: selectedDynasty.start_year,
+        endYear: selectedDynasty.end_year,
+      };
+    }
+    return null;
+  }, [year, selectedDynasty]);
+
+  const timelineParams = useMemo(
+    () =>
+      timelineWindow
+        ? {
+            ...(dynasty ? { dynasty } : {}),
+            ...(q ? { q } : {}),
+            year_start: timelineWindow.startYear,
+            year_end: timelineWindow.endYear,
+            page: 1,
+            limit: 500,
+          }
+        : {},
+    [dynasty, q, timelineWindow]
+  );
+  // 只在三维模式且窗口确定时请求；二维列表与它共享同参缓存。
+  const timelineQuery = useWorks(timelineParams, {
+    enabled: view === "3d" && timelineWindow !== null,
+  });
+  const timelineItems = useMemo(() => timelineQuery.data?.items ?? [], [timelineQuery.data]);
+  const markers = useMemo(
+    () => (timelineWindow ? numericMarkers(timelineItems, timelineWindow) : []),
+    [timelineItems, timelineWindow]
+  );
+
   // 服务端排序已保证同一朝代的作品连续；只做分组与待考拆分，不重排。
   const groups = useMemo<DynastyGroup[]>(() => {
     const byId = new Map(dynasties.map((entry) => [entry.id, entry]));
@@ -112,24 +201,26 @@ export function CataloguePage() {
   }, [items, year]);
 
   const focusElementRef = useRef<HTMLLIElement | null>(null);
-  const focusedWorkRef = useRef<string | null>(null);
+  const focusedKeyRef = useRef<string | null>(null);
+  const focusKey = focusMatch ? `${view}:${focusMatch.id}` : null;
 
   useEffect(() => {
-    if (!focusMatch) {
-      focusedWorkRef.current = null;
+    // 三维视图不渲染列表行；回到列表时重新定位同一作品。
+    if (view !== "list" || !focusMatch) {
+      focusedKeyRef.current = null;
       return;
     }
-    if (focusedWorkRef.current === focusMatch.id) return;
-    focusedWorkRef.current = focusMatch.id;
+    if (focusedKeyRef.current === focusKey) return;
     const element = focusElementRef.current;
     if (!element) return;
+    focusedKeyRef.current = focusKey;
     const reduceMotion =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // 滚动到可视区中部，并让键盘焦点落到作品行；sticky 导航不会遮挡。
     element.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     element.focus({ preventScroll: true });
-  }, [focusMatch]);
+  }, [focusMatch, focusKey, view]);
 
   function goToPage(next: number) {
     const target = Math.min(Math.max(next, 1), totalPages);
@@ -150,15 +241,42 @@ export function CataloguePage() {
 
   return (
     <div className="max-w-[1720px] mx-auto">
-      <header className="px-1 mb-4">
-        <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
-          {t.catalogueTitle}
-        </h1>
-        <p className="font-kai text-sm text-ink-3">{t.catalogueHint}</p>
-        {worksQuery.data && (
-          <p className="mt-1 font-kai text-xs text-ink-4">{t.chronologyTotal(total)}</p>
-        )}
-      </header>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-1 mb-4">
+        <header>
+          <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
+            {t.catalogueTitle}
+          </h1>
+          <p className="font-kai text-sm text-ink-3">{t.catalogueHint}</p>
+          {worksQuery.data && (
+            <p className="mt-1 font-kai text-xs text-ink-4">{t.chronologyTotal(total)}</p>
+          )}
+        </header>
+        <div
+          role="group"
+          aria-label={t.chronologyViewModeLabel}
+          className="flex gap-1 rounded-sm border border-line-soft bg-surface p-1"
+        >
+          {(["list", "3d"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={view === mode}
+              onClick={() => {
+                if (mode === "3d") {
+                  setTimelineError(null);
+                  setTimelineAttempt((attempt) => attempt + 1);
+                }
+                setView(mode);
+              }}
+              className={`min-h-[34px] px-3 rounded-sm font-zh text-[13px] transition-colors ${
+                view === mode ? "bg-accent text-on-accent" : "text-ink-3 hover:text-accent"
+              }`}
+            >
+              {mode === "list" ? t.chronologyView2D : t.chronologyView3D}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* ── 筛选：朝代 + 关键词 ───────────────────────────── */}
       <div className="flex flex-wrap gap-2 py-3 mb-2">
@@ -210,7 +328,7 @@ export function CataloguePage() {
           className="mb-3 flex flex-wrap items-center gap-2 rounded-sm border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-[13px] text-ink-2"
         >
           <span>{t.chronologyYearFocus(year, CHRONOLOGY_WINDOW_RADIUS)}</span>
-          {worksQuery.data && items.length > 0 && !focusMatch && (
+          {view === "list" && worksQuery.data && items.length > 0 && !focusMatch && (
             <span className="text-ink-3">{t.chronologyYearNotOnPage(year)}</span>
           )}
           <button
@@ -223,94 +341,191 @@ export function CataloguePage() {
         </div>
       )}
 
-      {worksQuery.isLoading && <Loading />}
-
-      {worksQuery.data && items.length === 0 && (
-        <Empty label={year !== undefined ? t.chronologyEmptyWindow : t.noWorks} />
+      {timelineError && (
+        <ErrorNotice
+          message={t.chronology3DError(timelineError)}
+          onRetry={() => {
+            setTimelineError(null);
+            setTimelineAttempt((attempt) => attempt + 1);
+            setView("3d");
+          }}
+        />
       )}
 
-      {groups.length > 0 && (
+      {view === "3d" ? (
+        <section aria-label={t.chronologyView3D} className="min-w-0">
+          {!timelineWindow ? (
+            <Empty
+              label={
+                year === undefined && selectedDynasty && selectedDynasty.end_year == null
+                  ? t.chronology3DOpenEnded
+                  : t.chronology3DNoWindow
+              }
+            />
+          ) : (
+            <>
+              <div className="relative h-[min(70vh,640px)] min-h-[360px] overflow-hidden rounded-sm border border-line-soft bg-surface">
+                <Timeline3DBoundary
+                  key={timelineAttempt}
+                  fallback={
+                    <div className="p-4">
+                      <Loading label={t.chronology3DLoading} />
+                    </div>
+                  }
+                  onError={(error) => {
+                    setTimelineError(String(error));
+                    setView("list");
+                  }}
+                >
+                  <Suspense
+                    fallback={
+                      <div className="p-4">
+                        <Loading label={t.chronology3DLoading} />
+                      </div>
+                    }
+                  >
+                    <Timeline3DView
+                      window={timelineWindow}
+                      dynasties={dynasties}
+                      locale={locale}
+                      theme={theme}
+                      label={t.chronology3DLabel}
+                      onFailure={(error) => {
+                        setTimelineError(String(error));
+                        setView("list");
+                      }}
+                    />
+                  </Suspense>
+                </Timeline3DBoundary>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute left-2 top-2 font-kai text-xs text-ink-3"
+                >
+                  {t.chronology3DLate} ↑
+                </span>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-2 left-2 font-kai text-xs text-ink-3"
+                >
+                  {t.chronology3DEarly} ↓
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-xs text-ink-3">
+                <span>{t.chronology3DWorks(markers.length, timelineItems.length)}</span>
+                <span>{t.chronology3DCaption}</span>
+                <button
+                  type="button"
+                  onClick={() => setView("list")}
+                  className="min-h-[44px] px-2 text-accent hover:text-accent-strong hover:underline"
+                >
+                  {t.chronologyBackToList}
+                </button>
+              </div>
+              {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
+              {timelineQuery.isError && (
+                <ErrorNotice
+                  message={String(timelineQuery.error)}
+                  onRetry={() => timelineQuery.refetch()}
+                />
+              )}
+              {timelineQuery.data && markers.length === 0 && (
+                <Empty label={t.chronology3DNoNumeric} />
+              )}
+            </>
+          )}
+        </section>
+      ) : (
         <>
-          {/* 朝代标尺：只列出当前页实际出现的朝代，点击跳到该区段。 */}
-          <nav
-            aria-label={t.dynastyLabel}
-            className="glass hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line"
-          >
-            {groups.map(({ dynasty: entry }) => (
-              <a
-                key={entry.id}
-                href={`#chronology-${entry.id}`}
-                className="shrink-0 px-3 py-1 font-zh text-[13px] text-ink-3 border border-line-soft rounded-sm bg-surface no-underline hover:text-accent"
+          {worksQuery.isLoading && <Loading />}
+
+          {worksQuery.data && items.length === 0 && (
+            <Empty label={year !== undefined ? t.chronologyEmptyWindow : t.noWorks} />
+          )}
+
+          {groups.length > 0 && (
+            <>
+              {/* 朝代标尺：只列出当前页实际出现的朝代，点击跳到该区段。 */}
+              <nav
+                aria-label={t.dynastyLabel}
+                className="glass hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line"
               >
-                {locale === "zh" ? entry.zh : entry.en}
-              </a>
-            ))}
-          </nav>
+                {groups.map(({ dynasty: entry }) => (
+                  <a
+                    key={entry.id}
+                    href={`#chronology-${entry.id}`}
+                    className="shrink-0 px-3 py-1 font-zh text-[13px] text-ink-3 border border-line-soft rounded-sm bg-surface no-underline hover:text-accent"
+                  >
+                    {locale === "zh" ? entry.zh : entry.en}
+                  </a>
+                ))}
+              </nav>
 
-          <div className="grid gap-6">
-            {groups.map(({ dynasty: entry, works, pending }) => (
-              <section
-                key={entry.id}
-                id={`chronology-${entry.id}`}
-                role="group"
-                aria-label={locale === "zh" ? entry.zh : entry.en}
-                className="min-w-0 scroll-mt-24"
-              >
-                <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
-                  {locale === "zh" ? entry.zh : entry.en}
-                  <span className="ml-2 align-middle text-xs font-kai text-ink-4">
-                    {works.length + pending.length} {t.dynastyCountLabel}
-                  </span>
-                </h2>
+              <div className="grid gap-6">
+                {groups.map(({ dynasty: entry, works, pending }) => (
+                  <section
+                    key={entry.id}
+                    id={`chronology-${entry.id}`}
+                    role="group"
+                    aria-label={locale === "zh" ? entry.zh : entry.en}
+                    className="min-w-0 scroll-mt-24"
+                  >
+                    <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
+                      {locale === "zh" ? entry.zh : entry.en}
+                      <span className="ml-2 align-middle text-xs font-kai text-ink-4">
+                        {works.length + pending.length} {t.dynastyCountLabel}
+                      </span>
+                    </h2>
 
-                {works.length > 0 && (
-                  <ol className="list-none p-0 m-0">
-                    {works.map((work) => {
-                      const isFocus = focusMatch?.id === work.id;
-                      return (
-                        <li
-                          key={work.id}
-                          ref={isFocus ? focusElementRef : undefined}
-                          tabIndex={isFocus ? -1 : undefined}
-                          aria-current={isFocus ? "location" : undefined}
-                          className={
-                            isFocus
-                              ? "scroll-mt-24 rounded-sm bg-accent-wash/60 focus:outline-none"
-                              : "scroll-mt-24"
-                          }
-                        >
-                          <WorkCard work={work} locale={locale} showDate />
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
+                    {works.length > 0 && (
+                      <ol className="list-none p-0 m-0">
+                        {works.map((work) => {
+                          const isFocus = focusMatch?.id === work.id;
+                          return (
+                            <li
+                              key={work.id}
+                              ref={isFocus ? focusElementRef : undefined}
+                              tabIndex={isFocus ? -1 : undefined}
+                              aria-current={isFocus ? "location" : undefined}
+                              className={
+                                isFocus
+                                  ? "scroll-mt-24 rounded-sm bg-accent-wash/60 focus:outline-none"
+                                  : "scroll-mt-24"
+                              }
+                            >
+                              <WorkCard work={work} locale={locale} showDate />
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
 
-                {pending.length > 0 && (
-                  <div className="mt-2">
-                    <h3 className="m-0 mb-1 font-kai text-[12.5px] tracking-[0.04em] text-ink-3">
-                      {t.chronologyPendingLabel}
-                    </h3>
-                    <ol className="list-none p-0 m-0">
-                      {pending.map((work) => (
-                        <li key={work.id}>
-                          <WorkCard work={work} locale={locale} showDate />
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-              </section>
-            ))}
-          </div>
+                    {pending.length > 0 && (
+                      <div className="mt-2">
+                        <h3 className="m-0 mb-1 font-kai text-[12.5px] tracking-[0.04em] text-ink-3">
+                          {t.chronologyPendingLabel}
+                        </h3>
+                        <ol className="list-none p-0 m-0">
+                          {pending.map((work) => (
+                            <li key={work.id}>
+                              <WorkCard work={work} locale={locale} showDate />
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
 
-          <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+              <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
 
-          <p className="mt-6 text-center font-kai text-xs text-ink-4">
-            <Link to="/works" className="text-accent no-underline hover:underline">
-              {t.navWorks}
-            </Link>
-          </p>
+              <p className="mt-6 text-center font-kai text-xs text-ink-4">
+                <Link to="/works" className="text-accent no-underline hover:underline">
+                  {t.navWorks}
+                </Link>
+              </p>
+            </>
+          )}
         </>
       )}
     </div>

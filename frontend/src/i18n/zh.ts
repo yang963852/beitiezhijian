@@ -139,6 +139,20 @@ export interface Strings {
   chronologyViewYear: (year: number) => string;
   chronologyViewDynasty: string;
   chronologyYearNotOnPage: (year: number) => string;
+  chronologyViewModeLabel: string;
+  chronologyView2D: string;
+  chronologyView3D: string;
+  chronologyBackToList: string;
+  chronology3DNoWindow: string;
+  chronology3DOpenEnded: string;
+  chronology3DLoading: string;
+  chronology3DLabel: string;
+  chronology3DError: (message: string) => string;
+  chronology3DEarly: string;
+  chronology3DLate: string;
+  chronology3DCaption: string;
+  chronology3DNoNumeric: string;
+  chronology3DWorks: (numeric: number, total: number) => string;
 
   notesTitle: string;
   notesHint: string;
@@ -294,6 +308,20 @@ export const zhStrings: Strings = {
   chronologyViewYear: (year) => `在编年中定位 ${year} 年`,
   chronologyViewDynasty: "在编年中查看该朝代",
   chronologyYearNotOnPage: (year) => `当前页未找到 ${year} 年的作品，可翻页或查看全部年代。`,
+  chronologyViewModeLabel: "阅读方式",
+  chronologyView2D: "二维列表",
+  chronologyView3D: "三维视图",
+  chronologyBackToList: "返回二维列表",
+  chronology3DNoWindow: "请先选择朝代，或从作品详情按年份进入编年，再查看三维视图。",
+  chronology3DOpenEnded: "该朝代没有确定结束年，无法建立三维窗口；请从作品年份进入。",
+  chronology3DLoading: "正在加载三维编年…",
+  chronology3DLabel: "三维编年圆柱：早年在底部，晚年在顶部",
+  chronology3DError: (message) => `三维视图未能加载：${message}`,
+  chronology3DEarly: "早",
+  chronology3DLate: "晚",
+  chronology3DCaption: "早年在底部，晚年在顶部；可切换到二维列表阅读全部作品。",
+  chronology3DNoNumeric: "该窗口没有可上轴的作品；年代待考作品见二维列表。",
+  chronology3DWorks: (numeric, total) => `可上轴 ${numeric} 件 / 窗口内 ${total} 件`,
 
   notesTitle: "笔记",
   notesHint: "笔记内容按主题整理，开放后会在此列出。",

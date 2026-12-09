@@ -1,0 +1,142 @@
+/**
+ * 编年三维入口（T53）：懒加载边界、窗口来源与无窗口/开放朝代的回退。
+ * Timeline3D 被替换为 stub；真实场景在 timeline-scene.test.ts 验证。
+ */
+
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "../src/i18n";
+import { ThemeProvider } from "../src/theme";
+import { CataloguePage } from "../src/pages/CataloguePage";
+
+const timelineImportState = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock("../src/features/chronology/Timeline3D", async () => {
+  const React = await import("react");
+  timelineImportState.count += 1;
+  return {
+    default: (props: { window: { startYear: number; endYear: number } }) =>
+      React.createElement("div", {
+        "data-testid": "timeline-stub",
+        "data-window": `${props.window.startYear}-${props.window.endYear}`,
+      }),
+  };
+});
+
+const dynasties = [
+  { id: "tang", zh: "唐", en: "Tang", start_year: 618, end_year: 907, sort_order: 0 },
+  { id: "open", zh: "开放", en: "Open", start_year: 1900, end_year: null, sort_order: 1 },
+];
+
+const work = {
+  id: "tang-1",
+  title_zh: "九成宫醴泉铭",
+  title_en: null,
+  study_category: "bei",
+  dynasty_id: "tang",
+  dynasty_qualifier: null,
+  composition_date: {},
+  chronology: { kind: "certain", start_year: 632, end_year: 632 },
+  script: "楷书",
+  object_count: 0,
+  surviving_object_count: 0,
+  collections: [],
+};
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function mockApi(items: unknown[] = [work]) {
+  return vi.fn((url: string) => {
+    if (url.includes("/api/dynasties")) return Promise.resolve(jsonResponse(dynasties));
+    if (url.includes("/api/works")) {
+      return Promise.resolve(jsonResponse({ items, total: items.length, page: 1, limit: 100 }));
+    }
+    return Promise.reject(new Error(`unexpected ${url}`));
+  });
+}
+
+function renderPage(initialEntries: string[]) {
+  localStorage.setItem("beitie.locale", "zh");
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <LocaleProvider>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <CataloguePage />
+          </MemoryRouter>
+        </ThemeProvider>
+      </LocaleProvider>
+    </QueryClientProvider>
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+describe("CataloguePage 3D entry", () => {
+  it("does not load the 3D module until the user opens it, then uses the year window", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?year=779"]);
+
+    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+    expect(timelineImportState.count).toBe(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+
+    const stub = await screen.findByTestId("timeline-stub");
+    expect(stub).toHaveAttribute("data-window", "754-804");
+    expect(timelineImportState.count).toBe(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "二维列表" }));
+    await waitFor(() => expect(screen.getByText("九成宫醴泉铭")).toBeInTheDocument());
+    expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
+  });
+
+  it("shows a hint without importing 3D when no bounded window exists", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    const before = timelineImportState.count;
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+
+    expect(screen.getByText(/请先选择朝代，或从作品详情按年份进入编年/)).toBeInTheDocument();
+    expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
+    expect(timelineImportState.count).toBe(before);
+  });
+
+  it("uses the selected dynasty range as the 3D window", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?dynasty=tang"]);
+
+    await screen.findByRole("option", { name: "唐" });
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+
+    expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "618-907");
+  });
+
+  it("explains an open-ended dynasty instead of inventing an end year", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?dynasty=open"]);
+
+    const before = timelineImportState.count;
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+
+    expect(screen.getByText(/该朝代没有确定结束年/)).toBeInTheDocument();
+    expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
+    expect(timelineImportState.count).toBe(before);
+  });
+});
