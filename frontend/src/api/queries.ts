@@ -7,6 +7,8 @@
 import { useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   api,
+  type NoteDetail,
+  type NotePage,
   type PersonPage,
   type PersonSummary,
   type WorkPage,
@@ -81,6 +83,8 @@ export const queryKeys = {
   place: (id: string) => ["place", id] as const, // 地点详情
   people: (params: Record<string, string | number>) => ["people", params] as const, // 人物列表（含搜索参数）
   person: (id: string) => ["person", id] as const, // 人物详情
+  notes: (params: Record<string, string | number>) => ["notes", params] as const, // 公开笔记列表
+  note: (id: string) => ["note", id] as const, // 公开笔记详情
 };
 
 /**
@@ -198,6 +202,23 @@ export function usePerson(
   return useQuery({
     queryKey: queryKeys.person(id ?? ""),
     queryFn: () => api.person(id ?? ""),
+    enabled: Boolean(id),
+  });
+}
+
+/** 公开笔记列表 hook：params 包含 q / page / limit；响应始终是分页信封。 */
+export function useNotes(params: Record<string, string | number> = {}): UseQueryResult<NotePage> {
+  return useQuery({
+    queryKey: queryKeys.notes(params),
+    queryFn: () => api.notes(params),
+  });
+}
+
+/** 公开笔记详情 hook；未公开与不存在统一由后端返回 404。 */
+export function useNote(id: string | undefined): UseQueryResult<NoteDetail> {
+  return useQuery({
+    queryKey: queryKeys.note(id ?? ""),
+    queryFn: () => api.note(id ?? ""),
     enabled: Boolean(id),
   });
 }

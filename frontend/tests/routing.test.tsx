@@ -35,6 +35,9 @@ function emptyApi() {
     if (url.includes("/api/people/")) {
       return Promise.resolve(jsonResponse({ detail: "not found" }, 404));
     }
+    if (url.includes("/api/notes")) {
+      return Promise.resolve(jsonResponse({ items: [], total: 0, page: 1, limit: 20 }));
+    }
     return Promise.resolve(jsonResponse([]));
   });
 }
@@ -191,12 +194,12 @@ describe("dynamic param names", () => {
   });
 });
 
-describe("notes column placeholders", () => {
-  it("shows a real construction state for /notes", async () => {
+describe("notes column", () => {
+  it("renders the public catalogue and its empty state for /notes", async () => {
     vi.stubGlobal("fetch", emptyApi());
     renderAt(["/notes"]);
 
-    expect(await screen.findByText("栏目建设中")).toBeInTheDocument();
+    expect(await screen.findByText("暂无公开笔记。")).toBeInTheDocument();
     const mapLinks = screen.getAllByRole("link", { name: "访碑" });
     expect(mapLinks.some((link) => link.getAttribute("href") === "/")).toBe(true);
   });

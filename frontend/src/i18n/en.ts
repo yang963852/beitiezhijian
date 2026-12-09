@@ -166,7 +166,10 @@ export const enStrings: Strings = {
   chronology3DWorks: (numeric, total) => `${numeric} on the axis / ${total} in the window`,
 
   notesTitle: "Notes",
-  notesHint: "Notes will be listed here by topic once they are published.",
+  notesHint: "Read the author's articles by publication date.",
+  searchNotes: "Search notes",
+  notesTotal: (total) => `${total} notes`,
+  noNotes: "No published notes yet.",
   noteDetailUnavailable: "This note is not published yet.",
   underConstructionTitle: "Under construction",
   underConstructionHint:

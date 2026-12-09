@@ -188,6 +188,20 @@ export function formatPersonLifeDates(
   return unknown;
 }
 
+/** 公开笔记发布日期：YYYY-MM-DD 按 UTC 解析，避免时区把日期前移/后移。 */
+export function formatPublishedDate(value: string, locale: Locale): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 const APPROXIMATE_PATTERN = /约|大約|大约|circa|\bca\.?|\bc\.\s|approx/i;
 // 区间连接符必须处于两个数字之间，避免把“至元”等年号误当区间表达。
 const RANGE_PATTERN = /\d.{0,12}[-–—~～至到].{0,12}\d|before|after/i;

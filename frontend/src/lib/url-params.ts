@@ -208,6 +208,18 @@ export const CHRONOLOGY_PARAM_SPEC: ParamSpec<ChronologyParams> = {
   page: positiveIntCodec(1, 100_000),
 };
 
+/* ── 笔记页参数契约（T10 §3.5 / T17 §4.1） ─────────────────────────── */
+
+export interface NotesParams {
+  q?: string;
+  page?: number;
+}
+
+export const NOTES_PARAM_SPEC: ParamSpec<NotesParams> = {
+  q: stringCodec,
+  page: positiveIntCodec(1, 100_000),
+};
+
 /* ── 书家页参数契约（T10 §3.4 / T16 §3） ───────────────────────────── */
 
 export interface PersonsParams {

@@ -9,6 +9,7 @@ import {
   formatCompositionDate,
   formatCompositionDateDetail,
   formatPersonLifeDates,
+  formatPublishedDate,
 } from "../src/lib/dates";
 
 describe("describeCompositionDate", () => {
@@ -119,6 +120,17 @@ describe("formatCompositionDate", () => {
         "zh"
       )
     ).toBe("至元（185 年–189 年）");
+  });
+});
+
+describe("formatPublishedDate", () => {
+  it("formats YYYY-MM-DD in UTC without shifting the day", () => {
+    expect(formatPublishedDate("2026-12-01", "zh")).toBe("2026年12月1日");
+    expect(formatPublishedDate("2026-12-01", "en")).toBe("December 1, 2026");
+  });
+
+  it("returns unrecognised input unchanged", () => {
+    expect(formatPublishedDate("2026-12", "zh")).toBe("2026-12");
   });
 });
 

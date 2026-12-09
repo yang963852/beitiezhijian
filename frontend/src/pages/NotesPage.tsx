@@ -1,45 +1,137 @@
 /**
- * 笔记栏目（第四栏目）。
+ * 个人笔记目录（T64）：按发布时间倒序阅读作者公开文章。
  *
- * T64/T65 之前的真实建设状态：不伪造文章列表，明确告知建设中，
- * 并提供其余三个栏目的入口，避免死胡同。
+ * 数据流：URL q / page → useNotes({q, page, limit:20}) → NotePage 信封。
+ * 列表只消费 NoteSummary，不请求正文；点击进入 /notes/:id 由 T65 渲染。
+ * 空列表与加载失败必须区分（T17 §4.1 / T64 验收）。
  */
 
+import { useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
+import { useNotes } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
+import { NOTES_PARAM_SPEC, useListParams, type NotesParams } from "../lib/url-params";
+import { formatPublishedDate } from "../lib/dates";
+import { Pagination } from "../components/Pagination";
+import { Empty, ErrorNotice, Loading } from "../components/ui";
+
+const PAGE_LIMIT = 20;
 
 export function NotesPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { values, set } = useListParams<NotesParams>(NOTES_PARAM_SPEC);
+
+  const q = values.q ?? "";
+  const page = values.page ?? 1;
+  const editPushed = useRef(false);
+
+  const params = useMemo(() => {
+    const out: Record<string, string | number> = { page, limit: PAGE_LIMIT };
+    if (q) out.q = q;
+    return out;
+  }, [q, page]);
+
+  const query = useNotes(params);
+  const data = query.data;
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
+  const notes = data?.items ?? [];
+
+  function goToPage(next: number) {
+    const target = Math.min(Math.max(next, 1), totalPages);
+    set({ page: target <= 1 ? undefined : target }, { history: "push" });
+  }
 
   return (
     <div className="max-w-[920px] mx-auto">
-      <header className="mb-6">
+      <header className="px-1 mb-4">
         <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
           {t.notesTitle}
         </h1>
-        <p className="font-kai text-sm text-ink-3">{t.notesHint}</p>
+        <p className="font-kai text-sm text-ink-3 mb-1">{t.notesHint}</p>
+        {data && <p className="font-kai text-xs text-ink-4 mt-0">{t.notesTotal(total)}</p>}
       </header>
 
-      <section className="rounded-lg border border-line-soft bg-surface p-6 text-center shadow-sm">
-        <h2 className="font-zh text-xl font-semibold text-ink m-0">{t.underConstructionTitle}</h2>
-        <p className="mt-2 max-w-[52ch] mx-auto font-kai text-sm text-ink-3 leading-[1.7]">
-          {t.underConstructionHint}
-        </p>
-        <nav
-          aria-label={t.notesTitle}
-          className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 font-kai text-sm"
-        >
-          <Link to="/" className="text-accent hover:underline">
-            {t.navMap}
-          </Link>
-          <Link to="/chronology" className="text-accent hover:underline">
-            {t.navChronology}
-          </Link>
-          <Link to="/persons" className="text-accent hover:underline">
-            {t.navPersons}
-          </Link>
+      <div className="flex flex-wrap gap-2 py-3 mb-2">
+        <input
+          value={q}
+          onChange={(event) => {
+            const next = event.target.value || undefined;
+            if (!editPushed.current) {
+              editPushed.current = true;
+              set({ q: next }, { history: "push" });
+            } else {
+              set({ q: next });
+            }
+          }}
+          onFocus={() => {
+            editPushed.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder={t.searchNotes}
+          aria-label={t.searchNotes}
+          className="flex-1 min-w-0 h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+        />
+      </div>
+
+      {query.isLoading && <Loading />}
+      {query.isError && (
+        <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
+      )}
+      {!query.isLoading && !query.isError && total === 0 && <Empty label={t.noNotes} />}
+
+      {notes.length > 0 && (
+        <nav aria-label={t.notesTitle}>
+          <ul className="list-none p-0 m-0">
+            {notes.map((note) => {
+              const primaryTitle = locale === "en" && note.title_en ? note.title_en : note.title_zh;
+              const secondaryTitle = primaryTitle === note.title_zh ? note.title_en : note.title_zh;
+              // 摘要只由编辑提供；当前语言缺失时不回退到另一种语言（T17 §6.2）。
+              const summary = locale === "zh" ? note.summary_zh : note.summary_en;
+              return (
+                <li key={note.id}>
+                  <Link
+                    to={`/notes/${note.id}`}
+                    className="row-accent block py-[12px] px-1 border-b border-line-soft"
+                  >
+                    <span
+                      lang={primaryTitle === note.title_zh ? "zh-Hans" : "en"}
+                      className="block font-zh font-medium text-[16px] text-ink leading-[1.5] break-words"
+                    >
+                      {primaryTitle}
+                    </span>
+                    {secondaryTitle && secondaryTitle !== primaryTitle && (
+                      <span
+                        lang={secondaryTitle === note.title_zh ? "zh-Hans" : "en"}
+                        className="mt-0.5 block text-xs text-ink-3 break-words"
+                      >
+                        {secondaryTitle}
+                      </span>
+                    )}
+                    <time
+                      dateTime={note.published_at}
+                      className="mt-1 block font-kai text-xs text-ink-4"
+                    >
+                      {formatPublishedDate(note.published_at, locale)}
+                    </time>
+                    {summary && (
+                      <span className="mt-1 block max-w-[72ch] font-kai text-[13px] text-ink-2 leading-[1.65]">
+                        {summary}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
-      </section>
+      )}
+
+      {totalPages > 1 && <Pagination page={page} totalPages={totalPages} onChange={goToPage} />}
     </div>
   );
 }

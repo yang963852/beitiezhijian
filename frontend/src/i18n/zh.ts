@@ -161,6 +161,9 @@ export interface Strings {
 
   notesTitle: string;
   notesHint: string;
+  searchNotes: string;
+  notesTotal: (total: number) => string;
+  noNotes: string;
   noteDetailUnavailable: string;
   underConstructionTitle: string;
   underConstructionHint: string;
@@ -344,7 +347,10 @@ export const zhStrings: Strings = {
   chronology3DWorks: (numeric, total) => `可上轴 ${numeric} 件 / 窗口内 ${total} 件`,
 
   notesTitle: "笔记",
-  notesHint: "笔记内容按主题整理，开放后会在此列出。",
+  notesHint: "按发布时间阅读作者文章。",
+  searchNotes: "搜索笔记",
+  notesTotal: (total) => `共 ${total} 篇`,
+  noNotes: "暂无公开笔记。",
   noteDetailUnavailable: "这篇笔记尚未开放。",
   underConstructionTitle: "栏目建设中",
   underConstructionHint: "内容正在整理，稍后开放；可先浏览访碑、编年与书家。",
