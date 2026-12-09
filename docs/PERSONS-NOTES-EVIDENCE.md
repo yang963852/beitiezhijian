@@ -24,6 +24,8 @@
 | `alembic upgrade head --sql` | 生成 `t58_person_life_dates` 与 `t61_note_publication` 的升级 SQL |
 | `alembic downgrade t61_note_publication:t58_person_life_dates --sql` / `...:t31_place_city --sql` | 生成对应回退 SQL |
 
+> 本机无 `backend/.env`，未设置 `DATABASE_URL` 时 `Settings.from_env` 会在收集阶段直接报错；上表的 `pytest` 使用不可达占位 URL（`127.0.0.1:9`）以进入依赖数据库用例的跳过路径。**跳过不是通过**。
+
 OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` 产物校验和一致；快照包含 16 条路径（新增 `/api/notes`、`/api/notes/{note_id}`）与 `NoteSummary`/`NotePage`/`NoteDetail`/`PersonPage`/`PersonWorkLink`/`PersonObjectLink`/`LifeDateEstimate`/`PersonLifeDates` 等模型。`backend/tests/test_openapi_snapshot.py` 在无数据库环境下比较 `app.openapi()` 与 `frontend/openapi.json`，防止契约漂移。生成源为本地 FastAPI 应用，**不含真实数据库数据**。
 
 ## 2. 逐项证据
