@@ -4,7 +4,7 @@
  * Query key 包含筛选参数，使缓存标识明确，避免跨筛选的过期结果。
  */
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { api, type WorkPage, type WorkSummary } from "./client";
 
 export type { UseQueryResult };
@@ -49,6 +49,20 @@ export const queryKeys = {
   people: (params: Record<string, string | number>) => ["people", params] as const, // 人物列表（含搜索参数）
   person: (id: string) => ["person", id] as const, // 人物详情
 };
+
+/**
+ * 预取作品窗口（T19 §6 / T56）：只写 Query 缓存，不产生 UI 状态。
+ * 参数必须与 useWorks 完全一致，命中同一 query key 时由缓存复用。
+ */
+export function prefetchWorks(
+  queryClient: QueryClient,
+  params: Record<string, string | number>
+): Promise<void> {
+  return queryClient.prefetchQuery({
+    queryKey: queryKeys.works(params),
+    queryFn: async () => normalizeWorkList(await api.works(params), params),
+  });
+}
 
 /** 朝代表 hook */
 export function useDynasties(): UseQueryResult<Awaited<ReturnType<typeof api.dynasties>>> {

@@ -7,22 +7,42 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { ThemeProvider } from "../src/theme";
 import { CataloguePage } from "../src/pages/CataloguePage";
 
 const timelineImportState = vi.hoisted(() => ({ count: 0 }));
+const webglState = vi.hoisted(() => ({ supported: true }));
+
+vi.mock("../src/features/chronology/webgl-support", () => ({
+  supportsWebgl2: () => webglState.supported,
+}));
 
 vi.mock("../src/features/chronology/Timeline3D", async () => {
   const React = await import("react");
   timelineImportState.count += 1;
   return {
-    default: (props: { window: { startYear: number; endYear: number } }) =>
-      React.createElement("div", {
-        "data-testid": "timeline-stub",
-        "data-window": `${props.window.startYear}-${props.window.endYear}`,
-      }),
+    default: (props: {
+      window: { startYear: number; endYear: number };
+      onFailure?: (error: Error) => void;
+    }) =>
+      React.createElement(
+        "div",
+        {
+          "data-testid": "timeline-stub",
+          "data-window": `${props.window.startYear}-${props.window.endYear}`,
+        },
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            "data-testid": "timeline-fail",
+            onClick: () => props.onFailure?.(new Error("low-fps")),
+          },
+          "fail"
+        )
+      ),
   };
 });
 
@@ -92,6 +112,10 @@ function renderPage(initialEntries: string[]) {
   );
 }
 
+beforeEach(() => {
+  webglState.supported = true;
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
@@ -159,6 +183,62 @@ describe("CataloguePage 3D entry", () => {
         "location"
       );
     });
+  });
+
+  it("keeps the list and does not import 3D when WebGL2 is unavailable", async () => {
+    webglState.supported = false;
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?year=779"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    const before = timelineImportState.count;
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+
+    expect(await screen.findByText(/浏览器不支持 WebGL 2/)).toBeInTheDocument();
+    expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
+    expect(timelineImportState.count).toBe(before);
+  });
+
+  it("prefetches the adjacent year windows when 3D opens", async () => {
+    const fetchMock = mockApi();
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/chronology?year=779"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+    await screen.findByTestId("timeline-stub");
+
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        urls.some((url) => url.includes("year_start=703") && url.includes("year_end=753"))
+      ).toBe(true);
+      expect(
+        urls.some((url) => url.includes("year_start=805") && url.includes("year_end=855"))
+      ).toBe(true);
+    });
+  });
+
+  it("returns to the same-year list when 3D degrades on low frame rate", async () => {
+    const atYear = {
+      ...work,
+      chronology: { kind: "certain", start_year: 779, end_year: 779 },
+    };
+    vi.stubGlobal("fetch", mockApi([atYear]));
+    renderPage(["/chronology?year=779"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+    await screen.findByTestId("timeline-stub");
+    await userEvent.click(screen.getByTestId("timeline-fail"));
+
+    expect(await screen.findByText(/三维帧率不足/)).toBeInTheDocument();
+    expect(screen.getByText("九成宫醴泉铭")).toBeInTheDocument();
+    expect(param("year")).toBe("779");
+    expect(screen.getByText("九成宫醴泉铭").closest("li")).toHaveAttribute(
+      "aria-current",
+      "location"
+    );
   });
 
   it("explains an open-ended dynasty instead of inventing an end year", async () => {

@@ -408,3 +408,91 @@ npm run lint && npm run format:check && npm test && npm run build
 | 保留页面纵向滚动与退出入口 | `touch-action:pan-y`；返回二维按钮 |
 | 切换保留年代/作品，键盘可访问列表 | URL year/dynasty 不写不改；切回聚焦；按钮可达 |
 | 真实手势 | **未验证** |
+
+## T56 三维性能与自动降级
+
+### 改动
+
+- `frontend/src/features/chronology/fps.ts`（新增）：
+  - `startFpsProbe`：入口连续渲染 3 秒，`fps=(frames-1)*1000/span`；
+    低于 24 FPS 只触发一次降级，不自动重试。
+  - `FrameRateMonitor`：3 秒滚动窗口；长于 1 秒的间隔视为空闲/暂停并
+    丢弃旧样本（手指停顿、页面隐藏不计入 FPS），3–24 FPS 的慢帧仍会计入。
+- `frontend/src/features/chronology/webgl-support.ts`（新增）：不 import three
+  的 WebGL2 预检；临时上下文用 `WEBGL_lose_context` 立即释放。
+- `frontend/src/features/chronology/Timeline3D.tsx`：
+  - 进入三维后运行入口探测；探测统计通过 `onFrameStats` 输出。
+  - 拖动改为 RAF 合并：pointermove 只记录目标角度，下一帧统一更新标签/
+    场景并渲染，避免每次移动重建几何。
+  - `webglcontextlost` 阻止默认恢复并回调 `context-lost`；页面回到二维列表。
+  - `visibilitychange=hidden` 暂停探测/采样并取消待执行 RAF；恢复只按需渲染，
+    不自动重跑探测。
+  - 卸载时取消探测、RAF、visibility/contextlost 监听，再释放标签与场景。
+- `frontend/src/features/chronology/labels.ts`：
+  - 预分配 120 个四边形的 BufferGeometry；旋转时原位写入顶点/UV/索引并
+    设置 drawRange，复用几何与材质，不反复创建/销毁（T56 步骤 2）。
+- `frontend/src/pages/CataloguePage.tsx`：
+  - 进入三维前调用 `supportsWebgl2()`；不支持时提示“已使用二维列表”，
+    不加载 three。
+  - 三维窗口确定后预取前后相邻窗口数据（仅写 Query 缓存，不常驻纹理）；
+    当前窗口与相邻窗口共用同一缓存键规则。
+  - 失败提示区分 WebGL2 不可用、上下文丢失、低帧率与一般加载失败；
+    回退后保留 `year`/`dynasty`/`q`/`page` 与二维列表定位。
+- `frontend/src/api/queries.ts`：`prefetchWorks` 供相邻窗口预取。
+- 资源上限（T19 §8.1）：圆柱 64 分段、DPR≤2、圆柱纹理 1024×2048、
+  标签图集 ≤2048×2048、标签 ≤120、无阴影/后处理/addons。
+- 测试：`fps.test.ts`、`webgl-support.test.ts`、`timeline-lifecycle.test.tsx`
+  （新增）、`catalogue-3d.test.tsx` 增加 WebGL2 不可用/低帧回退/相邻预取、
+  `label-picking.test.ts` 增加几何/材质复用断言。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；39 个测试文件、322 项通过；build 通过
+# 三维 chunk 539,346 B / gzip -9 135,468 B（预算 180 kB）
+# dist/index.html 仅加载入口；CataloguePage 动态 import Timeline3D；
+# WebGLRenderer 仅出现在 Timeline3D chunk。
+```
+
+测试覆盖：
+
+- 60 FPS 探测通过并报告一次；10 FPS 探测降级一次；取消探测不报告。
+- 滚动窗口：空闲 10 秒不误判；健康窗口通过；低帧只降级一次。
+- WebGL2：支持时释放临时上下文；不支持/异常返回 false。
+- 生命周期：10 次 mount/unmount 后 10 个渲染器各 dispose/forceContextLoss 一次，
+  RAF 归零，canvas 移除，window/document 监听成对移除；StrictMode 双挂载
+  也完整清理；contextlost 只回调一次且 `preventDefault`。
+- 页面：WebGL2 不可用不 import 三维；低帧回退到同年份列表并保留 URL/聚焦；
+  打开三维时预取 [703,753] 与 [805,855] 两个相邻窗口。
+- 标签：旋转复用同一 BufferGeometry 与材质。
+
+### 未验证（真机缺口）
+
+- 未在指定桌面设备（1440×900、Chrome/Firefox、集显/独显）记录稳定 FPS，
+  **不能宣称达到 30 FPS**；也未记录 GPU 内存、首帧、纹理上传与上下文丢失
+  的真实表现。
+- 移动端触摸滚动、pointer capture、Safari/iOS 行为未验证。
+- 真实 120 标签密集窗口的 draw calls、纹理内存与字体清晰度未实测；理论
+  纹理约 27 MB（圆柱 ~11 MB + 图集 16 MB），接近 T19 的 32 MB 上限。
+- 相邻窗口预取在真实 3 Mbps 网络下的收益与额外请求成本未测。
+- 页面隐藏/恢复、可见性变化只做代码路径审查，未实机触发。
+
+### 风险与回滚
+
+- 低帧/上下文丢失/无 WebGL2 时默认二维；用户可手动重试三维，不自动循环。
+- 若真机 FPS 不达标，先降低标签数/图集尺寸/DPR 或关闭三维入口；二维列表
+  与所有数据不受影响。
+- 回滚本任务提交即回到 T55 的按需渲染版本；无数据库/接口变更。
+
+### 验收对照
+
+| T56 条款 | 证据 |
+| --- | --- |
+| 分段/像素密度/纹理尺寸限制 | 64 段、DPR≤2、1024×2048、≤2048²、≤120 标签 |
+| 当前与相邻窗口读取、复用几何/材质 | 相邻窗口预取测试；旋转复用 BufferGeometry/材质测试 |
+| 离开释放纹理/监听/渲染器/RAF | 10 次进出 + StrictMode + RAF 归零测试 |
+| 无 WebGL/上下文丢失/低帧回退 | 预检/contextlost/低帧页面测试 |
+| 桌面 30 FPS 记录 | **未验证**（无浏览器/GPU） |
+| 低性能设备回到同年份列表 | 页面低帧回退测试；真实设备未验证 |

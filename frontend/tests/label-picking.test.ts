@@ -273,6 +273,21 @@ describe("TimelineLabels raycast", () => {
     labels.dispose();
   });
 
+  it("reuses the same geometry and material when the wheel rotates", () => {
+    const { labels } = makeLabels([
+      marker("a", { startYear: 700 }),
+      marker("b", { startYear: 750 }),
+    ]);
+    const labelGeometry = labels.labelMesh.geometry;
+    const barGeometry = labels.barMesh.geometry;
+    const labelMaterial = labels.labelMesh.material;
+    labels.setRotation(Math.PI / 3);
+    expect(labels.labelMesh.geometry).toBe(labelGeometry);
+    expect(labels.barMesh.geometry).toBe(barGeometry);
+    expect(labels.labelMesh.material).toBe(labelMaterial);
+    labels.dispose();
+  });
+
   it("releases the atlas texture, geometry and meshes on dispose", () => {
     const { parent, labels } = makeLabels([marker("w1")]);
     expect(parent.children).toHaveLength(3); // cylinder + label + bar

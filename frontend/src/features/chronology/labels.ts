@@ -20,7 +20,13 @@ import {
   type Raycaster,
 } from "three";
 import type { Locale } from "../../i18n/use-locale";
-import { drawLabelAtlas, planLabelAtlas, type AtlasPlan, type MeasureText } from "./label-atlas";
+import {
+  drawLabelAtlas,
+  MAX_LABELS,
+  planLabelAtlas,
+  type AtlasPlan,
+  type MeasureText,
+} from "./label-atlas";
 import { buildBarQuads, buildLabelQuads, type MergedQuads } from "./label-geometry";
 import { LABEL_RADIUS_EXTRA, layoutLabels, type LabelPlacement } from "./label-layout";
 import type { ChronologyMarker, TimelineWindow } from "./timeline-data";
@@ -46,16 +52,42 @@ interface LabelsState {
   locale: Locale;
 }
 
-function setGeometry(mesh: Mesh, quads: MergedQuads): void {
-  const old = mesh.geometry;
+/**
+ * 预分配合并四边形缓冲（T56）：旋转时原位写入顶点/UV/索引，
+ * 复用同一 BufferGeometry 与材质，不反复创建/销毁对象。
+ */
+function createQuadsGeometry(capacity: number): BufferGeometry {
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(quads.positions, 3));
-  geometry.setAttribute("uv", new BufferAttribute(quads.uvs, 2));
-  geometry.setIndex(new BufferAttribute(quads.indices, 1));
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(capacity * 4 * 3), 3));
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(capacity * 4 * 2), 2));
+  geometry.setIndex(new BufferAttribute(new Uint16Array(capacity * 6), 1));
+  geometry.setDrawRange(0, 0);
+  return geometry;
+}
+
+function applyQuads(mesh: Mesh, quads: MergedQuads, capacity: number): void {
+  const geometry = mesh.geometry;
+  const position = geometry.getAttribute("position") as BufferAttribute;
+  const uv = geometry.getAttribute("uv") as BufferAttribute;
+  const index = geometry.getIndex() as BufferAttribute;
+
+  if (quads.positions.length > capacity * 4 * 3) {
+    // 理论上不会发生（图集上限 120）；防御性回退，保持正确性。
+    mesh.geometry = createQuadsGeometry(quads.positions.length / 12);
+    applyQuads(mesh, quads, quads.positions.length / 12);
+    geometry.dispose();
+    return;
+  }
+
+  (position.array as Float32Array).set(quads.positions);
+  (uv.array as Float32Array).set(quads.uvs);
+  (index.array as Uint16Array).set(quads.indices);
+  position.needsUpdate = true;
+  uv.needsUpdate = true;
+  index.needsUpdate = true;
+  geometry.setDrawRange(0, quads.indices.length);
   geometry.computeBoundingSphere();
-  mesh.geometry = geometry;
   mesh.visible = quads.indices.length > 0;
-  old.dispose();
 }
 
 /**
@@ -140,7 +172,7 @@ export class TimelineLabels {
     this.texture.needsUpdate = true;
 
     this.labelMesh = new Mesh(
-      new BufferGeometry(),
+      createQuadsGeometry(MAX_LABELS),
       new MeshBasicMaterial({
         map: this.texture,
         transparent: true,
@@ -150,7 +182,7 @@ export class TimelineLabels {
       })
     );
     this.barMesh = new Mesh(
-      new BufferGeometry(),
+      createQuadsGeometry(MAX_LABELS),
       new MeshBasicMaterial({
         color: this.state.theme.accent,
         transparent: true,
@@ -271,8 +303,8 @@ export class TimelineLabels {
     });
     const labelQuads = buildLabelQuads(this.placements, this.radius + LABEL_RADIUS_EXTRA);
     const barQuads = buildBarQuads(this.placements, this.radius + 0.02);
-    setGeometry(this.labelMesh, labelQuads);
-    setGeometry(this.barMesh, barQuads);
+    applyQuads(this.labelMesh, labelQuads, MAX_LABELS);
+    applyQuads(this.barMesh, barQuads, MAX_LABELS);
     this.labelPick = labelQuads.pickTable;
     this.barPick = barQuads.pickTable;
   }

@@ -150,6 +150,11 @@ export const enStrings: Strings = {
   chronology3DLoading: "Loading the 3D chronology…",
   chronology3DLabel: "3D chronology cylinder: early years at the bottom, later at the top",
   chronology3DError: (message) => `The 3D view failed to load: ${message}`,
+  chronology3DWebglUnavailable: "WebGL 2 is unavailable; the list view is shown.",
+  chronology3DContextLost:
+    "The 3D context was lost; the list view is shown and can be retried manually.",
+  chronology3DLowFps:
+    "The 3D frame rate is too low; the list view is shown and can be retried manually.",
   chronology3DEarly: "Early",
   chronology3DLate: "Late",
   chronology3DCaption:

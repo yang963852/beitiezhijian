@@ -148,6 +148,9 @@ export interface Strings {
   chronology3DLoading: string;
   chronology3DLabel: string;
   chronology3DError: (message: string) => string;
+  chronology3DWebglUnavailable: string;
+  chronology3DContextLost: string;
+  chronology3DLowFps: string;
   chronology3DEarly: string;
   chronology3DLate: string;
   chronology3DCaption: string;
@@ -317,6 +320,9 @@ export const zhStrings: Strings = {
   chronology3DLoading: "正在加载三维编年…",
   chronology3DLabel: "三维编年圆柱：早年在底部，晚年在顶部",
   chronology3DError: (message) => `三维视图未能加载：${message}`,
+  chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，已使用二维列表。",
+  chronology3DContextLost: "三维上下文丢失，已回到二维列表；可手动重试。",
+  chronology3DLowFps: "三维帧率不足，已回到二维列表；可手动重试。",
   chronology3DEarly: "早",
   chronology3DLate: "晚",
   chronology3DCaption: "早年在底部，晚年在顶部；拖动可旋转，也可随时切换到二维列表。",

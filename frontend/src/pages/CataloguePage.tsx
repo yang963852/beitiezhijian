@@ -19,9 +19,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
-import { useDynasties, useWorks } from "../api/queries";
+import { prefetchWorks, useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { useTheme } from "../theme/use-theme";
 import { CHRONOLOGY_PARAM_SPEC, useListParams, type ChronologyParams } from "../lib/url-params";
@@ -32,6 +33,7 @@ import {
   workChronology,
 } from "../lib/chronology";
 import { numericMarkers, type TimelineWindow } from "../features/chronology/timeline-data";
+import { supportsWebgl2 } from "../features/chronology/webgl-support";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
 import { Empty, ErrorNotice, Loading } from "../components/ui";
@@ -91,12 +93,36 @@ export function CataloguePage() {
   const { t, locale } = useLocale();
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
 
   // 视图是临时 UI 状态，不进 URL（T19 §2.3）；筛选/年份仍由 URL 决定。
   const [view, setView] = useState<"list" | "3d">("list");
   const [timelineError, setTimelineError] = useState<string | null>(null);
   const [timelineAttempt, setTimelineAttempt] = useState(0);
+
+  const timelineFailureText =
+    timelineError === null
+      ? null
+      : timelineError === "webgl2"
+        ? t.chronology3DWebglUnavailable
+        : timelineError === "context-lost"
+          ? t.chronology3DContextLost
+          : timelineError === "low-fps"
+            ? t.chronology3DLowFps
+            : t.chronology3DError(timelineError);
+
+  // 进入三维前先做 WebGL2 预检：不通过时不加载 three（T56）。
+  const enter3D = () => {
+    setTimelineError(null);
+    if (!supportsWebgl2()) {
+      setTimelineError("webgl2");
+      setView("list");
+      return;
+    }
+    setTimelineAttempt((attempt) => attempt + 1);
+    setView("3d");
+  };
 
   const year = values.year;
   const dynasty = values.dynasty ?? "";
@@ -173,6 +199,37 @@ export function CataloguePage() {
     () => (timelineWindow ? numericMarkers(timelineItems, timelineWindow) : []),
     [timelineItems, timelineWindow]
   );
+
+  // T19 §6 / T56：三维窗口确定后预取前后相邻窗口的数据，仅写缓存。
+  // 纹理/标签只属于当前窗口；迟到响应不会覆盖当前查询键。
+  useEffect(() => {
+    if (view !== "3d" || timelineWindow === null) return;
+    const width = timelineWindow.endYear - timelineWindow.startYear;
+    if (width <= 0) return;
+    const base = {
+      ...(dynasty ? { dynasty } : {}),
+      ...(q ? { q } : {}),
+      page: 1,
+      limit: 500,
+    };
+    const neighbors = [
+      {
+        start: timelineWindow.startYear - width - 1,
+        end: timelineWindow.startYear - 1,
+      },
+      {
+        start: timelineWindow.endYear + 1,
+        end: timelineWindow.endYear + width + 1,
+      },
+    ];
+    for (const neighbor of neighbors) {
+      void prefetchWorks(queryClient, {
+        ...base,
+        year_start: neighbor.start,
+        year_end: neighbor.end,
+      });
+    }
+  }, [view, timelineWindow, dynasty, q, queryClient]);
 
   // 服务端排序已保证同一朝代的作品连续；只做分组与待考拆分，不重排。
   const groups = useMemo<DynastyGroup[]>(() => {
@@ -264,10 +321,10 @@ export function CataloguePage() {
               aria-pressed={view === mode}
               onClick={() => {
                 if (mode === "3d") {
-                  setTimelineError(null);
-                  setTimelineAttempt((attempt) => attempt + 1);
+                  enter3D();
+                } else {
+                  setView("list");
                 }
-                setView(mode);
               }}
               className={`min-h-[34px] px-3 rounded-sm font-zh text-[13px] transition-colors ${
                 view === mode ? "bg-accent text-on-accent" : "text-ink-3 hover:text-accent"
@@ -342,16 +399,7 @@ export function CataloguePage() {
         </div>
       )}
 
-      {timelineError && (
-        <ErrorNotice
-          message={t.chronology3DError(timelineError)}
-          onRetry={() => {
-            setTimelineError(null);
-            setTimelineAttempt((attempt) => attempt + 1);
-            setView("3d");
-          }}
-        />
-      )}
+      {timelineFailureText && <ErrorNotice message={timelineFailureText} onRetry={enter3D} />}
 
       {view === "3d" ? (
         <section aria-label={t.chronologyView3D} className="min-w-0">
@@ -374,7 +422,7 @@ export function CataloguePage() {
                     </div>
                   }
                   onError={(error) => {
-                    setTimelineError(String(error));
+                    setTimelineError(error.message || String(error));
                     setView("list");
                   }}
                 >
@@ -394,7 +442,7 @@ export function CataloguePage() {
                       label={t.chronology3DLabel}
                       onSelectWork={(workId) => navigate(`/works/${workId}`)}
                       onFailure={(error) => {
-                        setTimelineError(String(error));
+                        setTimelineError(error.message || String(error));
                         setView("list");
                       }}
                     />
