@@ -149,7 +149,7 @@ describe("formatPersonLifeDates", () => {
         { birth: { kind: "certain", year: 1012 }, death: { kind: "certain", year: 1067 } },
         "zh"
       )
-    ).toBe("1012 年–1067 年");
+    ).toBe("生 1012 年；卒 1067 年");
     expect(
       formatPersonLifeDates(
         {
@@ -158,7 +158,7 @@ describe("formatPersonLifeDates", () => {
         },
         "en"
       )
-    ).toBe("c. 1012–1060–1067");
+    ).toBe("b. c. 1012; d. 1060–1067");
   });
 
   it("marks one-sided estimates and BCE years without a negative sign", () => {
@@ -178,6 +178,18 @@ describe("formatPersonLifeDates", () => {
         "zh"
       )
     ).toBe("生 约 1012");
+  });
+
+  it("prefers the original raw wording when structured years also exist", () => {
+    expect(
+      formatPersonLifeDates(
+        {
+          birth: { kind: "certain", year: 1082, raw: "元丰五年" },
+          death: { kind: "certain", year: 1101 },
+        },
+        "zh"
+      )
+    ).toBe("生 元丰五年；卒 1101 年");
   });
 });
 

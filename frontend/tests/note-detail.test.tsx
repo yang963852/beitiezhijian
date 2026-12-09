@@ -148,12 +148,34 @@ describe("NoteDetailPage", () => {
     expect(safeImage).toHaveAttribute("src", "https://example.com/a.png");
     expect(safeImage).toHaveAttribute("loading", "lazy");
     expect(safeImage).toHaveAttribute("decoding", "async");
+    expect(safeImage).toHaveAttribute("referrerpolicy", "no-referrer");
 
     const noAlt = document.querySelector('img[alt=""]');
     expect(noAlt).toHaveAttribute("src", "https://example.com/no-alt.png");
     // javascript: 图片被拒绝，不生成 img 请求。
     expect(document.querySelectorAll("img")).toHaveLength(2);
     expect(screen.getByText("坏图")).toBeInTheDocument();
+  });
+
+  it("renders long links and wide images without hard-coded dimensions", async () => {
+    const longUrl = `https://example.com/${"a".repeat(500)}`;
+    vi.stubGlobal(
+      "fetch",
+      mockApi({
+        ...noteDetail,
+        zh: `[长链接](${longUrl})\n\n![宽图](https://example.com/wide.png)`,
+      })
+    );
+    renderPage();
+
+    const link = await screen.findByRole("link", { name: "长链接" });
+    expect(link).toHaveAttribute("href", longUrl);
+    const image = screen.getByRole("img", { name: "宽图" });
+    expect(image).not.toHaveAttribute("width");
+    expect(image).not.toHaveAttribute("height");
+    // 横向溢出由 .note-markdown 的 overflow-wrap 与 img max-width 规则处理；
+    // 真实窄屏仍需浏览器验收（证据文档列为未验证）。
+    expect(document.querySelector(".note-markdown")).toBeInTheDocument();
   });
 
   it("drops raw HTML and other XSS vectors", async () => {

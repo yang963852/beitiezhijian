@@ -49,7 +49,16 @@ const components: Components = {
       // 拒绝危险/未授权地址：不生成图片请求；有 alt 时保留可读文字。
       return alt ? <span className="note-markdown__blocked-image">{alt}</span> : null;
     }
-    return <img src={safe} alt={alt ?? ""} title={title} loading="lazy" decoding="async" />;
+    return (
+      <img
+        src={safe}
+        alt={alt ?? ""}
+        title={title}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+      />
+    );
   },
 };
 

@@ -13,8 +13,8 @@
 | --- | --- | --- |
 | `npm run lint` | 0 | 通过 |
 | `npm run format:check` | 0 | 通过 |
-| `npm test` | 0 | 44 个测试文件、372 项全部通过 |
-| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.93 kB（gzip 38.27 kB），`NotesPage` chunk 2.88 kB（gzip 1.36 kB） |
+| `npm test` | 0 | 44 个测试文件、375 项全部通过 |
+| `npm run build` | 0 | TypeScript + Vite 构建通过；`NoteDetailPage` chunk 123.96 kB（gzip 38.28 kB），`NotesPage` chunk 2.88 kB（gzip 1.37 kB） |
 
 后端（`backend/.venv`，`DATABASE_URL` 指向不可达地址以确认跳过路径）：
 
@@ -49,7 +49,7 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T59 书家图录与 PersonCard
 
-- 新增 `PersonCard`：姓名、英文名、别号、书家状态、原始角色、最多三条 `works_preview`，无作品但有实物署名时显示实物数；不发请求、不写“代表作”。
+- 新增 `PersonCard`：姓名、英文名、别号、书家状态、草稿标记、原始角色、最多三条 `works_preview`，无作品但有实物署名时显示实物数；不发请求、不写“代表作”。
 - `/persons` 以 `scope=calligrapher` 为默认，支持 `q`/`dynasty`/`scope`/`page` URL；显式 `?scope=all` 保留全人物查询并在总数上改用“人物”口径；无效 `scope` 被清理。
 - 服务端顺序分组；未知朝代组兜底排在最后；分页、越界页“回到第一页”、加载、空态与失败重试接入；朝代名称加载失败时显示可重试错误与“朝代名称暂不可用”，不再暴露原始 ID。
 - 证据：`frontend/tests/library-page.test.tsx`（10 项：默认/显式 scope、分组顺序、URL 往返、分页、空态、朝代名失败、无逐卡详情请求）。
@@ -57,10 +57,10 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T60 书家详情完善
 
-- 姓名按界面语言显示；生卒按 `life_dates` 展示确年/约年/区间/单侧/公元前，缺失或**人物级来源为空**时显示“生卒待考”（缺来源不呈现确定结论）；简介按当前语言优先。
+- 姓名按界面语言显示；生卒按 `life_dates` 展示确年/约年/区间/单侧/公元前，raw 原始纪年优先，两侧用“生/卒”分开标注以避免区间歧义；缺失或**人物级来源为空**时显示“生卒待考”（缺来源不呈现确定结论）；简介按当前语言优先；草稿人物显示“草稿”而非“编辑按语”。
 - `work_links` 分为“主要署名作品”与“其他关联”，复用 `WorkCard`；同一作品多角色合并，均显示角色/确定度；不写“代表作”。
 - `object_links` 单独展示实物类型、存世、馆藏与角色；人物级来源按安全 URL 规则渲染；朝代链接到 `/chronology?dynasty=...`；返回 `/persons`。
-- 证据：`frontend/tests/person-detail.test.tsx`（5 项）、`tests/dates.test.ts` 中生卒格式测试。
+- 证据：`frontend/tests/person-detail.test.tsx`（6 项）、`tests/dates.test.ts` 中生卒格式测试。
 - 未验证：真实人物/作品/实物语料；浏览器布局与键盘焦点；逐条生卒来源（当前为人物级来源）。
 
 ### T61 笔记公开数据与发布日期
@@ -98,10 +98,10 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 
 ### T65 Markdown 笔记阅读页面
 
-- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.93 kB / 38.27 kB gzip，列表 chunk 2.88 kB / 1.36 kB gzip。
-- 安全边界：`skipHtml` 丢弃原始 HTML；不引入 `rehype-raw`；链接仅允许 http/https、同源根路径、页内 fragment；图片仅允许 https 与同源根路径；外链统一 `target=_blank` + `rel=noopener noreferrer` 并带 `↗` 外链标记；图片 `loading=lazy`、`decoding=async`；正文标题整体降一级，缺译提示在正文之前；渲染异常回退转义纯文本，正文变化时重建错误边界。
+- 新增 `react-markdown@10.1.0`（MIT），仅在懒加载的 `NoteDetailPage` 中使用；构建证据：详情 chunk 123.96 kB / 38.28 kB gzip，列表 chunk 2.88 kB / 1.37 kB gzip。
+- 安全边界：`skipHtml` 丢弃原始 HTML；不引入 `rehype-raw`；链接仅允许 http/https、同源根路径、页内 fragment；图片仅允许 https 与同源根路径，统一 `loading=lazy`、`decoding=async`、`referrerPolicy=no-referrer`；外链统一 `target=_blank` + `rel=noopener noreferrer` 并带 `↗` 外链标记；正文标题整体降一级，缺译提示在正文之前；渲染异常回退转义纯文本，正文变化时重建错误边界。图片许可与来源仍由编辑核实，代码不建立 host allowlist（按批准策略允许 https 图片）。
 - 缺译与空正文使用不同文案；统一 404 复用详情页。
-- 证据：`frontend/tests/note-detail.test.tsx`（11 项，含 T17 §5.7 XSS/危险协议/图片向量）。
+- 证据：`frontend/tests/note-detail.test.tsx`（12 项，含 T17 §5.7 XSS/危险协议/图片向量、长链接与宽图渲染）。
 - 未验证：真实浏览器（Chromium/Firefox/Safari）中的脚本执行、窄屏溢出、真实图片加载与版权；jsdom 只能验证 DOM 结构。
 
 ## 3. 未验证事项汇总
@@ -123,6 +123,8 @@ OpenAPI：连续两次 `npm run gen:api -- http://127.0.0.1:8000/openapi.json` �
 | 别名检索跨别名误命中 | 当前以空格拼接 `aliases` 数组做子串匹配；真实库若出现跨别名命中，改用 `unnest` 逐元素匹配并补测试 |
 | 公开日期受数据库时区影响 | 公开谓词使用数据库 `CURRENT_DATE`；部署时确认会话时区与编辑口径一致，必要时改用显式日期参数 |
 | 待考组跨页 | “时代待考”按服务端 `NULLS LAST` 排序，可能只在最后一页出现；页面已按当前页分组，完整定位依赖翻页 |
+| 外部 Markdown 图片许可 | 按批准策略允许 https 图片并加 `no-referrer`；许可/来源由编辑核实，代码不判断版权；如需强制白名单，需另行批准 host allowlist |
+| T58 revision 改写 | `t58_person_life_dates` 在本机由 JSON 改为 JSONB 时保留同一 revision；本环境没有任何数据库应用过旧版。若旧版曾离开本机，发布前需补一个 `ALTER COLUMN ... TYPE JSONB` 迁移 |
 | 前端回归 | 每个任务独立提交，可按提交回退；OpenAPI/类型由生成脚本重建 |
 
 ## 5. PR 与审批记录

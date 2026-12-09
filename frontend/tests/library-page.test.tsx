@@ -63,6 +63,7 @@ const people = [
     title_en: null,
     aliases: [],
     dynasty_id: null,
+    state: "draft",
     calligrapher_state: "disputed",
     works_preview: [],
     attributed_object_count: 2,
@@ -162,6 +163,7 @@ describe("LibraryPage", () => {
     expect(await screen.findByText("有据署名")).toBeInTheDocument();
     expect(screen.getByText("大致署名")).toBeInTheDocument();
     expect(screen.getByText("争议署名")).toBeInTheDocument();
+    expect(screen.getByText("草稿")).toBeInTheDocument();
     expect(screen.getByText("Wan'an Bridge Record")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /万安桥记/ })).toHaveAttribute(
       "href",

@@ -187,6 +187,7 @@ export const enStrings: Strings = {
 
   personTitle: "Calligrapher",
   personRecordTitle: "Person",
+  draftLabel: "Draft",
   personDynastyLabel: "Period",
   personAliasLabel: "Also known as",
   personBioLabel: "Biography",

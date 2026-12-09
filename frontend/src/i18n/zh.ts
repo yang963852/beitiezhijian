@@ -181,6 +181,7 @@ export interface Strings {
 
   personTitle: string;
   personRecordTitle: string;
+  draftLabel: string;
   personDynastyLabel: string;
   personAliasLabel: string;
   personBioLabel: string;
@@ -371,6 +372,7 @@ export const zhStrings: Strings = {
 
   personTitle: "书家",
   personRecordTitle: "人物",
+  draftLabel: "草稿",
   personDynastyLabel: "所属时代",
   personAliasLabel: "别号",
   personBioLabel: "简介",

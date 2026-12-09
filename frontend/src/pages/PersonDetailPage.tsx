@@ -131,7 +131,7 @@ export function PersonDetailPage() {
           >
             {labelOf(stateLabels, person.calligrapher_state)}
           </Tag>
-          {person.state === "draft" && <Badge variant="draft">{t.reviewNoteLabel}</Badge>}
+          {person.state === "draft" && <Badge variant="draft">{t.draftLabel}</Badge>}
         </p>
         <h1
           lang={primaryName === person.title_zh ? "zh-Hans" : "en"}

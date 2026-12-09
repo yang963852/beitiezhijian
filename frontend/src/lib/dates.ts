@@ -147,6 +147,8 @@ function lifeEstimateText(
 ): string | null {
   if (!estimate) return null;
   const raw = nonEmptyString(estimate.raw);
+  // 与作品年代一致：raw 是原始纪年锚点，存在时优先展示（如“元丰五年”）。
+  if (raw) return raw;
   const year = lifeYear(estimate.year);
   const endYear = lifeYear(estimate.end_year);
 
@@ -182,7 +184,10 @@ export function formatPersonLifeDates(
   if (!lifeDates) return unknown;
   const birth = lifeEstimateText(lifeDates.birth, locale);
   const death = lifeEstimateText(lifeDates.death, locale);
-  if (birth && death) return `${birth}–${death}`;
+  // 两侧分开标注“生/卒”，避免“1010–1015–1067”这类歧义区间。
+  if (birth && death) {
+    return locale === "zh" ? `生 ${birth}；卒 ${death}` : `b. ${birth}; d. ${death}`;
+  }
   if (birth) return locale === "zh" ? `生 ${birth}` : `b. ${birth}`;
   if (death) return locale === "zh" ? `卒 ${death}` : `d. ${death}`;
   return unknown;

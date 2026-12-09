@@ -21,6 +21,7 @@ import {
   certaintyZh,
   labelOf,
 } from "../lib/labels";
+import { Tag } from "./ui";
 
 export function PersonCard({
   person,
@@ -67,6 +68,7 @@ export function PersonCard({
         <span className="inline-block px-[7px] py-px border border-line-soft rounded-md text-[11.5px] text-ink-3">
           {labelOf(stateLabels, person.calligrapher_state)}
         </span>
+        {person.state === "draft" && <Tag variant="warn">{t.draftLabel}</Tag>}
       </div>
 
       {person.aliases.length > 0 && (

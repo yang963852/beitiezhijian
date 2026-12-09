@@ -202,7 +202,7 @@ describe("PersonDetailPage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "蔡襄" })).toBeInTheDocument();
-    expect(screen.getByText("约 1012 年–1067 年")).toBeInTheDocument();
+    expect(screen.getByText("生 约 1012；卒 1067 年")).toBeInTheDocument();
     expect(screen.getByText("书写 · 撰文")).toBeInTheDocument();
 
     expect(screen.getByText("主要署名作品")).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe("PersonDetailPage", () => {
     renderPage("en");
 
     expect(await screen.findByRole("heading", { name: "Cai Xiang" })).toBeInTheDocument();
-    expect(screen.getByText("c. 1012–1067")).toBeInTheDocument();
+    expect(screen.getByText("b. 约 1012; d. 1067")).toBeInTheDocument();
     expect(screen.getByText("Works with primary attribution")).toBeInTheDocument();
     expect(screen.getByText("Other associations")).toBeInTheDocument();
     expect(screen.getByText("Northern Song")).toBeInTheDocument();
@@ -253,12 +253,20 @@ describe("PersonDetailPage", () => {
     expect(screen.getByRole("link", { name: "Calligraphers" })).toHaveAttribute("href", "/persons");
   });
 
+  it("marks draft records with a dedicated draft label", async () => {
+    vi.stubGlobal("fetch", mockApi({ ...personDetail, state: "draft" }));
+    renderPage();
+
+    expect(await screen.findByText("草稿")).toBeInTheDocument();
+    expect(screen.queryByText("编辑按语")).not.toBeInTheDocument();
+  });
+
   it("hides structured life dates when no person-level source exists", async () => {
     vi.stubGlobal("fetch", mockApi({ ...personDetail, sources: [] }));
     renderPage();
 
     expect(await screen.findByText("生卒待考")).toBeInTheDocument();
-    expect(screen.queryByText("约 1012 年–1067 年")).not.toBeInTheDocument();
+    expect(screen.queryByText("生 约 1012；卒 1067 年")).not.toBeInTheDocument();
   });
 
   it("marks missing life dates and empty lists without inventing values", async () => {
