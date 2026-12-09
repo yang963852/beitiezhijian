@@ -361,19 +361,6 @@ def test_bounds_invalid_combinations_return_400(params):
 # ── T44：作品筛选与分页（需已导入语料；否则本模块整体跳过） ──────────────
 
 
-def _valid_year(value: object) -> int | None:
-    """与后端排序一致的有效年份：整数或整数值浮点，0 无效。"""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        year = value
-    elif isinstance(value, float) and value.is_integer():
-        year = int(value)
-    else:
-        return None
-    return None if year == 0 else year
-
-
 def _works_total() -> int:
     res = client.get("/api/works", params={"page": 1, "limit": 1})
     assert res.status_code == 200
@@ -464,18 +451,15 @@ def test_works_place_filter_does_not_narrow_work_statistics():
 def _chronology_key(work: dict) -> tuple[int, int | None, str]:
     """T15 §6.1 的排序键：类型等级、数值锚点、raw 码点。"""
     date = work["composition_date"]
-    certainty = date.get("certainty")
-    year = _valid_year(date.get("year"))
-    start = _valid_year(date.get("range_start"))
-    end = _valid_year(date.get("range_end"))
-    if certainty in ("certain", "approximate") and year is not None:
-        return 0, year, ""
-    if certainty == "range" and (start is not None or end is not None):
-        if start is None or end is None or start <= end:
-            return 0, start if start is not None else end, ""
-    era = date.get("era")
-    raw = date.get("raw") if isinstance(date.get("raw"), str) else ""
-    return (1 if isinstance(era, str) and era.strip() else 2), None, raw
+    projection = work["chronology"]
+    if projection["kind"] in ("certain", "approximate", "range"):
+        return 0, projection["start_year"] or projection["end_year"], ""
+    raw = date.get("raw")
+    if not isinstance(raw, str):
+        raw = date.get("original")
+    return (1 if projection["kind"] == "dynasty" else 2), None, (
+        raw.strip() if isinstance(raw, str) else ""
+    )
 
 
 def test_works_default_sort_follows_t15_ranks_within_dynasty():

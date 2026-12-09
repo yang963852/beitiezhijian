@@ -34,7 +34,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
-from .chronology import ChronologyKind, derive_chronology, SAFE_YEAR_LIMIT
+from .chronology import (
+    CURRENT_YEAR_KEYS, LEGACY_KINDS, OTHER_DATE_MEANINGS, SAFE_YEAR_LIMIT,
+    ChronologyKind, derive_chronology,
+)
 from .config import settings
 from .db import get_session
 from .models import (
@@ -502,12 +505,34 @@ class _ChronologySql:
 
 def _chronology_sql() -> _ChronologySql:
     certainty = _json_text_expression("certainty")
-    era = _json_text_expression("era")
+    shape = _json_text_expression("kind")
+    other_date = _json_text_expression("meaning").in_(OTHER_DATE_MEANINGS)
+    # JSON null 也是显式字段，混合记录不能用旧值覆盖现行字段。
+    legacy = and_(*(
+        func.json_typeof(Work.composition_date[key]).is_(None)
+        for key in CURRENT_YEAR_KEYS
+    ))
+    era = case(
+        (other_date, None),
+        (and_(legacy, shape == "era", func.json_typeof(Work.composition_date["era"]).is_(None)),
+         _json_text_expression("eraLabel")),
+        else_=_json_text_expression("era"),
+    )
     era_present = and_(era.is_not(None), _trim_text(era) != "")
 
-    year_value = _json_numeric_expression("year")
-    start_value = _json_numeric_expression("range_start")
-    end_value = _json_numeric_expression("range_end")
+    old_start = _json_numeric_expression("startYear")
+    old_end = _json_numeric_expression("endYear")
+    old_precision = case(*(
+        (and_(shape == kind, certainty == evidence), precision)
+        for (kind, evidence), precision in LEGACY_KINDS.items()
+    ))
+    certainty = case((other_date, None), (legacy, old_precision), else_=certainty)
+    year_value = case(
+        (legacy, case((or_(old_end.is_(None), old_start == old_end), old_start))),
+        else_=_json_numeric_expression("year"),
+    )
+    start_value = case((legacy, old_start), else_=_json_numeric_expression("range_start"))
+    end_value = case((legacy, old_end), else_=_json_numeric_expression("range_end"))
 
     point_valid = and_(
         or_(certainty == "certain", certainty == "approximate"),
@@ -626,7 +651,7 @@ def _work_order(sort: Optional[str]):
     )
     # raw 只在非数值组参与排序；数值组同锚点时由 Work.id 决定次序。
     # 非字符串 raw 视为缺失（T15 §3.1），排序也按 trim 后的码点序。
-    raw_text = _json_text_expression("raw")
+    raw_text = func.coalesce(_json_text_expression("raw"), _json_text_expression("original"))
     raw_fallback = case(
         (chrono.numeric_valid, None),
         else_=func.coalesce(_trim_text(raw_text), "").collate("C"),

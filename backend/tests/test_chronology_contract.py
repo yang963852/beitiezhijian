@@ -116,6 +116,24 @@ def _work(work_id: str, composition_date: dict, *, dynasty_id: str = "tang"):
 @pytest.mark.parametrize(
     ("composition_date", "kind", "start_year", "end_year"),
     [
+        ({"kind": "single", "certainty": "documented", "startYear": 758}, "certain", 758, 758),
+        ({"kind": "single", "certainty": "approximate", "startYear": 177}, "approximate", 177, 177),
+        ({"kind": "approximate", "certainty": "approximate", "startYear": 738, "endYear": 738},
+         "approximate", 738, 738),
+        ({"kind": "approximate", "certainty": "approximate", "startYear": 596, "endYear": 658},
+         "unknown", None, None),
+        ({"kind": "range", "certainty": "approximate", "startYear": -219, "endYear": -209},
+         "range", -219, -209),
+        ({"kind": "range", "certainty": "documented", "startYear": 661}, "range", 661, None),
+        ({"kind": "range", "certainty": "documented", "startYear": 700, "endYear": 600},
+         "unknown", None, None),
+        ({"kind": "single", "certainty": "disputed", "startYear": 185}, "unknown", None, None),
+        ({"kind": "era", "eraLabel": "东汉", "certainty": "documented"}, "dynasty", None, None),
+        ({"kind": "single", "certainty": "documented", "startYear": "185"}, "unknown", None, None),
+        ({"kind": "single", "certainty": "documented", "startYear": 185, "year": None},
+         "unknown", None, None),
+        ({"kind": "single", "certainty": "approximate", "startYear": 185, "year": 186},
+         "approximate", 186, 186),
         (
             {"raw": "示例确年 200", "certainty": "certain", "year": 200, "era": "示例朝代"},
             "certain",
@@ -169,6 +187,12 @@ def test_t15_vectors_derive_expected_kind(
     composition_date, kind, start_year, end_year
 ):
     assert derive_chronology(composition_date) == (kind, start_year, end_year)
+
+
+@pytest.mark.parametrize("meaning", ["publication", "production", "colophon"])
+def test_non_composition_dates_are_not_numeric_anchors(meaning):
+    date = {"kind": "single", "certainty": "documented", "startYear": 1962, "meaning": meaning}
+    assert derive_chronology(date) == ("unknown", None, None)
 
 
 def test_valid_year_rejects_non_numeric_and_unsafe_values():
