@@ -13,11 +13,12 @@ os.environ.setdefault(
 )
 
 import pytest  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.dialects import postgresql  # noqa: E402
 
 from app.db import get_session  # noqa: E402
-from app.main import _coords_state, _object_counts, app  # noqa: E402
+from app.main import _coords_state, _object_counts, _validate_bounds, app  # noqa: E402
 from app.models import Place  # noqa: E402
 from app.schemas import PlaceSummary  # noqa: E402
 
@@ -206,3 +207,69 @@ def test_places_endpoint_returns_batched_counts_and_coords_state(client_and_sess
     assert body["p1"]["city"] == "西安"
     assert body["p2"]["object_count"] == 0
     assert body["p2"]["coords_state"] == "unknown"
+
+
+def test_validate_bounds_accepts_all_or_none():
+    assert _validate_bounds(None, None, None, None) is None
+    assert _validate_bounds(108.0, 30.0, 110.0, 35.0) == (108.0, 30.0, 110.0, 35.0)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        (108.0, None, 110.0, 35.0),
+        (None, 30.0, None, None),
+    ],
+)
+def test_validate_bounds_requires_all_four(values):
+    with pytest.raises(HTTPException) as error:
+        _validate_bounds(*values)
+    assert error.value.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        (-181.0, 30.0, 110.0, 35.0),
+        (108.0, -91.0, 110.0, 35.0),
+        (110.0, 30.0, 108.0, 35.0),
+        (108.0, 36.0, 110.0, 35.0),
+    ],
+)
+def test_validate_bounds_rejects_out_of_range_or_reversed(values):
+    with pytest.raises(HTTPException) as error:
+        _validate_bounds(*values)
+    assert error.value.status_code == 400
+
+
+def test_partial_bounds_return_400_without_query(client_and_session):
+    client, session = client_and_session
+
+    response = client.get("/api/places", params={"west": 108.0, "south": 30.0})
+
+    assert response.status_code == 400
+    assert session.statements == []
+
+
+def test_bounds_filter_wiring_is_closed_interval(client_and_session):
+    client, session = client_and_session
+    session.results = [_Rows(scalars_values=[])]
+
+    response = client.get(
+        "/api/places",
+        params={"west": 108.0, "south": 30.0, "east": 110.0, "north": 35.0},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+    sql = str(
+        session.statements[0].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "places.longitude >= 108.0" in sql
+    assert "places.longitude <= 110.0" in sql
+    assert "places.latitude >= 30.0" in sql
+    assert "places.latitude <= 35.0" in sql
+    assert "places.longitude IS NOT NULL" in sql
+    assert "places.latitude IS NOT NULL" in sql

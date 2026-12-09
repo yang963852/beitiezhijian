@@ -275,3 +275,67 @@ def test_place_summary_coords_state_is_consistent():
             assert place["coords_state"] == "unknown"
         else:
             assert place["coords_state"] in {"institution", "secondary"}
+
+
+# ── T34：矩形范围查询（需已导入语料） ──────────────────────────────────
+
+
+def _bounds_around(place: dict) -> dict:
+    return {
+        "west": place["longitude"],
+        "south": place["latitude"],
+        "east": place["longitude"],
+        "north": place["latitude"],
+    }
+
+
+def test_bounds_include_boundary_and_exclude_unlocated():
+    places = client.get("/api/places").json()
+    located = [place for place in places if place["longitude"] is not None]
+    if not located:
+        pytest.skip("corpus has no located place")
+
+    target = located[0]
+    res = client.get("/api/places", params=_bounds_around(target))
+    assert res.status_code == 200
+    hits = res.json()
+    assert any(place["id"] == target["id"] for place in hits)
+    assert all(place["longitude"] is not None for place in hits)
+
+
+def test_bounds_exclude_outside_point():
+    places = client.get("/api/places").json()
+    located = [place for place in places if place["longitude"] is not None]
+    if not located:
+        pytest.skip("corpus has no located place")
+
+    target = located[0]
+    west = target["longitude"] + 1
+    if west > 180:
+        west = target["longitude"] - 3
+    res = client.get(
+        "/api/places",
+        params={
+            "west": west,
+            "south": target["latitude"] + 1,
+            "east": west + 1,
+            "north": target["latitude"] + 2,
+        },
+    )
+    assert res.status_code == 200
+    assert all(place["id"] != target["id"] for place in res.json())
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"west": 108.0},
+        {"west": 108.0, "south": 30.0, "east": 110.0},
+        {"west": 110.0, "south": 30.0, "east": 108.0, "north": 35.0},
+        {"west": 108.0, "south": 36.0, "east": 110.0, "north": 35.0},
+        {"west": -181.0, "south": 30.0, "east": 110.0, "north": 35.0},
+    ],
+)
+def test_bounds_invalid_combinations_return_400(params):
+    res = client.get("/api/places", params=params)
+    assert res.status_code == 400

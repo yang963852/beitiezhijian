@@ -472,15 +472,47 @@ def get_regions(session: Session = Depends(get_session)):
     return RegionOptions(provinces=provinces, cities=cities)
 
 
+def _validate_bounds(
+    west: Optional[float],
+    south: Optional[float],
+    east: Optional[float],
+    north: Optional[float],
+) -> tuple[float, float, float, float] | None:
+    """校验地图矩形（T14 §9.3）：全有或全无、经纬度范围、西南/东北顺序。"""
+    values = (west, south, east, north)
+    if all(value is None for value in values):
+        return None
+    if any(value is None for value in values):
+        raise HTTPException(
+            status_code=400,
+            detail="bounds require all of west, south, east and north",
+        )
+    assert west is not None and south is not None and east is not None and north is not None
+    if not (-180 <= west <= 180 and -180 <= east <= 180):
+        raise HTTPException(status_code=400, detail="longitude must be within [-180, 180]")
+    if not (-90 <= south <= 90 and -90 <= north <= 90):
+        raise HTTPException(status_code=400, detail="latitude must be within [-90, 90]")
+    if west > east or south > north:
+        raise HTTPException(
+            status_code=400,
+            detail="bounds require west <= east and south <= north",
+        )
+    return west, south, east, north
+
+
 @app.get("/api/places", response_model=list[PlaceSummary])
 def list_places(
     province: Optional[str] = None,
     city: Optional[str] = None,
     kind: Optional[str] = None,
     q: Optional[str] = None,
+    west: Optional[float] = None,
+    south: Optional[float] = None,
+    east: Optional[float] = None,
+    north: Optional[float] = None,
     session: Session = Depends(get_session),
 ):
-    """地点列表：支持省份、城市、类型、关键词筛选；城市与省份按 AND 组合。"""
+    """地点列表：支持省/市/类型/关键词与矩形范围；条件按 AND 组合。"""
     stmt = select(Place).order_by(Place.province, Place.name_zh)
     if province:
         stmt = stmt.where(Place.province == province)
@@ -490,6 +522,17 @@ def list_places(
         stmt = stmt.where(Place.kind == kind)
     if q:
         stmt = stmt.where(_search_filter(Place.name_zh, Place.name_en, q))
+    bounds = _validate_bounds(west, south, east, north)
+    if bounds:
+        west_bound, south_bound, east_bound, north_bound = bounds
+        stmt = stmt.where(
+            Place.longitude.is_not(None),
+            Place.latitude.is_not(None),
+            Place.longitude >= west_bound,
+            Place.longitude <= east_bound,
+            Place.latitude >= south_bound,
+            Place.latitude <= north_bound,
+        )
     places = session.execute(stmt).scalars().all()
     if not places:
         return []

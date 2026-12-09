@@ -278,3 +278,12 @@ GET /api/regions → 选项全部来自已收录地点的 province/city 列派�
 | 契约先行与实施分离导致漂移 | 实施顺序 T20→T31→T32–T34，各自卡前置；本设计字段名冻结，实施不改契约（§9.5） |
 
 **回滚方案**：契约文档先行，实施落在 T31（数据迁移）、T32/T33/T34（后端端点）后端 PR——新增参数/字段全部可选且缺省兼容，revert 即恢复现有参数集与响应形态；无 Alembic 变更由本设计引入（city 列迁移属 T31 独立审批范围）。
+
+## 11. T31–T34 实施记录（2026-12-09）
+
+- **T31**：`places.city` 可空列 + `ix_places_city` 索引，迁移 `t31_place_city`。没有可追溯的行政区来源，故**不写入任何城市值**；既有行与 ID 不变，`city=NULL` 即显式未知。`alembic upgrade head --sql` 与降级 SQL 均可生成；真实隔离库升级/回退未执行（本机无 PostgreSQL）。
+- **T32**：`GET /api/regions` 从 places 派生去重排序的 `provinces` 与按省分组的 `cities`；city 未补录时 `cities={}` 且始终 200。`GET /api/places` 新增可选 `city`，与 province/kind/q AND 组合；旧请求零改动。
+- **T33**：`PlaceSummary` 增加 `object_count` 与 `coords_state`。`object_count` 用单次 `GROUP BY objects.collection_place_id` 批量回填，空结果跳过统计查询；详情沿用 `len(objects)`，两处同口径。`coords_state` 保守派生：无坐标 → `unknown`；`coordinate_meta.verification` 仅命中机构核实白名单 → `institution`；其余（含缺失/未知取值）→ `secondary`。
+- **T34**：`GET /api/places` 接受 `west/south/east/north` 四个可选浮点；全缺不筛选，任一缺失/越界/逆序 → 400；闭区间比较，无坐标地点排除；与省市/类型/关键词 AND。
+- **证据**：`backend/tests/test_places_contract.py` 17 项无需数据库测试（模型、派生、批量 SQL、区域选项、城市接线、范围校验与 SQL）；`backend/tests/test_api.py` 增加集成用例但本环境全部跳过。前端 OpenAPI 已重新生成（14 条路径，places 参数含 west/south/east/north）。
+- **未验证**：真实 PostgreSQL 上的迁移升级/回退、city 数据补录、批量统计与矩形查询的真实语料结果。以上不得以跳过计为通过。

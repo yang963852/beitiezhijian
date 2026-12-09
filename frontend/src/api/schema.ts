@@ -161,7 +161,7 @@ export interface paths {
     };
     /**
      * List Places
-     * @description 地点列表：支持省份、城市、类型、关键词筛选；城市与省份按 AND 组合。
+     * @description 地点列表：支持省/市/类型/关键词与矩形范围；条件按 AND 组合。
      */
     get: operations["list_places_api_places_get"];
     put?: never;
@@ -1087,6 +1087,10 @@ export interface operations {
         city?: string | null;
         kind?: string | null;
         q?: string | null;
+        west?: number | null;
+        south?: number | null;
+        east?: number | null;
+        north?: number | null;
       };
       header?: never;
       path?: never;

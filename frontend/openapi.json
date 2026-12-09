@@ -362,7 +362,7 @@
     "/api/places": {
       "get": {
         "summary": "List Places",
-        "description": "地点列表：支持省份、城市、类型、关键词筛选；城市与省份按 AND 组合。",
+        "description": "地点列表：支持省/市/类型/关键词与矩形范围；条件按 AND 组合。",
         "operationId": "list_places_api_places_get",
         "parameters": [
           {
@@ -427,6 +427,70 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "west",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "West"
+            }
+          },
+          {
+            "name": "south",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "South"
+            }
+          },
+          {
+            "name": "east",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "East"
+            }
+          },
+          {
+            "name": "north",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "North"
             }
           }
         ],
