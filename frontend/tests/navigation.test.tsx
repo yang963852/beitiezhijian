@@ -74,6 +74,8 @@ describe("active column", () => {
     ["/persons/p1", "书家"],
     ["/notes", "笔记"],
     ["/notes/n1", "笔记"],
+    ["/Chronology", "编年"],
+    ["/Notes/n1", "笔记"],
     ["/not-a-route", null],
   ])("%s highlights %s", async (path, expected) => {
     vi.stubGlobal("fetch", emptyApi());

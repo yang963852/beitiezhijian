@@ -26,7 +26,7 @@ export function NotesPage() {
           {t.underConstructionHint}
         </p>
         <nav
-          aria-label={t.navLabel}
+          aria-label={t.notesTitle}
           className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 font-kai text-sm"
         >
           <Link to="/" className="text-accent hover:underline">

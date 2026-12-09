@@ -39,10 +39,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/notes", match: ["/notes"], labelKey: "navNotes" },
 ] as const;
 
-/** 路径是否属于某栏目：前缀匹配按路径段，避免 /notes-x 误命中 /notes。 */
+/**
+ * 路径是否属于某栏目：前缀匹配按路径段，避免 /notes-x 误命中 /notes。
+ * React Router 默认大小写不敏感，因此比较前统一转小写，保证当前项不丢。
+ */
 function matchesPrefix(pathname: string, prefix: string): boolean {
-  if (prefix === "/") return pathname === "/";
-  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+  const path = pathname.toLowerCase();
+  const base = prefix.toLowerCase();
+  if (base === "/") return path === "/";
+  return path === base || path.startsWith(`${base}/`);
 }
 
 /** 当前路径命中的栏目；无匹配时返回 null（如未知路径）。 */
