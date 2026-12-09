@@ -287,6 +287,9 @@ def test_person_works_query_uses_exists_without_distinct(client_and_session):
     assert "EXISTS (SELECT attributions.id" in works_sql
     assert "attributions.person_id = 'p1'" in works_sql
     assert "DISTINCT" not in works_sql
+    # ORDER BY 引用 dynasties.sort_order，必须真的连接 dynasties。
+    assert "JOIN dynasties ON dynasties.id = works.dynasty_id" in works_sql
+    assert "dynasties.sort_order" in works_sql
 
 
 def test_default_order_uses_t15_rank_anchor_and_raw_fallback(client_and_session):

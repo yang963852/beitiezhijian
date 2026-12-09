@@ -802,6 +802,7 @@ def get_person(person_id: str, session: Session = Depends(get_session)):
     attributed_works = (
         session.execute(
             select(Work)
+            .join(Dynasty, Dynasty.id == Work.dynasty_id)
             .where(_work_person_condition(person_id))
             .order_by(*_work_order(None))
         )

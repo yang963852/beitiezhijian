@@ -36,6 +36,12 @@
 - `frontend/src/lib/url-params.ts`：`WORKS_PARAM_SPEC` 增加 `sort: "id"`，旧 `?sort=id` 链接会透传。
 - `frontend/src/pages/CataloguePage.tsx`、`WorksPage.tsx`：适配 `.items`；T46 再重构检索页。
 
+### 审查修复
+
+- 人物详情的署名作品查询在 `ORDER BY` 引用 `dynasties.sort_order` 时必须显式 `JOIN dynasties`；仅用 `EXISTS` 去重而漏掉连接会生成缺列 SQL。已补连接，并在无库测试中断言 `JOIN dynasties ON dynasties.id = works.dynasty_id`。
+- 年份排序从旧的正则 + `INTEGER` CAST 改为 `json_typeof='number'` + `NUMERIC` 有效区间，修复字符串年份被当作数字、`0.0/-0` 被接受、指数形式被拒绝与超大数可能溢出的问题。
+- 人物详情不再对含 `json` 列的 `Works` 使用 `SELECT DISTINCT`（PostgreSQL `json` 无等值运算符）。
+
 ### 查询次数（后端 SQL 语句）
 
 | 请求形态 | count | 作品页 | 批量统计 | 地点摘要 | 地点计数 | 合计 |
