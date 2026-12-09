@@ -327,3 +327,93 @@ location /api/ { proxy_pass http://127.0.0.1:8000; }
 | 交接者按旧入口启动失败    | README 明确 `app.main:app` 与 `/openapi.json`，并由 T67/T70 实际命令验证 |
 
 回滚：`git revert <T71 提交>`；仅文档、环境模板与忽略规则变更，无运行时代码影响。
+
+## T72 最终集成、PR 审查与回滚演练
+
+### 1. 候选版本与 main 对比
+
+- 候选提交：`1b274560`（T71），分支 `dev/wsl`。
+- 对比目标：`origin/main` = `3c46fec4`（已 fetch，未合并/未变基）。
+- 差异：**106 个提交，169 个文件，+33,811 / −1,424**。
+- 变更范围：`frontend/` 120 文件、`backend/` 20 文件、`docs/` 26 文件、根目录 README/AGENTS/`.gitignore` 等。
+- 未发现 `node_modules/`、`dist/`、`.venv/`、`.private/`、日志、备份或临时探针进入提交；T68 的 7 张验收截图位于 `docs/evidence/t68/`，属有意证据。
+- 敏感信息扫描：只命中占位/测试 URL 与 README 中的 `<your key>` 提示；未发现真实私钥、真实 `DATABASE_URL` 凭据或天地图 Key。`.env.*` 已忽略，`.env.example` 保留为空模板。
+- 重复功能检查：T66–T71 未引入第二个导航/搜索/状态库；深链接、i18n、响应式与资源证据均复用现有路由、i18n 与构建体系。
+
+### 2. 任务可追溯性
+
+| 任务                     | 提交       | 证据                                                     |
+| ------------------------ | ---------- | -------------------------------------------------------- |
+| T66 全站中英文完整性     | `e75cb139` | `docs/I18N-EVIDENCE.md`                                  |
+| T67 深链接与完整浏览路径 | `6ca2a820` | 本文 T67 节                                              |
+| T68 响应式与无障碍       | `24a6952d` | 本文 T68 节 + `docs/evidence/t68/`                       |
+| T69 资源与服务器预算     | `f9c1111c` | 本文 T69 节                                              |
+| T70 全量回归             | `dc1292ed` | 本文 T70 节 + `backend/tests/fixtures/seed_synthetic.py` |
+| T71 开发与交接文档       | `1b274560` | 本文 T71 节 + README                                     |
+| T72 最终集成与回滚       | 本提交     | 本文 T72 节                                              |
+
+更早任务：T57–T65 见 `docs/PERSONS-NOTES-EVIDENCE.md`，T50–T56 见 `docs/CHRONOLOGY-EVIDENCE.md`，T44–T49 见 `docs/WORKS-EVIDENCE.md`，T01–T43 见 `RUN-BASELINE.md`、`MAP-PERFORMANCE.md` 与 `FRONTEND-TASKS.md` 勾选行。索引中已保留各任务的“未验证”说明，不把旧证据视为真实浏览器/真实语料验收。
+
+### 3. 最终候选回归
+
+| 检查                                  | 结果                            |
+| ------------------------------------- | ------------------------------- |
+| 前端 `npm run lint` / `format:check`  | 通过                            |
+| 前端 `npm test`                       | 46 文件、388 项全部通过         |
+| 前端 `npm run build`                  | TypeScript + Vite 通过          |
+| 后端隔离库 `alembic upgrade head`     | 4 个迁移全部成功                |
+| `seed_synthetic.py` + `pytest -q -rs` | **210 passed, 0 skipped**       |
+| OpenAPI 快照                          | 与 `frontend/openapi.json` 一致 |
+
+T68 浏览器证据（headless Chromium 131）与 T69 资源证据在对应提交完成；T71 只改文档/环境模板/忽略规则，未重新运行浏览器测量，合理沿用。
+
+### 4. 回滚演练（隔离环境）
+
+#### 前端回退
+
+- 在 `git worktree` 检出 `main`（`3c46fec4`），复用当前 `node_modules`：
+  - `npm run build` 退出码 0；
+  - `npm test` 4 文件、15 项全部通过。
+- 结论：回到 main 的前端可独立构建与测试；当前分支的 API 变更是增量式的，旧前端仍调用既有端点。
+
+#### API 与数据库回退
+
+| 步骤                             | 结果                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `alembic upgrade head`           | `bad834379514 → t31_place_city → t58_person_life_dates → t61_note_publication`                             |
+| `alembic downgrade bad834379514` | 成功；`places.city`、`people.life_dates`、`notes.visibility` 均移除                                        |
+| main 后端 TestClient（降级库）   | `/api/health` 200；`/api/dynasties` 200（空列表）；`/api/works` 200（空列表）                              |
+| 再 `alembic upgrade head`        | 成功；三列恢复                                                                                             |
+| 合成种子 + 当前后端 TestClient   | `/api/health` 200；`/api/works` total 180；`/api/people` total 40；`/api/notes` 200（无公开笔记，total 0） |
+
+- **回退顺序**：停止写入/进入维护窗口 → 部署 main 前端与后端 → `alembic downgrade bad834379514`（或恢复备份）→ 验证健康检查与旧端点。候选重新启用时先 `upgrade head`，再部署后端与前端。
+- 新列（city/life_dates/visibility）在降级时会丢失；真实数据回退必须先备份。本次演练使用合成空库，**真实数据备份/恢复未验证**。
+- `/api/notes` 等新端点在 main 后端不存在；旧前端不会调用它们，回退到 main 时需前后端一起退回，不能只退数据库或只退后端。
+
+### 5. 发布阻断项与维护者决定
+
+已知阻断发布（而非本地代码）的事项：
+
+1. **真实语料与生产数据库**：T70 仅为合成语料；真实内容、迁移升级/回退、备份恢复未验证。
+2. **真实地图/三维**：天地图 Key、瓦片、英文注记、配额；真实 GPU 30 FPS、移动端触摸/内存未验证。
+3. **浏览器矩阵**：仅 headless Chromium；Firefox、Safari、iOS/Android 真机未验证。
+4. **目标硬件**：4C4G/3Mbps 服务器与真实网络未测；T69 仅为本地模拟。
+5. **内容审校**：英文文案与考证类型译名需人工复核；史料字段不做机器翻译。
+6. **产品决策**：T66 §7 的英文原始纪年、实物关系类型词表、后端错误文案、`scope=all` 标题等仍需维护者确认。
+
+### 6. PR 与发布
+
+- **未创建 PR**：本环境无 `gh`，本任务未推送、未合并、未部署。
+- 建议维护者：推送 `dev/wsl`，以 `main` 为目标创建 PR；PR 描述可直接引用本文件与 `docs/I18N-EVIDENCE.md`。PR 标题建议：`T66–T72 质量与交付验收 | Quality and delivery acceptance`。
+- 合并与发布由维护者决定；在真实语料、地图/三维和目标硬件未验收前，不应宣称生产就绪。
+
+### 7. 风险与回滚
+
+| 风险                     | 缓解 / 回滚                                                            |
+| ------------------------ | ---------------------------------------------------------------------- |
+| 106 提交一次性审查过大   | 按任务提交逐个审查（T66–T72 均独立可回退）；必要时按 T66/T67–T72 拆 PR |
+| 数据库降级丢失新列       | 维护窗口 + 备份；先在隔离库演练；失败时恢复备份                        |
+| 前后端/数据库版本错配    | 回退时三者一起退回 main；重新发布先升级数据库再部署应用                |
+| 真实语料/地图/GPU 未验收 | 发布前由维护者在目标环境补验；不要以合成/headless 结果替代             |
+
+回滚：`git revert <T72 提交>` 仅撤回本报告；代码回退按任务提交或整体回到 `main`。生产回退需维护者执行并保留备份。
