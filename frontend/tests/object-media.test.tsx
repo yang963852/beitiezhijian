@@ -152,8 +152,12 @@ describe("MediaFigure when approved", () => {
     expect(image).not.toHaveAttribute("height");
   });
 
-  it("falls back to a localized alt when the caller passes an empty string", () => {
-    renderFigure(publicMedia, true, "");
+  it("falls back to a localized alt when the caller passes an empty or whitespace string", () => {
+    const { unmount } = renderFigure(publicMedia, true, "");
+    expect(screen.getByRole("img")).toHaveAttribute("alt", "图像");
+    unmount();
+
+    renderFigure(publicMedia, true, "   ");
     expect(screen.getByRole("img")).toHaveAttribute("alt", "图像");
   });
 

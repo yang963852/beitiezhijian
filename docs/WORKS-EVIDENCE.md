@@ -42,6 +42,7 @@
 - 人物详情的署名作品查询在 `ORDER BY` 引用 `dynasties.sort_order` 时必须显式 `JOIN dynasties`；仅用 `EXISTS` 去重而漏掉连接会生成缺列 SQL。已补连接，并在无库测试中断言 `JOIN dynasties ON dynasties.id = works.dynasty_id`。
 - 年份排序从旧的正则 + `INTEGER` CAST 改为 `json_typeof='number'` + `NUMERIC` 有效区间，修复字符串年份被当作数字、`0.0/-0` 被接受、指数形式被拒绝与超大数可能溢出的问题。
 - 人物详情不再对含 `json` 列的 `Works` 使用 `SELECT DISTINCT`（PostgreSQL `json` 无等值运算符）。
+- 排序中的 `era`/`raw` 使用 `btrim` 判定，仅空白字符按缺失处理，与前端 `dates.ts` 的 trim 语义一致。
 
 ### 查询次数（后端 SQL 语句）
 
@@ -207,6 +208,7 @@
 
 - 图片/来源 URL 判定要求显式 `https://`（来源为 `http(s)://`）绝对形式；拒绝 `https:foo`、`https:/foo` 与相对来源地址。
 - 授权白名单、内部 `rights_evidence` 不公开、失败回退与延迟加载策略不变。
+- `alt` 为空白字符串时回退到本地化“图像”标签，保证可访问名非空。
 
 ### 未验证 / 待批准
 

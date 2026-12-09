@@ -469,13 +469,15 @@ def _work_order(sort: Optional[str]):
     )
     rank = case(
         (numeric_valid, 0),
-        (and_(era.is_not(None), era != ""), 1),
+        # 与前端 dates.ts 的非空判定一致：仅空白字符的 era 视为缺失。
+        (and_(era.is_not(None), func.btrim(era) != ""), 1),
         else_=2,
     )
     # raw 只在非数值组参与排序；数值组同锚点时由 Work.id 决定次序。
+    # 前端展示会 trim raw，排序也按 trim 后的码点序，缺失按空串。
     raw_fallback = case(
         (numeric_valid, None),
-        else_=func.coalesce(raw_text, "").collate("C"),
+        else_=func.coalesce(func.btrim(raw_text), "").collate("C"),
     )
     return (
         Dynasty.sort_order,

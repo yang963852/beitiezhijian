@@ -312,6 +312,8 @@ def test_default_order_uses_t15_rank_anchor_and_raw_fallback(client_and_session)
     # 非数值组使用 raw 的 Unicode 码点序（COLLATE "C"），缺失按空串。
     assert "works.composition_date ->> 'raw'" in order_by
     assert 'COLLATE "C"' in order_by
+    # 与前端保持一致：仅空白的 era/raw 不作为有效值/原文。
+    assert "btrim" in order_by
     assert order_by.count("NULLS LAST") == 2
     assert order_by.rstrip().endswith("works.id")
 

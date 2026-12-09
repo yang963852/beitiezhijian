@@ -33,6 +33,7 @@ export function MediaFigure({
 }) {
   const { t } = useLocale();
   const [failed, setFailed] = useState(false);
+  const resolvedAlt = alt.trim() ? alt : t.mediaLabel;
 
   const hasRightsEvidence = Boolean(media.rights_evidence?.trim());
   const safeUrl = isSafeImageUrl(media.asset_path_or_url);
@@ -43,7 +44,7 @@ export function MediaFigure({
       {displayable && !failed ? (
         <img
           src={media.asset_path_or_url}
-          alt={alt || t.mediaLabel}
+          alt={resolvedAlt}
           width={positiveDimension(media.width)}
           height={positiveDimension(media.height)}
           loading="lazy"
