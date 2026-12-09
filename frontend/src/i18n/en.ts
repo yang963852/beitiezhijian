@@ -178,6 +178,7 @@ export const enStrings: Strings = {
   peopleCountLabel: "calligraphers",
   searchPersons: "Search calligraphers",
   personsTotal: (total) => `${total} calligraphers`,
+  personsTotalAll: (total) => `${total} people`,
   personWorksPreviewLabel: "Credited works",
   personObjectCount: (count) => `${count} object attributions`,
   noPeople: "No calligraphers match the filters.",

@@ -83,9 +83,11 @@ AtlasMap 已遵循正确边界：props `onSelectPlace` 回调 → 页面写 URL�
 **职责**：书家图录行——姓名、别号、朝代分组归属（T59 原地重构 LibraryPage 分组逻辑，T09 Q1 决策）。
 
 **必需属性**：`person: PersonSummary`、`locale`。
-**可选属性**：`showDynasty: boolean`（默认 true，图录内分组标题已含朝代时可关）、`variant: "row" | "card"`。
+**可选属性**：`dynastyName?: string | null`（分组标题已含朝代时传入用于元信息）、`showDynasty?: boolean`（默认 true）。
 
-**禁止**：不筛选书家范围（查询由 `usePeople` 参数完成，T57）；不发请求；图录内不渲染作品摘要（作品归 WorkCard）。
+**禁止**：不筛选书家范围（查询由 `usePeople` 参数完成，T57）；不发请求。
+
+> **T59/T16 补充（2026-12-09）**：T59 卡片要求展示“可用作品摘要”，T16 D4 在 `PersonSummary` 中提供最多三条 `works_preview`。因此 PersonCard 可以渲染这些预览（带原始角色/确定度标签），但不得写成“代表作”；T11 原“图录内不渲染作品摘要”按此调整，数据仍由调用方传入，卡片不发请求。
 
 ### 2.4 PlaceRow（拟新增 `S/features/map/PlaceRow.tsx` 或通用行组件，T36 实施）
 

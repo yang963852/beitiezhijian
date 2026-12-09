@@ -122,10 +122,18 @@ def test_person_detail_defaults_life_dates_to_none():
     assert detail.model_dump()["life_dates"] is None
 
 
-def test_person_detail_rejects_invalid_stored_life_dates():
-    person = _person(life_dates={"birth": {"kind": "certain"}})
-    with pytest.raises(ValidationError):
-        PersonDetail.model_validate(person)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"birth": {"kind": "certain"}},
+        {"birth": {"kind": "certain", "year": 1012, "unexpected": "x"}},
+        {"birth": {"kind": "range", "year": 1015, "end_year": 1010}},
+    ],
+)
+def test_invalid_stored_life_dates_normalise_to_none(bad):
+    """坏对象（缺字段/多字段/倒置区间）不得让详情接口 500。"""
+    detail = PersonDetail.model_validate(_person(life_dates=bad))
+    assert detail.life_dates is None
 
 
 @pytest.mark.parametrize("bad", [[], "1012", 5, True])

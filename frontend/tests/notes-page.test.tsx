@@ -153,6 +153,18 @@ describe("NotesPage", () => {
     expect(screen.getByText("December 1, 2026")).toBeInTheDocument();
   });
 
+  it("shows an out-of-range page state and returns to page one", async () => {
+    const fetchMock = mockApi([], 45);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/notes?page=4"]);
+
+    expect(await screen.findByText("这一页没有结果。")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "回到第一页" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toBe("/notes");
+    });
+  });
+
   it("shows an empty state without pretending the request failed", async () => {
     vi.stubGlobal("fetch", mockApi([], 0));
     renderPage();

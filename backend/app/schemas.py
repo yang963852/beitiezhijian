@@ -13,7 +13,13 @@ import logging
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from .chronology import SAFE_YEAR_LIMIT
 
@@ -432,14 +438,25 @@ class PersonDetail(PersonSummary):
     @field_validator("life_dates", mode="before")
     @classmethod
     def _normalize_life_dates(cls, value: object) -> object:
-        """非对象 JSON 无法作为生卒事实源，归一为 NULL，人物仍可访问。"""
-        if value is None or isinstance(value, dict):
-            return value
-        logger.warning(
-            "life_dates is not an object (%s); normalised to NULL",
-            type(value).__name__,
-        )
-        return None
+        """无效 JSON 无法作为生卒事实源，归一为 NULL，人物仍可访问。
+
+        既覆盖非对象（数组/字符串/数字），也覆盖字段缺失、倒置区间或
+        未识别 key 的对象；坏数据记录日志但不让详情接口 500。
+        """
+        if value is None:
+            return None
+        if not isinstance(value, dict):
+            logger.warning(
+                "life_dates is not an object (%s); normalised to NULL",
+                type(value).__name__,
+            )
+            return None
+        try:
+            PersonLifeDates.model_validate(value)
+        except ValidationError:
+            logger.warning("life_dates failed validation; normalised to NULL")
+            return None
+        return value
 
 
 # ================================================================ 笔记

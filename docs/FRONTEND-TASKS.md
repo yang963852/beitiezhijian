@@ -163,15 +163,15 @@ awk -v id="$task" '
 
 **七、书家与个人笔记（T57–T65）**
 
-- [ ] [T57 书家查询接口完善](#t57-书家查询接口完善)
-- [ ] [T58 补充书家生卒与历史信息](#t58-补充书家生卒与历史信息)
-- [ ] [T59 书家图录与 PersonCard](#t59-书家图录与-personcard)
-- [ ] [T60 书家详情完善](#t60-书家详情完善)
-- [ ] [T61 笔记公开数据与发布日期](#t61-笔记公开数据与发布日期)
-- [ ] [T62 笔记列表 API](#t62-笔记列表-api)
-- [ ] [T63 笔记详情 API](#t63-笔记详情-api)
-- [ ] [T64 个人笔记列表页面](#t64-个人笔记列表页面)
-- [ ] [T65 Markdown 笔记阅读页面](#t65-markdown-笔记阅读页面)
+- [x] [T57 书家查询接口完善](#t57-书家查询接口完善) · [契约/批量查询已测](PERSONS-NOTES-EVIDENCE.md#t57-书家查询接口完善)；真实库角色分布、排序与别名检索未验证
+- [x] [T58 补充书家生卒与历史信息](#t58-补充书家生卒与历史信息) · [校验/offline 迁移已测](PERSONS-NOTES-EVIDENCE.md#t58-补充书家生卒与历史信息)；真实库升级/回退未执行
+- [x] [T59 书家图录与 PersonCard](#t59-书家图录与-personcard) · [图录/URL/分页已测](PERSONS-NOTES-EVIDENCE.md#t59-书家图录与-personcard)；浏览器视觉与跨页待考组未验证
+- [x] [T60 书家详情完善](#t60-书家详情完善) · [详情/关联/生卒展示已测](PERSONS-NOTES-EVIDENCE.md#t60-书家详情完善)；真实语料与浏览器未验证
+- [x] [T61 笔记公开数据与发布日期](#t61-笔记公开数据与发布日期) · [默认私有/约束/offline 迁移已测](PERSONS-NOTES-EVIDENCE.md#t61-笔记公开数据与发布日期)；真实库迁移未执行
+- [x] [T62 笔记列表 API](#t62-笔记列表-api) · [单一公开谓词/列表/stats 已测](PERSONS-NOTES-EVIDENCE.md#t62-笔记列表-api)；真实库可见性未验证
+- [x] [T63 笔记详情 API](#t63-笔记详情-api) · [详情/统一 404 已测](PERSONS-NOTES-EVIDENCE.md#t63-笔记详情-api)；真实库读取未验证
+- [x] [T64 个人笔记列表页面](#t64-个人笔记列表页面) · [目录/URL/分页已测](PERSONS-NOTES-EVIDENCE.md#t64-个人笔记列表页面)；浏览器与真实文章未验证
+- [x] [T65 Markdown 笔记阅读页面](#t65-markdown-笔记阅读页面) · [XSS/协议/缺译/分包已测](PERSONS-NOTES-EVIDENCE.md#t65-markdown-笔记阅读页面)；真实浏览器安全与窄屏未验证
 
 **八、质量与交付（T66–T72）**
 

@@ -185,6 +185,27 @@ describe("LibraryPage", () => {
     });
   });
 
+  it("honours an explicit scope=all URL while defaulting the catalogue to calligraphers", async () => {
+    const fetchMock = mockApi();
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/persons?scope=all"]);
+
+    expect(await screen.findByText("蔡襄")).toBeInTheDocument();
+    expect(screen.getByText("共 3 位人物")).toBeInTheDocument();
+    expect(peopleCalls(fetchMock)[0]).toContain("scope=all");
+  });
+
+  it("cleans an invalid scope back to the calligrapher default", async () => {
+    const fetchMock = mockApi();
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/persons?scope=invalid"]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toBe("/persons");
+      expect(peopleCalls(fetchMock).some((url) => url.includes("scope=calligrapher"))).toBe(true);
+    });
+  });
+
   it("restores filters from the URL and resets page when the dynasty changes", async () => {
     const fetchMock = mockApi();
     vi.stubGlobal("fetch", fetchMock);

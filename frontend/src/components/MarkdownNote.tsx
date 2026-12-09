@@ -27,6 +27,12 @@ const components: Components = {
     return (
       <a href={safe} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
         {children}
+        {external && (
+          <span aria-hidden="true" className="note-markdown__external">
+            {" "}
+            ↗
+          </span>
+        )}
       </a>
     );
   },

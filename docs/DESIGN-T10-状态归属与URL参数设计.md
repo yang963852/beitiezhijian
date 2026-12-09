@@ -107,6 +107,7 @@
 |------|------|------|------|----------|
 | `q` | string | 空 | 姓名关键词 | 是 |
 | `dynasty` | string | 空 | 朝代 | 是 |
+| `scope` | `all`\|`calligrapher` | `calligrapher` | 目录范围；API 默认 `all`，`/persons` 页面默认 `calligrapher`，显式 `scope=all` 保留全人物查询（T16 §2.4） | 是 |
 | `page` | number ≥ 1 | 1 | 分页（T57） | 是 |
 
 ### 3.5 笔记 `/notes`

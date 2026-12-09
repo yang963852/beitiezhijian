@@ -172,6 +172,7 @@ export interface Strings {
   peopleCountLabel: string;
   searchPersons: string;
   personsTotal: (total: number) => string;
+  personsTotalAll: (total: number) => string;
   personWorksPreviewLabel: string;
   personObjectCount: (count: number) => string;
   noPeople: string;
@@ -359,6 +360,7 @@ export const zhStrings: Strings = {
   peopleCountLabel: "位书家",
   searchPersons: "搜索书家",
   personsTotal: (total) => `共 ${total} 位书家`,
+  personsTotalAll: (total) => `共 ${total} 位人物`,
   personWorksPreviewLabel: "署名作品",
   personObjectCount: (count) => `另有 ${count} 件实物署名`,
   noPeople: "没有符合条件的书家。",

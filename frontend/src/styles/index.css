@@ -298,6 +298,12 @@ body {
   text-underline-offset: 2px;
 }
 
+.note-markdown__external {
+  color: var(--color-ink-4);
+  font-size: 0.85em;
+  text-decoration: none;
+}
+
 .note-markdown ul,
 .note-markdown ol {
   margin: 0.85em 0;

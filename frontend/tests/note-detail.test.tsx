@@ -132,6 +132,7 @@ describe("NoteDetailPage", () => {
     expect(external).toHaveAttribute("href", "https://example.com");
     expect(external).toHaveAttribute("target", "_blank");
     expect(external).toHaveAttribute("rel", "noopener noreferrer");
+    expect(external).toHaveTextContent("↗");
     // javascript: 链接不渲染为可点击元素。
     expect(screen.queryByRole("link", { name: "坏链" })).not.toBeInTheDocument();
     expect(screen.getByText("坏链")).toBeInTheDocument();

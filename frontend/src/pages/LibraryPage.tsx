@@ -1,7 +1,7 @@
 /**
  * 书家图录（T59）：按时代编次浏览历代书家。
  *
- * 数据流：URL 参数 q / dynasty / page → usePeople({scope:"calligrapher"})
+ * 数据流：URL 参数 q / dynasty / scope / page → usePeople（默认 calligrapher）
  *         → PersonSummary（含 works_preview）→ 按朝代分组 → PersonCard。
  *
  * 服务端已按“朝代 sort_order → 中文名 → ID”排序；本页只按返回顺序分组，
@@ -16,7 +16,7 @@ import { useLocale } from "../i18n/use-locale";
 import { PERSONS_PARAM_SPEC, useListParams, type PersonsParams } from "../lib/url-params";
 import { PersonCard } from "../components/PersonCard";
 import { Pagination } from "../components/Pagination";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
 
 const PAGE_LIMIT = 100;
 
@@ -32,6 +32,8 @@ export function LibraryPage() {
 
   const q = values.q ?? "";
   const dynasty = values.dynasty ?? "";
+  // T59 默认书家图录；显式 ?scope=all 保留 T16 的全人物查询契约。
+  const scope = values.scope ?? "calligrapher";
   const page = values.page ?? 1;
 
   // 文本编辑会话：首键 push 一个返回点，其后逐键 replace。
@@ -39,14 +41,14 @@ export function LibraryPage() {
 
   const params = useMemo(() => {
     const out: Record<string, string | number> = {
-      scope: "calligrapher",
+      scope,
       page,
       limit: PAGE_LIMIT,
     };
     if (q) out.q = q;
     if (dynasty) out.dynasty = dynasty;
     return out;
-  }, [q, dynasty, page]);
+  }, [q, dynasty, scope, page]);
 
   const dynastiesQuery = useDynasties();
   const peopleQuery = usePeople(params);
@@ -99,7 +101,11 @@ export function LibraryPage() {
           {t.personsTitle}
         </h1>
         <p className="font-kai text-sm text-ink-3 mb-1">{t.personsHint}</p>
-        {data && <p className="font-kai text-xs text-ink-4 mt-0">{t.personsTotal(total)}</p>}
+        {data && (
+          <p className="font-kai text-xs text-ink-4 mt-0">
+            {scope === "all" ? t.personsTotalAll(total) : t.personsTotal(total)}
+          </p>
+        )}
       </header>
 
       {/* ── 朝代筛选 + 姓名检索 ───────────────────────────── */}
@@ -148,11 +154,19 @@ export function LibraryPage() {
       {peopleQuery.isError && (
         <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
       )}
+      {data && groups.length === 0 && page > 1 && total > 0 && (
+        <div role="status" className="py-3">
+          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
+            {t.backToFirstPage}
+          </Button>
+        </div>
+      )}
       {!peopleQuery.isLoading && !peopleQuery.isError && total === 0 && (
         <Empty label={t.noPeople} />
       )}
 
-      {total > 0 && (
+      {groups.length > 0 && (
         <nav className="grid gap-6" aria-label={t.personsTitle}>
           {groups.map((group) => (
             <section key={group.key}>

@@ -13,7 +13,7 @@ import { useLocale } from "../i18n/use-locale";
 import { NOTES_PARAM_SPEC, useListParams, type NotesParams } from "../lib/url-params";
 import { formatPublishedDate } from "../lib/dates";
 import { Pagination } from "../components/Pagination";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
 
 const PAGE_LIMIT = 20;
 
@@ -81,6 +81,14 @@ export function NotesPage() {
       {query.isLoading && <Loading />}
       {query.isError && (
         <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
+      )}
+      {data && notes.length === 0 && page > 1 && total > 0 && (
+        <div role="status" className="py-3">
+          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
+            {t.backToFirstPage}
+          </Button>
+        </div>
       )}
       {!query.isLoading && !query.isError && total === 0 && <Empty label={t.noNotes} />}
 

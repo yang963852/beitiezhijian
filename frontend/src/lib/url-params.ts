@@ -225,12 +225,15 @@ export const NOTES_PARAM_SPEC: ParamSpec<NotesParams> = {
 export interface PersonsParams {
   q?: string;
   dynasty?: string;
+  /** 目录范围：页面默认 calligrapher；显式 scope=all 保留全人物查询。 */
+  scope?: "all" | "calligrapher";
   page?: number;
 }
 
 export const PERSONS_PARAM_SPEC: ParamSpec<PersonsParams> = {
   q: stringCodec,
   dynasty: stringCodec,
+  scope: enumCodec(["all", "calligrapher"] as const),
   page: positiveIntCodec(1, 100_000),
 };
 
