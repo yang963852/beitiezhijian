@@ -233,6 +233,15 @@
 
 另修正两处状态色使用：错误提示正文改用 `ink`、重试按钮用 `accent-strong`（浅 5.50:1 / 深 5.01:1），因 `accent` 在 `accent-wash` 上仅 4.19/4.17:1；quiet/ghost 按钮悬停时同步改用 `accent-strong`。
 
+### 8.6 T26 字体实施记录（2026-12-09）
+
+**首版决定：不引入自托管字体，仅使用系统字体回退链。** 理由：
+
+- 验收要求「禁用字体请求后正文立即可读」「首屏无整套大字体下载」。不自托管即天然满足：当前 `public/` 无字体文件，源码与构建产物无 `@font-face`，运行时字体请求为 0。
+- 思源宋体 / Noto Serif CJK 上游许可为 SIL Open Font License 1.1，可网页嵌入；但完整简体中文 WOFF2 每个字重通常为多 MB，在 4C4G/3Mbps 环境下首屏成本不可接受。子集化需先确认字符范围、字重（建议 400/600）、托管路径与授权归档，属独立资源任务，须维护者批准后再做。
+- WSL 实测系统装有 Noto Serif CJK SC 与 Noto Sans CJK SC；原字体栈缺少 `Noto Serif CJK SC`，`fc-match "Source Han Serif SC"` 实际回退到 Noto Sans。T26 补齐常见 Linux/macOS/Windows 家族与 `Noto Serif`、`Noto Sans CJK SC`、`DejaVu Sans Mono` 等回退项。
+- 生僻字与异体字依赖操作系统 CJK 字体覆盖；若目标环境未安装任何 CJK 字体，仍会出现缺字。这是系统字体策略的已知边界，记录为未验证项；后续自托管子集需覆盖 GB2312/常用 3500 字之外的扩展区。
+
 ---
 
 

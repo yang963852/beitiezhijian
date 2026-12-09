@@ -65,24 +65,35 @@ export default {
 
       /* ── 字体系统 ──────────────────────────────────────────── */
       fontFamily: {
-        // 中文衬线：正文与标题
+        // 中文衬线：正文与标题。Noto Serif CJK SC 覆盖 Linux 常见安装。
         zh: [
           '"Source Han Serif SC"',
+          '"Source Han Serif CN"',
+          '"Noto Serif CJK SC"',
           '"Noto Serif SC"',
           '"Songti SC"',
           '"STSong"',
           '"SimSun"',
           "serif",
         ],
-        // 楷体：界面元素与标签
-        kai: ['"Kaiti SC"', '"STKaiti"', '"KaiTi"', '"KaiTi_GB2312"', "serif"],
-        // 阅读衬线：西文正文
+        // 楷体：界面元素与标签；缺失时回退系统衬线，保证可读
+        kai: [
+          '"Kaiti SC"',
+          '"STKaiti"',
+          '"KaiTi"',
+          '"KaiTi_GB2312"',
+          '"Noto Serif CJK SC"',
+          "serif",
+        ],
+        // 阅读衬线：西文正文 + 中文衬线兜底
         reading: [
           '"Palatino Linotype"',
           '"Book Antiqua"',
           "Palatino",
           "Georgia",
+          '"Noto Serif"',
           '"Source Han Serif SC"',
+          '"Noto Serif CJK SC"',
           '"Noto Serif SC"',
           "serif",
         ],
@@ -94,6 +105,8 @@ export default {
           "Menlo",
           "Consolas",
           '"Liberation Mono"',
+          '"DejaVu Sans Mono"',
+          '"Noto Sans Mono"',
           "monospace",
         ],
         // 无衬线：界面辅助
@@ -104,6 +117,8 @@ export default {
           '"PingFang SC"',
           '"Microsoft YaHei"',
           '"Noto Sans SC"',
+          '"Noto Sans CJK SC"',
+          '"WenQuanYi Micro Hei"',
           "sans-serif",
         ],
       },
