@@ -47,6 +47,8 @@ export interface MapAdapter {
   /** 更新选中高亮；不移动视野。 */
   setSelected(placeId: string | null): void;
   focus(placeId: string, zoom?: number): void;
+  /** 把视野移到指定点；用于城市级定位，不改变筛选或选中。 */
+  setView(longitude: number, latitude: number, zoom: number): void;
   fit(): void;
   /** 当前稳定视野；SDK 不支持时返回 null。 */
   getBounds(): MapBounds | null;

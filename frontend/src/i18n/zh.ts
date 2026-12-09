@@ -53,6 +53,9 @@ export interface Strings {
   detailLabel: string;
   selectedPlaceLabel: string;
   closePreviewLabel: string;
+  locateMe: string;
+  locating: string;
+  locateFailed: string;
   noPlaces: string;
 
   worksTitle: string;
@@ -169,6 +172,9 @@ export const zhStrings: Strings = {
   detailLabel: "详情",
   selectedPlaceLabel: "已选地点",
   closePreviewLabel: "关闭预览",
+  locateMe: "定位我的位置",
+  locating: "定位中…",
+  locateFailed: "无法获取位置，请手动选择省市。",
   noPlaces: "没有符合条件的地点。",
 
   worksTitle: "碑帖作品",

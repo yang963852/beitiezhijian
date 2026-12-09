@@ -66,6 +66,7 @@ describe("AtlasMap fallback", () => {
       setMarkers: vi.fn(),
       setSelected: vi.fn(),
       focus: vi.fn(),
+      setView: vi.fn(),
       fit: vi.fn(),
       getBounds: vi.fn(() => null),
       destroy: vi.fn(),

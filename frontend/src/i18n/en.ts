@@ -51,6 +51,9 @@ export const enStrings: Strings = {
   detailLabel: "Details",
   selectedPlaceLabel: "Selected place",
   closePreviewLabel: "Close preview",
+  locateMe: "Locate me",
+  locating: "Locating…",
+  locateFailed: "Location unavailable; choose a province manually.",
   noPlaces: "No places match the filters.",
 
   worksTitle: "Works",

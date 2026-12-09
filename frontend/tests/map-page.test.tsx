@@ -151,7 +151,25 @@ function locationSearch(): string {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  localStorage.clear();
+  delete (navigator as { geolocation?: unknown }).geolocation;
 });
+
+function stubGeolocation(
+  getCurrentPosition: (
+    success: (position: unknown) => void,
+    error: (error: unknown) => void
+  ) => void
+) {
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition },
+  });
+}
+
+function successPosition(longitude: number, latitude: number) {
+  return { coords: { longitude, latitude } };
+}
 
 describe("MapPage layout", () => {
   it("renders the map and list as two columns with a works entry", async () => {
@@ -295,5 +313,63 @@ describe("MapPage layout", () => {
     await waitFor(() => {
       expect(new URLSearchParams(locationSearch()).get("place")).toBeNull();
     });
+  });
+
+  it("restores a valid last province/city with replace when the URL has no map intent", async () => {
+    localStorage.setItem("beitie.map.region", JSON.stringify({ province: "陕西", city: "西安" }));
+    const getCurrentPosition = vi.fn();
+    stubGeolocation(getCurrentPosition);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/"]);
+
+    await waitFor(() => {
+      const params = new URLSearchParams(locationSearch());
+      expect(params.get("province")).toBe("陕西");
+      expect(params.get("city")).toBe("西安");
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    });
+  });
+
+  it("moves the view only for a successful geolocation and never writes coordinates", async () => {
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
+      success(successPosition(108.9, 34.3));
+    });
+    stubGeolocation(getCurrentPosition);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/"]);
+
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      const search = locationSearch();
+      expect(search).not.toContain("108.9");
+      expect(search).not.toContain("34.3");
+      expect(new URLSearchParams(search).get("province")).toBeNull();
+      expect(new URLSearchParams(search).get("city")).toBeNull();
+      expect(new URLSearchParams(search).get("bounds")).toBeNull();
+    });
+    expect(JSON.stringify(localStorage)).not.toContain("108.9");
+  });
+
+  it("records a refused automatic location and lets the user retry manually", async () => {
+    const getCurrentPosition = vi.fn((_success, error: (value: unknown) => void) => {
+      error({ code: 1 });
+    });
+    stubGeolocation(getCurrentPosition);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/"]);
+
+    await waitFor(() => expect(localStorage.getItem("beitie.map.geolocation")).toBe("denied"));
+    await userEvent.click(screen.getByRole("button", { name: "定位我的位置" }));
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not auto-locate when the URL already has map intent", async () => {
+    const getCurrentPosition = vi.fn();
+    stubGeolocation(getCurrentPosition);
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
+
+    await screen.findByText("西安碑林博物馆");
+    expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 });

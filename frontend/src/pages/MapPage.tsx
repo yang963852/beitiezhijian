@@ -10,11 +10,18 @@
  * 地图组件只回调，不写 URL（T11/T18）；T39 起点标记不再直接导航。
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AtlasMap } from "../features/map/AtlasMap";
 import { PlaceRow } from "../features/map/PlaceRow";
 import { PlacePreview } from "../features/map/PlacePreview";
+import {
+  geolocationDenied,
+  markGeolocationDenied,
+  readStoredRegion,
+  requestCityLocation,
+  writeStoredRegion,
+} from "../features/map/location";
 import { usePlaces, useRegions } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { labelOf, placeKindsEn, placeKindsZh } from "../lib/labels";
@@ -35,6 +42,13 @@ export function MapPage() {
     placeId: null,
     nonce: 0,
   });
+  const [geoState, setGeoState] = useState<"idle" | "locating" | "failed">("idle");
+  const [viewRequest, setViewRequest] = useState<{
+    longitude: number;
+    latitude: number;
+    zoom: number;
+    nonce: number;
+  } | null>(null);
 
   const q = values.q ?? "";
   const province = values.province ?? "";
@@ -49,6 +63,81 @@ export function MapPage() {
   // 文本输入：首键建立返回点，其后 replace（T10/T27）。
   const editPushed = useRef(false);
 
+  // 定位：只移动视野，不写 URL/存储坐标；用户已改变筛选时丢弃迟到结果。
+  const intentSignature = useMemo(() => JSON.stringify(values), [values]);
+  const intentSignatureRef = useRef(intentSignature);
+  const geoRequestRef = useRef(0);
+  const initRef = useRef(false);
+  useEffect(() => {
+    intentSignatureRef.current = intentSignature;
+  }, [intentSignature]);
+
+  const requestLocation = useCallback((manual: boolean) => {
+    const requestId = geoRequestRef.current + 1;
+    geoRequestRef.current = requestId;
+    const startedWith = intentSignatureRef.current;
+    setGeoState("locating");
+
+    requestCityLocation()
+      .then((point) => {
+        if (requestId !== geoRequestRef.current) return;
+        if (intentSignatureRef.current !== startedWith) return;
+        setViewRequest((previous) => ({
+          ...point,
+          zoom: 9,
+          nonce: (previous?.nonce ?? 0) + 1,
+        }));
+        setGeoState("idle");
+      })
+      .catch(() => {
+        if (requestId !== geoRequestRef.current) return;
+        // 自动请求失败后不再自动重复；手动按钮仍可再次尝试。
+        markGeolocationDenied();
+        setGeoState("failed");
+        void manual;
+      });
+  }, []);
+
+  const hasMapIntent = Boolean(
+    values.province || values.city || values.kind || values.q || values.place || values.bounds
+  );
+
+  // 初始视野优先级（T18 §2.1）：明确链接 > 上次省市 > 首次定位 > 全国。
+  useEffect(() => {
+    if (initRef.current) return;
+    if (hasMapIntent) {
+      initRef.current = true;
+      return;
+    }
+    if (regionsQuery.data) {
+      initRef.current = true;
+      const stored = readStoredRegion();
+      if (stored && regionsQuery.data.provinces.includes(stored.province)) {
+        const cities = regionsQuery.data.cities?.[stored.province] ?? [];
+        set(
+          {
+            province: stored.province,
+            city: stored.city && cities.includes(stored.city) ? stored.city : undefined,
+          },
+          { history: "replace" }
+        );
+        return;
+      }
+      if (!geolocationDenied()) {
+        const timer = window.setTimeout(() => requestLocation(false), 0);
+        return () => window.clearTimeout(timer);
+      }
+      return;
+    }
+    if (regionsQuery.isError) {
+      initRef.current = true;
+      if (!geolocationDenied()) {
+        const timer = window.setTimeout(() => requestLocation(false), 0);
+        return () => window.clearTimeout(timer);
+      }
+    }
+  }, [hasMapIntent, regionsQuery.data, regionsQuery.isError, requestLocation, set]);
+
   // 城市必须属于当前省份；共享链接中的无效组合静默删除城市，保留其他条件。
   useEffect(() => {
     if (!city || !regionsQuery.data) return;
@@ -57,10 +146,15 @@ export function MapPage() {
   }, [city, province, regionsQuery.data, set]);
 
   function changeProvince(next: string) {
+    if (next) writeStoredRegion({ province: next });
+    else writeStoredRegion(null);
     set({ province: next || undefined, city: undefined }, { history: "push" });
   }
 
   function changeCity(next: string) {
+    if (province) {
+      writeStoredRegion(next ? { province, city: next } : { province });
+    }
     set({ city: next || undefined }, { history: "push" });
   }
 
@@ -82,16 +176,30 @@ export function MapPage() {
       <div
         role="region"
         aria-label={t.mapAttribution}
-        className="order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[68px] lg:h-[calc(100dvh-78px)]"
+        className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[68px] lg:h-[calc(100dvh-78px)]"
       >
         <AtlasMap
           places={places}
           selectedPlaceId={values.place ?? null}
           focusPlaceId={focusRequest.placeId}
           focusNonce={focusRequest.nonce}
+          viewRequest={viewRequest}
           loading={query.isLoading}
           onSelectPlace={(id) => set({ place: id })}
         />
+        <button
+          type="button"
+          onClick={() => requestLocation(true)}
+          disabled={geoState === "locating"}
+          className="absolute right-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-[13px] text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
+        >
+          {geoState === "locating" ? t.locating : t.locateMe}
+        </button>
+        {geoState === "failed" && (
+          <p className="absolute right-3 top-[60px] z-10 m-0 max-w-[220px] rounded-md border border-draft-line bg-draft-wash px-2 py-1 font-kai text-[12px] leading-[1.5] text-draft">
+            {t.locateFailed}
+          </p>
+        )}
       </div>
 
       {/* ── 地点列表：桌面右栏，窄屏可折叠 ─────────────────── */}

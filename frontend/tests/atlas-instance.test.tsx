@@ -24,6 +24,39 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("AtlasMap view requests", () => {
+  it("moves the view for a location result without touching markers", async () => {
+    const adapter: MapAdapter = {
+      mount: vi.fn().mockResolvedValue(undefined),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
+    const factory = vi.fn(() => adapter);
+
+    render(
+      <LocaleProvider>
+        <AtlasMap
+          places={[place("p1")]}
+          selectedPlaceId={null}
+          onSelectPlace={() => {}}
+          loading={false}
+          configured
+          adapterFactory={factory}
+          viewRequest={{ longitude: 108.9, latitude: 34.3, zoom: 9, nonce: 1 }}
+        />
+      </LocaleProvider>
+    );
+
+    await waitFor(() => expect(adapter.setView).toHaveBeenCalledWith(108.9, 34.3, 9));
+    expect(adapter.setMarkers).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("AtlasMap instance lifecycle", () => {
   it("keeps one adapter instance across five marker updates and destroys on unmount", async () => {
     let mountedCallbacks: MapCallbacks | null = null;
@@ -35,6 +68,7 @@ describe("AtlasMap instance lifecycle", () => {
       setMarkers: vi.fn(),
       setSelected: vi.fn(),
       focus: vi.fn(),
+      setView: vi.fn(),
       fit: vi.fn(),
       getBounds: vi.fn(() => null),
       destroy: vi.fn(),

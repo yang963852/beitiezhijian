@@ -430,6 +430,12 @@ export function createTiandituAdapter(loadSdk: TiandituSdkLoader = loadTiandituS
       }
     },
 
+    setView(longitude: number, latitude: number, zoom: number) {
+      if (!map || !sdk) return;
+      markProgrammaticMove();
+      map.centerAndZoom(new sdk.LngLat(longitude, latitude), zoom);
+    },
+
     fit() {
       if (!map || !sdk) return;
       markProgrammaticMove();
