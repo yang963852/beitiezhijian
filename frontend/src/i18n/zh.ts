@@ -14,6 +14,7 @@ export interface Strings {
   themeLabel: string;
   themeLight: string;
   themeDark: string;
+  settingsLabel: string;
   loading: string;
   empty: string;
   loadError: (message: string) => string;
@@ -109,6 +110,7 @@ export const zhStrings: Strings = {
   themeLabel: "主题",
   themeLight: "浅色",
   themeDark: "深色",
+  settingsLabel: "设置",
   loading: "加载中…",
   empty: "暂无内容。",
   loadError: (message) => `数据加载失败：${message}`,

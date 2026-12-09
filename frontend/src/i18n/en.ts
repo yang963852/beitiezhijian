@@ -12,6 +12,7 @@ export const enStrings: Strings = {
   themeLabel: "Theme",
   themeLight: "Light",
   themeDark: "Dark",
+  settingsLabel: "Settings",
   loading: "Loading…",
   empty: "Nothing here yet.",
   loadError: (message) => `Data failed to load: ${message}`,

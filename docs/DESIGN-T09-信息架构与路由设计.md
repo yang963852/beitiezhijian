@@ -377,3 +377,12 @@ URL: /works/invalid-id-9999
 - `/notes` 与 `/notes/:noteId` 注册为真实建设状态占位页（不伪造正文），T64/T65 替换。
 - 站内链接统一改为复数新路径；`NAV_ITEMS` 同步改为四栏目（`/`、`/chronology`、`/persons`、`/notes`），T29 在此基础上做悬浮导航、当前栏目归属与设置入口。
 - 验收测试 `F/tests/routing.test.tsx`：六条旧路径查询串保留、后退跳过旧路径、通配 404、实体 404 与 502 可重试、五个动态参数名对应正确端点、笔记占位页。共 16 项。
+
+## 12. T29 实施记录（2026-12-09）
+
+- `NAV_ITEMS` 四项与文案键：访碑 `/`、编年 `/chronology`、书家 `/persons`、笔记 `/notes`。`match` 前缀决定详情页归属：`/works`、`/objects`、`/places` 归访碑；`/persons/:id`、`/notes/:id` 随前缀归书家/笔记。`activeNavItem(pathname)` 是唯一判定函数，`/` 精确匹配，其余按路径段前缀，避免 `/notes-x` 误命中。
+- Shell 用 `Link` + `aria-current="page"` 渲染（不再依赖 NavLink 的 `isActive`），保证任何路径最多一个当前项；未知路径无当前项。
+- 响应式：窄屏品牌与设置一行、四栏目导航独占第二行（仍可横向滚动）；`sm` 以上恢复单行。玻璃报头用 `.glass`，`@supports not (backdrop-filter)` 时回退不透明面板。
+- 设置区为 `role="group"`（`settingsLabel`），内含语言组与主题按钮；DOM 顺序为品牌→四栏目→语言→主题。Tab 依次可达全部控件，Enter 可切换栏目、语言与主题。
+- 验收测试 `F/tests/navigation.test.tsx`：11 条路径（含五个详情路径与未知路径）断言恰好一个当前项；Tab 顺序覆盖 8 个控件；Enter 切换栏目/语言/主题。共 13 项。
+- 360px 实际宽度、导航是否与标题重叠、触控目标尺寸需真实浏览器复核（本环境无浏览器工具），记录为未验证，交 T68。
