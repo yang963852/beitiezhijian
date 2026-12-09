@@ -1,6 +1,6 @@
 # T15 编年数据契约设计
 
-> **任务状态**：设计完成，待维护者确认（2026-12-09）。
+> **任务状态**：设计完成，六项决策已确认（2026-12-09，细则见 §11）；T50/T51/T19 尚未实施。
 > **前置条件**：T07 OpenAPI 与后端能力审计（已完成）、T13 作品与实物接口契约设计（决策已确认，`composition_date` 键集已冻结）。
 > **关联文件**：`B/app/models.py`、`B/app/schemas.py`、`S/pages/CataloguePage.tsx`
 > **非目标**：不编写 Three.js 场景，不臆造日期，不修改数据库，不实施 T50/T51/T19。
@@ -77,7 +77,7 @@ T13 §9.3 已冻结 `composition_date.certainty` 为四个存储值：`certain`�
 | `dynasty`（只知朝代） | 无有效数值锚点，且 `era` 为非空字符串 | `[null, null]` | 只有朝代级信息，没有年份锚点 |
 | `unknown`（待考） | 无有效数值锚点，且 `era` 为空/缺失 | `[null, null]` | 连结构化朝代级年代也没有 |
 
-### 3.1 判定顺序（建议冻结）
+### 3.1 判定顺序（已冻结）
 
 ```text
 1. certainty == "certain"     且 year 有效        → certain
@@ -105,11 +105,11 @@ T13 §9.3 已冻结 `composition_date.certainty` 为四个存储值：`certain`�
 
 ---
 
-## 4. 归一化响应契约（建议新增，待确认）
+## 4. 归一化响应契约（已确认新增）
 
 ### 4.1 响应字段
 
-为让后端窗口/排序与前端列表/三维视图共用同一套判定，建议在 `WorkSummary`（`WorkDetail` 继承）增加一个**派生只读字段**：
+为让后端窗口/排序与前端列表/三维视图共用同一套判定，在 `WorkSummary`（`WorkDetail` 继承）增加一个**派生只读字段**：
 
 ```json
 "chronology": {
@@ -133,7 +133,7 @@ T13 §9.3 已冻结 `composition_date.certainty` 为四个存储值：`certain`�
 - 旧客户端忽略未知字段；新增字段全部有默认值，不构成破坏性变更。
 - **仍需警惕 SQL 与 Python 的双实现**：窗口筛选必须在 SQL 层表达同一判定，响应构建用 Python 计算 `chronology`。T50 必须用 §9 的同一组向量分别验证“SQL 命中集合”与“逐行派生结果”一致，不能只测其中一侧。
 
-> **备选方案**：若维护者认为响应层不应增加派生字段，则保持 `composition_date` 原样，由 T50 的 Python 查询函数与 T51 的共享 TS 函数各自实现 §3 规则，并以 §9 的同一组测试向量对齐。两种方案的契约语义完全相同；本设计推荐服务端派生，理由是避免双实现。
+> **未采纳备选方案（记录备查）**：若不增加响应派生字段，则保持 `composition_date` 原样，由 T50 的 Python 查询函数与 T51 的共享 TS 函数各自实现 §3 规则，并以 §9 的同一组测试向量对齐。本设计未采用该方案：服务端派生更符合“前端不实现业务逻辑”的分层约束，并避免 Python/TS 双实现；代价是仍需 SQL/Python 一致性测试（见上一条）。
 
 ---
 
@@ -350,14 +350,28 @@ FROM works;
 -- 5. raw 是否为空
 SELECT id FROM works
 WHERE coalesce(composition_date->>'raw','') = '';
+
+-- 6. 年份是否落在所属朝代的起止范围内（只报告，不自动修正）
+SELECT w.id, w.dynasty_id, w.composition_date, d.start_year, d.end_year
+FROM works w JOIN dynasties d ON d.id = w.dynasty_id
+WHERE json_typeof(w.composition_date->'year') = 'number'
+  AND ((w.composition_date->>'year')::numeric < d.start_year
+       OR (d.end_year IS NOT NULL
+           AND (w.composition_date->>'year')::numeric > d.end_year));
+
+-- 7. era 与所属朝代名称是否明显不一致（只报告；异名可能合法）
+SELECT w.id, w.dynasty_id, w.composition_date->>'era' AS era, d.zh AS dynasty_zh
+FROM works w JOIN dynasties d ON d.id = w.dynasty_id
+WHERE coalesce(w.composition_date->>'era','') <> ''
+  AND w.composition_date->>'era' <> d.zh;
 ```
 
-> 上述 SQL 仅用于核实，不在本设计任务中执行；实际字段类型可能要求调整。核实结果须记录在 T20/T50 的验收证据中。
+> 上述 SQL 仅用于核实，不在本设计任务中执行；实际字段类型可能要求调整。第 6、7 项只报告异常，不自动修正：朝代起止年可能重叠，`era` 与朝代标准名也可能存在合法的异名。核实结果须记录在 T20/T50 的验收证据中。
 
 ### 10.2 实施顺序
 
 1. **T20**：建立可复现的数据库基线，取得真实样本。
-2. **样本核实**：确认 §3 的判定规则在真实数据上可执行；若出现未覆盖形态，先补充契约测试向量，再实现。
+2. **样本核实**：确认 §3 的判定规则在真实数据上可执行，并完成 §10.1 的年份—朝代范围、`era`—朝代名称交叉检查；若出现未覆盖形态，先补充契约测试向量，再实现。
 3. **（可选，需批准）数据规范化迁移**：只有在维护者批准、来源可追溯的情况下，才回填 `certainty`/`era`/`range_*` 或修正类型。**禁止批量正则解析 `raw` 猜年份，禁止用 `dynasty_id` 自动填 `era`**。
 4. **T50**：实现窗口查询、`date_kind`、排序、去重、分页与响应 `chronology`。
 5. **T51/T19**：按 §7 实现列表与三维展示；共用 T50 的窗口与排序结果。
@@ -366,18 +380,85 @@ WHERE coalesce(composition_date->>'raw','') = '';
 
 ---
 
-## 11. 待维护者确认的决策
+## 11. 决策记录（2026-12-09 维护者确认）
 
-| 编号 | 事项 | 建议 | 影响 |
+维护者同意按建议采纳以下六项决策，实施细则按 §11.1–§11.7 执行。本记录只冻结编年数据契约，**不构成 T50/T51/T19 的实施授权**；各任务仍按自身前置条件（真实样本核实、接口方案批准、迁移批准）单独确认后落地。
+
+| 编号 | 事项 | 决策 | 影响 |
 |------|------|------|------|
-| Q1 | 五类判定与 `certainty` 的关系 | **保持 T13 四值存储枚举不变，`dynasty` 作为响应派生第五类**（§3、§9.1） | T50/T51/T19 |
-| Q2 | 是否新增响应 `chronology` 块 | **新增派生只读块**（§4）；若否决，则前后端各自实现 §3，共用 §9 向量 | T50/OpenAPI/T21 |
-| Q3 | 窗口参数与边界 | **`year_start`/`year_end` 全有或全无、闭区间、允许负年份、不夹紧**（§5） | T50/T51/T52 |
-| Q4 | 待考/仅朝代的查询入口 | **新增可选 `date_kind` 精确筛选**（§5.1），支撑 T50 “待考记录入口” | T50/T51 |
-| Q5 | 排序键细化 | **朝代 → 类型等级 → 数值锚点/raw 码点 → ID**（§6.1），保留 `sort=id` | T50/T51/T54 |
-| Q6 | 展示优先级 | **`raw` 优先，结构化字段只作定位与补充**（§7） | T47/T51/T54 |
+| Q1 | 五类日期判定 | **保持 T13 四值存储枚举不变，`dynasty` 作为响应派生第五类**（§11.1） | T50/T51/T19 |
+| Q2 | 是否新增响应 `chronology` 块 | **新增派生只读块**（§11.2） | T50/OpenAPI/T21 |
+| Q3 | 窗口参数与边界 | **`year_start`/`year_end` 全有或全无、闭区间、允许负年份、不夹紧**（§11.3） | T50/T51/T52 |
+| Q4 | 待考/仅朝代的查询入口 | **新增可选 `date_kind` 精确筛选**（§11.4） | T50/T51 |
+| Q5 | 排序键细化 | **朝代 → 类型等级 → 数值锚点/raw 码点 → ID，保留 `sort=id`**（§11.5） | T50/T51/T54 |
+| Q6 | 展示优先级 | **`raw` 优先，结构化字段只作定位与补充**（§11.6） | T47/T51/T54 |
 
-以上为设计建议，**尚未获得维护者确认**；本文件不构成 T50、T51、T19 的实施授权。
+### 11.1 Q1 五类判定细则
+
+- `composition_date.certainty` 继续只使用 T13 冻结的四个存储值：`certain`、`approximate`、`range`、`unknown`；**不得把 `dynasty` 写入存储枚举**。
+- 响应派生 `kind` 按 §3.1 顺序判定：确年 → 约年 → 区间 → 只知朝代 → 待考。
+- `dynasty` 只由非空 `era` 判定；**不从 `raw` 解析**、**不从 `dynasty_id` 自动填充**、不从 `dynasty_qualifier` 推断。`era` 缺失时保守归 `unknown`。
+- 有效年份：JSON 整数（布尔值不算）或整数值浮点；负数允许；`0` 不作为有效历史锚点；字符串、`null`、非整数浮点无效。若未来采用天文纪年，须在数据核实阶段显式转换并记录依据。
+- `approximate` 是点锚点，不加容差；若同时出现 `range_start/range_end`，忽略区间字段并记入数据校验。
+- `range` 至少一个有效边界，允许单边开放；两边相等仍保持 `range`；`range_start > range_end` 不交换、不修补，按回退规则处理。
+- 缺 `certainty` 或出现未识别值时不推断精度，按 `era` 有无回退到 `dynasty`/`unknown`。
+- `dynasty_qualifier` 仅作展示，不参与任何日期计算。
+- 本细则**不引入数据库迁移**；数据回填或类型修正属独立事项，须按 §10.2 另行批准。
+
+### 11.2 Q2 响应 `chronology` 细则
+
+- 在 `WorkSummary` 增加派生只读块，`WorkDetail` 继承；字段冻结为 `kind`、`start_year`、`end_year`。
+- 默认值：`{"kind": "unknown", "start_year": null, "end_year": null}`；旧数据与旧客户端均可序列化。
+- `certain`/`approximate`：`start_year = end_year = year`；`range`：`start_year`/`end_year` 可取 `null` 表示该侧无界；`dynasty`/`unknown`：两者均为 `null`。
+- 由响应构建函数（`_work_summary` / `_work_detail`）从 `composition_date` 派生；`WorkDetail` 从摘要复制。**不新增数据库列、不做 Alembic 迁移**。
+- `composition_date` 仍是唯一事实源；`chronology` 不复制 `raw`，不得覆盖或改写 `composition_date`。
+- 旧客户端忽略未知字段；OpenAPI 与 `frontend/src/api/schema.ts` 由 T21/T50 重新生成，禁止手工修改生成产物。
+- **SQL 与 Python 必须一致**：窗口筛选在 SQL 表达同一判定，响应构建用 Python 派生；T50 用 §9 同一组向量分别验证“SQL 命中集合”与“逐行派生结果”，不一致视为实现缺陷并停止验收。
+
+### 11.3 Q3 窗口参数细则
+
+- 参数冻结为 `year_start` / `year_end`：**全有或全无**，整数，允许负数（公元前），`year_start <= year_end`，相等表示单年窗口。
+- 语义错误（只出现一个、起止倒置）返回 `400` 并指明参数；非整数类型由框架参数校验返回 `422`。
+- 窗口为**闭区间**；命中条件为 `lower <= year_end AND upper >= year_start`。`certain`/`approximate` 是点区间；`range` 按存在边界形成闭区间或开放区间。
+- **不夹紧、不回绕、不取约年容差、不取区间中点、不用朝代起止年兜底**；窗口超出数据范围返回合法空结果。
+- `dynasty`/`unknown` 不参与任何年份窗口；通过 `date_kind`、朝代浏览与详情页访问。
+- 窗口与 `dynasty`、`category`、`q`、`person`、`place`、`date_kind` 全部按 AND 组合。
+- API 不接收 T10 的 `year` 定位参数；`year` 仍是 URL 定位状态，由 T51/T52 换算为窗口端点。T10 目前只接受正数 `year`，公元前作品使用朝代定位，不构造 `year=-…`。
+- 分页与响应形态沿用 T13：不传 `page` 保留裸数组，传 `page` 返回 `{items, total, page, limit}`；`total` 为去重作品数，越界页返回空 `items` 且 `total` 正确。
+
+### 11.4 Q4 `date_kind` 筛选细则
+
+- 新增可选单值参数 `date_kind`，精确匹配五个派生类型之一：`certain`、`approximate`、`range`、`dynasty`、`unknown`。
+- 非法枚举值返回 `422`；URL 侧非法值由 T27 在写请求前清除，不依赖 API 兜底。
+- `date_kind` 与年份窗口按 AND 组合；`date_kind=unknown&year_start=…` 返回合法空结果，不报错。
+- `date_kind=unknown` 作为 T50 “待考记录入口”；`date_kind=dynasty` 作为“仅朝代”入口。两者都可再叠加 `dynasty` 筛选。
+- **暂不增加 `dated=true/false` 布尔参数**：当前五个精确值已覆盖入口需求；若后续确需“所有无数值锚点”的合并入口，须有 UI 证据再单独立项，避免提前扩大接口面。
+
+### 11.5 Q5 排序细则
+
+- 排序键冻结为：`Dynasty.sort_order ASC` → 类型等级（数值组 `0`、`dynasty` `1`、`unknown` `2`）→ 数值组按锚点升序（`certain`/`approximate` 用 `year`，`range` 用 `start_year`，缺失时用 `end_year`）→ 无数值组按 `raw` 的 Unicode 码点升序（缺失按空串）→ `Work.id ASC`。
+- 同年作品按 `Work.id` 升序；数值组始终排在仅朝代/待考之前。
+- `raw` 码点序是**确定性稳定序**，不声称中文音序或笔画序，也不引入新的排序依赖。若未来要中文排序，另立方案并评估依赖成本。
+- 保留 T13 的 `sort=id` 兼容参数：仍施加窗口/类型筛选，排序回落到 `Work.id`。
+- 排序必须与筛选键绑定，保证同一筛选 + 同一窗口 + 同一排序下跨页拼接无重复、无遗漏；SQL 层完成排序和分页后再构建摘要，不得“先全量统计再截断”。
+
+### 11.6 Q6 展示细则
+
+- `composition_date.raw` 非空时优先展示原文；结构化字段只负责定位、筛选和补充说明，不负责改写原文。
+- **`raw` 优先不等于只显示 `raw`**：若原文没有表达 `kind` 的精度（例如 `raw` 只写年份而 `certainty=approximate`），展示时补“约”；原文已表达“约/区间/待考”时不重复添加。
+- `raw` 缺失或为空时，按 `kind` 用本地化模板构造（“约 {year} 年”“{start}–{end}”“早于/晚于 {year}”“仅朝代”“待考”），**不得解析其它文本字段补年份**。
+- 列表可压缩排版或截断 `raw`，但必须保留精度限定，并让完整原文可访问（详情页、标题或无障碍文本）；详情页必须完整显示 `raw` 与结构化解释。
+- 公元前统一格式化为“公元前 N 年 / N BCE”，不显示负号；`raw` 已含“公元前”时不重复前缀。
+- `dynasty_qualifier` 只作辅助文本；不得据此显示作品年份。
+- 三维视图以 `[start_year, end_year]` 定位数值组作品，区间作品必须保留跨度；`dynasty`/`unknown` 没有合法轴位置，必须提供列表/侧栏等非轴访问路径。实物 `production_date` 不上作品时间轴。
+
+### 11.7 实施约束
+
+1. **SQL/Python 一致性**：T50 必须用 §9 向量同时验证窗口查询命中集合与 `chronology` 逐行派生结果；两者不一致不得进入 T51。
+2. **交叉数据检查**：T20/T50 除 §10.1 的基础统计外，还须核对“`composition_date.year` 是否落在所属朝代起止范围内”和“`era` 与所属朝代名称是否明显不一致”。只报告异常，不自动修正；朝代重叠与合法异名由人工判断。
+3. **年份 0**：保持无效锚点；若真实数据采用天文纪年，须显式转换并记录依据，不能在读取时猜测。
+4. **不扩大到实物**：`ObjectSummary` 暂不增加 `chronology`；实物 `production_date` 继续只用于实物详情。确有实物编年需求时另立契约。
+5. **无结构变更**：T15 本身不做数据库迁移、不加数据库约束、不改生产结构；任何回填或类型修正按 §10.2 单独审批。
 
 ---
 
@@ -386,6 +467,7 @@ WHERE coalesce(composition_date->>'raw','') = '';
 | 风险 | 缓解 |
 |------|------|
 | 真实数据不符合冻结键集，规则空转 | §10 先核实；无法识别时保守回退 `dynasty`/`unknown`，仍可访问；迁移另行批准 |
+| SQL 窗口筛选与 Python `chronology` 派生漂移 | §11.7 用同一组测试向量双向验证；不一致视为实现缺陷，停止验收 |
 | 把约年/区间显示成确年，误导年代判断 | §3 判定顺序 + §7 文案限定 + §9 测试向量；列表/详情共用格式化函数 |
 | 区间作品跨窗口出现被误认为重复 | 明确“同一响应内去重、跨窗口按相交合法出现”；暴露 `kind` 与区间；详情 URL 稳定 |
 | `era` 与 `dynasty_id` 混用，导致待考不可表示 | 只用 `era` 判定“只知朝代”；不从 `dynasty_id` 自动填充；数据迁移需人工核实 |
