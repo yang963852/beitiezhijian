@@ -195,6 +195,19 @@ describe("WorkDetailPage", () => {
     expect(screen.getByText("English translation unavailable")).toBeInTheDocument();
   });
 
+  it("marks bilingual attribution names with the correct language", async () => {
+    const bilingual = {
+      ...work,
+      attributions: [{ ...work.attributions[0], name_en: "Wang Xizhi" }],
+    };
+    vi.stubGlobal("fetch", mockApi({ work: bilingual }));
+    renderPage("/works/w1", "en");
+
+    const link = await screen.findByRole("link", { name: "Wang Xizhi" });
+    expect(link).toHaveAttribute("lang", "en");
+    expect(screen.getByText(/王羲之/)).toHaveAttribute("lang", "zh-Hans");
+  });
+
   it("renders attribution role, certainty and a person link", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();

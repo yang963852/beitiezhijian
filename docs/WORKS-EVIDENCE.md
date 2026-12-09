@@ -7,13 +7,13 @@
 
 ## 总体验证矩阵
 
-> 最终分支含审查修复提交（人物详情 JOIN、未知馆藏定位、地点作品入口），测试总数为 228。
+> 最终分支含审查修复提交（人物详情 JOIN、未知馆藏定位、地点作品入口、T16 确定度文案、署名 lang、URL 硬化），测试总数为 232。
 > 计数校正：T45/T46/T47/T48 任务提交信息中的测试数量为近似值（12→此前写 14、23→21、12→13、7→8）；此前提交中的证据文档与提交信息计数均以本文件与最终分支的实际运行结果为准。
 
 | 检查 | 本机结果 | 说明 |
 | --- | --- | --- |
 | 后端契约/无库测试 | `51 passed, 35 skipped` | 跳过均为 `tests/test_api.py` 的整模块数据库条件；不计为通过 |
-| 前端单元/页面测试 | `228 passed`（25 文件） | 全部使用 fetch mock；不替代真实 API/浏览器 |
+| 前端单元/页面测试 | `232 passed`（25 文件） | 全部使用 fetch mock；不替代真实 API/浏览器 |
 | ESLint / Prettier / `tsc` + Vite build | 通过 | Node 24.23.0（`.nvmrc`） |
 | OpenAPI/类型生成 | 已重新生成 | 由运行中的 FastAPI 规范生成，未手改 |
 | 真实 PostgreSQL 跨页/筛选/耗时 | **未验证** | 无测试库；6 项 T44 集成用例、T47/T48 语料用例均跳过 |
@@ -60,7 +60,7 @@
 (cd backend && DATABASE_URL='postgresql+psycopg://test:test@127.0.0.1:1/test' \
   .venv/bin/python -m pytest -q -rs)   # 51 passed, 35 skipped
 (cd frontend && source ~/.nvm/nvm.sh && nvm use 24 && \
-  npm test && npm run lint && npm run format:check && npm run build)  # 最终分支 228 passed；T44 提交时点 143 passed
+  npm test && npm run lint && npm run format:check && npm run build)  # 最终分支 232 passed；T44 提交时点 143 passed
 ```
 
 - `backend/tests/test_works_contract.py`（18 项，无需数据库）：双形态 OpenAPI、裸数组/信封、`LIMIT/OFFSET`、`EXISTS` 去重、count 查询覆盖全部筛选、T15 排序表达式（`json_typeof`/certainty/range/`COLLATE "C"`）、`sort=id`、批量统计、人物查询无 `DISTINCT`、查询次数。
@@ -137,7 +137,12 @@
   - `useObjects` 增加 `{enabled}`；作品未成功加载或没有 `workId` 时不请求实物。
 - `queries.ts`：`useObjects(params, {enabled})`。
 - `labels.ts`：署名角色、确定度、馆藏类型映射。
-- `tests/work-detail.test.tsx`（12 项）；`tests/url-safety.test.ts`（16 组向量）：年代、导读回退、署名标签/链接、实物 meta、来源日期/安全 URL、实物失败、无 workId/作品 404 不请求、英文背景、无 person_id 不链接。
+- `tests/work-detail.test.tsx`（13 项）；`tests/url-safety.test.ts`（19 组向量）：年代、导读回退、署名标签/链接、实物 meta、来源日期/安全 URL、实物失败、无 workId/作品 404 不请求、英文背景、无 person_id 不链接。
+
+### 审查修复
+
+- 署名中英文名的 `lang` 属性按实际显示语言标注（英文界面主名为 `en`、中文副名为 `zh-Hans`，反之亦然）。
+- 确定度文案按 T16 §6.2 统一为有据署名/大致署名/争议署名/署名待考；T16 同时确认 `disputed`/`unknown` 可链接人物页但须带标签。
 
 ### 未验证 / 决策
 
@@ -196,7 +201,12 @@
   - 可展示图片：正数宽高才输出属性、非空替代文字、`loading="lazy"`、`decoding="async"`、`fetchPriority="low"`、`onError` 文字回退。
 - `ObjectDetailPage` 接入 `APPROVED_MEDIA_IDS`；默认空白名单下所有实物图片都不加载。
 - 新增 `frontend/src/lib/url-safety.ts`：拒绝 `//host`、`/\host`、`\\host`、控制字符、`javascript:`、`data:`、`blob:`、`http:`；来源链接仅 http/https。
-- `tests/object-media.test.tsx`（11 项）与 T47 已提交的 `tests/url-safety.test.ts`（16 组向量）。
+- `tests/object-media.test.tsx`（11 项）与 T47 已提交的 `tests/url-safety.test.ts`（19 组向量）。
+
+### 审查修复
+
+- 图片/来源 URL 判定要求显式 `https://`（来源为 `http(s)://`）绝对形式；拒绝 `https:foo`、`https:/foo` 与相对来源地址。
+- 授权白名单、内部 `rights_evidence` 不公开、失败回退与延迟加载策略不变。
 
 ### 未验证 / 待批准
 

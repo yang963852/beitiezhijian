@@ -161,11 +161,13 @@ export function WorkDetailPage() {
         <Section title={t.attributionLabel}>
           <ul className="list-none mt-3 p-0 grid gap-2.5">
             {work.attributions.map((attribution, index) => {
-              const primary =
-                locale === "zh"
-                  ? attribution.name_zh
-                  : (attribution.name_en ?? attribution.name_zh);
-              const secondary = locale === "zh" ? attribution.name_en : attribution.name_zh;
+              const primaryIsEnglish = locale === "en" && Boolean(attribution.name_en);
+              const primary = primaryIsEnglish
+                ? (attribution.name_en as string)
+                : attribution.name_zh;
+              const secondary = primaryIsEnglish ? attribution.name_zh : attribution.name_en;
+              const primaryLang = primaryIsEnglish ? "en" : "zh-Hans";
+              const secondaryLang = primaryIsEnglish ? "zh-Hans" : "en";
               const note =
                 locale === "zh"
                   ? attribution.note_zh
@@ -181,17 +183,18 @@ export function WorkDetailPage() {
                   {attribution.person_id ? (
                     <Link
                       to={`/persons/${attribution.person_id}`}
+                      lang={primaryLang}
                       className="font-zh text-[15px] text-accent no-underline hover:underline"
                     >
                       {primary}
                     </Link>
                   ) : (
-                    <span lang="zh-Hans" className="font-zh text-[15px] text-ink">
+                    <span lang={primaryLang} className="font-zh text-[15px] text-ink">
                       {primary}
                     </span>
                   )}
                   {secondary && secondary !== primary && (
-                    <span lang="en" className="text-xs text-ink-4">
+                    <span lang={secondaryLang} className="text-xs text-ink-4">
                       · {secondary}
                     </span>
                   )}

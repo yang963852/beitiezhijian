@@ -18,6 +18,8 @@ describe("isSafeImageUrl", () => {
     "data:image/svg+xml,<svg></svg>",
     "blob:https://example.org/abc",
     "http://example.org/scan.jpg",
+    "https:foo.jpg",
+    "https:/foo.jpg",
     "   ",
     "\u0000https://example.org/scan.jpg",
   ])("rejects unsafe value %s", (value) => {
@@ -35,6 +37,7 @@ describe("isSafeSourceUrl", () => {
     "javascript:alert(1)",
     "data:text/html,<script></script>",
     "mailto:someone@example.org",
+    "https:example.org/source",
     "/relative",
     "",
   ])("rejects unsafe source URL %s", (value) => {

@@ -25,6 +25,10 @@ export function isSafeImageUrl(value: string | null | undefined): boolean {
   if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.startsWith("\\\\")) {
     return false;
   }
+  // 显式 scheme 必须是 https:// 绝对形式；其余按同源相对路径处理。
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https:\/\//i.test(trimmed)) {
+    return false;
+  }
   try {
     return new URL(trimmed, "https://beitie.invalid").protocol === "https:";
   } catch {
@@ -36,6 +40,8 @@ export function isSafeImageUrl(value: string | null | undefined): boolean {
 export function isSafeSourceUrl(value: string | null | undefined): boolean {
   const trimmed = value?.trim();
   if (!trimmed || hasControlChars(trimmed)) return false;
+  // 文献来源必须是 http(s):// 绝对地址；相对地址与 https:foo 不接受。
+  if (!/^https?:\/\//i.test(trimmed)) return false;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === "http:" || parsed.protocol === "https:";
