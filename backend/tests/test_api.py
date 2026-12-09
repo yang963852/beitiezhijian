@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 
 from app.db import SessionLocal    # 数据库会话工厂
 from app.main import app           # FastAPI 应用实例
-from app.models import Work        # Work ORM 模型
+from app.models import Object as DbObject, Work  # ORM 模型
 
 # 创建测试客户端，模拟 HTTP 请求
 client = TestClient(app)
@@ -254,15 +254,32 @@ def test_places_filter_by_city():
 
 
 def test_place_summary_object_count_matches_detail():
+    # 候选地点从数据库独立确定，避免用被测接口自身作为前提。
+    with SessionLocal() as session:
+        place_id = session.scalar(
+            select(DbObject.collection_place_id)
+            .where(DbObject.collection_place_id.is_not(None))
+            .limit(1)
+        )
+    if not place_id:
+        pytest.skip("corpus has no object assigned to a place")
+
     places = client.get("/api/places").json()
-    candidates = [place for place in places if place["object_count"] > 0]
-    if not candidates:
-        pytest.skip("corpus has no place with objects")
-    summary = candidates[0]
-    detail = client.get(f"/api/places/{summary['id']}").json()
+    summary = next((place for place in places if place["id"] == place_id), None)
+    assert summary is not None
+    assert summary["object_count"] > 0
+    detail = client.get(f"/api/places/{place_id}").json()
     assert summary["object_count"] == detail["object_count"]
     assert summary["object_count"] == len(detail["objects"])
-    # 计数单位是实物行，不是作品数；同一作品的多件实物分别计数。
+
+    # 内嵌在实物响应中的地点摘要必须与 /api/places 同源同值。
+    if detail["objects"]:
+        obj = client.get(f"/api/objects/{detail['objects'][0]['id']}").json()
+        embedded = obj["collection_place"]
+        assert embedded["object_count"] == summary["object_count"]
+        assert embedded["coords_state"] == summary["coords_state"]
+
+    # 计数单位是实物行，不是作品数；无重复作品时由无库测试覆盖同一作品两件实物。
     work_ids = [obj["work_id"] for obj in detail["objects"]]
     if len(work_ids) != len(set(work_ids)):
         assert summary["object_count"] > len(set(work_ids))

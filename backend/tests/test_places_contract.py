@@ -19,6 +19,7 @@ from sqlalchemy.dialects import postgresql  # noqa: E402
 
 from app.db import get_session  # noqa: E402
 from app.main import _coords_state, _object_counts, _validate_bounds, app  # noqa: E402
+from app.models import Object as DbObject  # noqa: E402
 from app.models import Place  # noqa: E402
 from app.schemas import PlaceSummary  # noqa: E402
 
@@ -165,9 +166,21 @@ def test_coords_state_is_conservative():
         )
         == "secondary"
     )
+    assert (
+        _coords_state(
+            _place(
+                "non-dict-meta",
+                longitude=108.9,
+                latitude=34.3,
+                coordinate_meta=["src-1"],
+            )
+        )
+        == "secondary"
+    )
 
 
-def test_object_counts_is_a_single_grouped_query(client_and_session):
+def test_object_counts_counts_rows_not_works(client_and_session):
+    # 同一作品两件实物在 COUNT(*) 中计 2；计数不涉及 work_id 去重。
     client, session = client_and_session
     session.results = [_Rows(rows=[("p1", 2), ("p2", 1)])]
 
@@ -273,3 +286,35 @@ def test_bounds_filter_wiring_is_closed_interval(client_and_session):
     assert "places.latitude <= 35.0" in sql
     assert "places.longitude IS NOT NULL" in sql
     assert "places.latitude IS NOT NULL" in sql
+
+
+def test_object_response_embeds_place_summary_with_derived_fields(client_and_session):
+    client, session = client_and_session
+    place = _place(
+        "p1",
+        longitude=108.9,
+        latitude=34.3,
+        coordinate_meta={"verification": "institution"},
+    )
+    obj = DbObject(
+        id="o1",
+        work_id="w1",
+        object_type="rubbing",
+        title_zh="拓本",
+        production_date={},
+        survival_status="surviving",
+        collection_kind="collection-institution",
+        collection_place_id="p1",
+    )
+    session.results = [
+        _Rows(scalars_values=[obj]),
+        _Rows(rows=[("p1", 2)]),
+    ]
+    session.get = lambda model, identifier: place if model is Place else None
+
+    response = client.get("/api/objects")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body[0]["collection_place"]["object_count"] == 2
+    assert body[0]["collection_place"]["coords_state"] == "institution"

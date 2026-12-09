@@ -132,7 +132,10 @@ def _coords_state(place: Place) -> str:
     """
     if place.longitude is None or place.latitude is None:
         return "unknown"
-    meta = place.coordinate_meta or {}
+    meta = place.coordinate_meta
+    if not isinstance(meta, dict):
+        # JSON 列可能存数组/字符串；缺失契约结构时保守视为二手来源。
+        return "secondary"
     verification = str(meta.get("verification", "")).strip().lower()
     if verification in {
         "institution",
@@ -271,11 +274,13 @@ def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
     """构建实物详情：馆藏地点、流传事件、关联实物、图像、考证、来源。"""
     detail = ObjectDetail.model_validate(obj)
     # 关联馆藏地点
-    detail.collection_place = (
-        PlaceSummary.model_validate(session.get(Place, obj.collection_place_id))
-        if obj.collection_place_id
-        else None
-    )
+    detail.collection_place = None
+    if obj.collection_place_id:
+        place = session.get(Place, obj.collection_place_id)
+        if place:
+            detail.collection_place = _place_summary(
+                session, place, _object_counts(session)
+            )
     detail.provenance_events = [
         EventSchema.model_validate(e) for e in _events(session, obj.id)
     ]
@@ -418,16 +423,19 @@ def list_objects(
     if q:
         stmt = stmt.where(_search_filter(DbObject.title_zh, DbObject.title_en, q))
     rows = session.execute(stmt).scalars().all()
+    if not rows:
+        return []
+    object_counts = _object_counts(session)
     out = []
     for o in rows:
-        s = ObjectSummary.model_validate(o)
-        # 关联馆藏地点摘要
-        s.collection_place = (
-            PlaceSummary.model_validate(session.get(Place, o.collection_place_id))
-            if o.collection_place_id
-            else None
-        )
-        out.append(s)
+        summary = ObjectSummary.model_validate(o)
+        # 关联馆藏地点摘要：与 /api/places 同源同值，批量计数避免 N+1。
+        summary.collection_place = None
+        if o.collection_place_id:
+            place = session.get(Place, o.collection_place_id)
+            if place:
+                summary.collection_place = _place_summary(session, place, object_counts)
+        out.append(summary)
     return out
 
 
