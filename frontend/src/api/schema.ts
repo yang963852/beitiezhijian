@@ -283,6 +283,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/notes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Notes
+     * @description 公开笔记目录（T17 §4.1）：按真实发布日期倒序，只搜标题。
+     *
+     *     响应始终为分页信封，且不包含正文、visibility、state、order、category、
+     *     period 或关联 ID；未公开记录不会进入 total。
+     */
+    get: operations["list_notes_api_notes_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/stats": {
     parameters: {
       query?: never;
@@ -293,6 +316,8 @@ export interface paths {
     /**
      * Stats
      * @description 统计端点：各表的记录总数，用于首页展示。
+     *
+     *     notes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。
      */
     get: operations["stats_api_stats_get"];
     put?: never;
@@ -472,6 +497,44 @@ export interface components {
       rights_evidence?: string | null;
       /** Acquired At */
       acquired_at?: string | null;
+    };
+    /**
+     * NotePage
+     * @description 公开笔记分页信封（T17 §4.1）：新端点始终返回信封。
+     */
+    NotePage: {
+      /**
+       * Items
+       * @default []
+       */
+      items: components["schemas"]["NoteSummary"][];
+      /** Total */
+      total: number;
+      /** Page */
+      page: number;
+      /** Limit */
+      limit: number;
+    };
+    /**
+     * NoteSummary
+     * @description 公开笔记摘要（T17 §4.1）：不返回正文、校对/公开状态或内部排序号。
+     */
+    NoteSummary: {
+      /** Id */
+      id: string;
+      /** Title Zh */
+      title_zh: string;
+      /** Title En */
+      title_en?: string | null;
+      /**
+       * Published At
+       * Format: date
+       */
+      published_at: string;
+      /** Summary Zh */
+      summary_zh?: string | null;
+      /** Summary En */
+      summary_en?: string | null;
     };
     /**
      * ObjectDetail
@@ -1544,6 +1607,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PersonDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_notes_api_notes_get: {
+    parameters: {
+      query?: {
+        q?: string | null;
+        page?: number;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotePage"];
         };
       };
       /** @description Validation Error */

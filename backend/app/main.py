@@ -42,6 +42,7 @@ from .models import (
     Claim,
     Dynasty,
     Media,
+    Note,
     Object as DbObject,
     ObjectRelationship,
     Person,
@@ -60,6 +61,8 @@ from .schemas import (
     ChronologyBlock,
     Dynasty as DynastySchema,
     Media as MediaSchema,
+    NotePage,
+    NoteSummary,
     ObjectDetail,
     ObjectRelationship as RelSchema,
     ObjectSummary,
@@ -1360,9 +1363,61 @@ def get_person(person_id: str, session: Session = Depends(get_session)):
     return _person_detail(session, person)
 
 
+# ================================================================ 笔记公开查询
+# T17 §3.2：列表、详情、stats 必须共用同一公开谓词，禁止各自复制过滤条件。
+
+
+def _note_public_condition():
+    """单一公开谓词：显式公开 + 已校对 + 有真实日期且不晚于今天。"""
+    return and_(
+        Note.visibility == "public",
+        Note.state == "reviewed",
+        Note.published_at.is_not(None),
+        Note.published_at <= func.current_date(),
+    )
+
+
+@app.get("/api/notes", response_model=NotePage)
+def list_notes(
+    q: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    session: Session = Depends(get_session),
+):
+    """公开笔记目录（T17 §4.1）：按真实发布日期倒序，只搜标题。
+
+    响应始终为分页信封，且不包含正文、visibility、state、order、category、
+    period 或关联 ID；未公开记录不会进入 total。
+    """
+    conditions = [_note_public_condition()]
+    if q:
+        # 只匹配标题；正文命中不产生结果，避免存在性侧信道。
+        conditions.append(_search_filter(Note.title_zh, Note.title_en, q))
+
+    total = int(
+        session.scalar(select(func.count(Note.id)).where(*conditions)) or 0
+    )
+    rows = (
+        session.execute(
+            select(Note)
+            .where(*conditions)
+            .order_by(Note.published_at.desc(), Note.id.asc())
+            .limit(limit)
+            .offset((page - 1) * limit)
+        )
+        .scalars()
+        .all()
+    )
+    items = [NoteSummary.model_validate(note) for note in rows]
+    return NotePage(items=items, total=total, page=page, limit=limit)
+
+
 @app.get("/api/stats", response_model=Stats)
 def stats(session: Session = Depends(get_session)):
-    """统计端点：各表的记录总数，用于首页展示。"""
+    """统计端点：各表的记录总数，用于首页展示。
+
+    notes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。
+    """
     def count(model):
         return int(session.scalar(select(func.count()).select_from(model.__table__)) or 0)
 
@@ -1373,7 +1428,10 @@ def stats(session: Session = Depends(get_session)):
         sources=count(Source),
         people=count(Person),
         events=count(ProvenanceEvent),
-        notes=0,  # notes not exposed yet
+        notes=int(
+            session.scalar(select(func.count(Note.id)).where(_note_public_condition()))
+            or 0
+        ),
         media=count(Media),
     )
 

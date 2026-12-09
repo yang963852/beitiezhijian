@@ -442,6 +442,27 @@ class PersonDetail(PersonSummary):
         return None
 
 
+# ================================================================ 笔记
+class NoteSummary(Omittable):
+    """公开笔记摘要（T17 §4.1）：不返回正文、校对/公开状态或内部排序号。"""
+
+    id: str
+    title_zh: str
+    title_en: Optional[str] = None
+    published_at: date
+    summary_zh: Optional[str] = None
+    summary_en: Optional[str] = None
+
+
+class NotePage(BaseModel):
+    """公开笔记分页信封（T17 §4.1）：新端点始终返回信封。"""
+
+    items: list[NoteSummary] = []
+    total: int
+    page: int
+    limit: int
+
+
 # ================================================================ 统计
 class Stats(BaseModel):
     """统计响应模型：各表记录总数。"""

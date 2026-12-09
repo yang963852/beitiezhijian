@@ -928,10 +928,80 @@
         }
       }
     },
+    "/api/notes": {
+      "get": {
+        "summary": "List Notes",
+        "description": "公开笔记目录（T17 §4.1）：按真实发布日期倒序，只搜标题。\n\n响应始终为分页信封，且不包含正文、visibility、state、order、category、\nperiod 或关联 ID；未公开记录不会进入 total。",
+        "operationId": "list_notes_api_notes_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stats": {
       "get": {
         "summary": "Stats",
-        "description": "统计端点：各表的记录总数，用于首页展示。",
+        "description": "统计端点：各表的记录总数，用于首页展示。\n\nnotes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。",
         "operationId": "stats_api_stats_get",
         "responses": {
           "200": {
@@ -1403,6 +1473,88 @@
         "required": ["id", "asset_path_or_url"],
         "title": "Media",
         "description": "图像媒体响应模型。"
+      },
+      "NotePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoteSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": ["total", "page", "limit"],
+        "title": "NotePage",
+        "description": "公开笔记分页信封（T17 §4.1）：新端点始终返回信封。"
+      },
+      "NoteSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_zh": {
+            "type": "string",
+            "title": "Title Zh"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Published At"
+          },
+          "summary_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary Zh"
+          },
+          "summary_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary En"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title_zh", "published_at"],
+        "title": "NoteSummary",
+        "description": "公开笔记摘要（T17 §4.1）：不返回正文、校对/公开状态或内部排序号。"
       },
       "ObjectDetail": {
         "properties": {

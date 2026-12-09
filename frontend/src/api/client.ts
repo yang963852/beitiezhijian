@@ -39,6 +39,8 @@ export type PersonDetail = Schema["PersonDetail"]; // 人物详情
 export type PersonWorkLink = Schema["PersonWorkLink"]; // 人物—作品关联
 export type PersonObjectLink = Schema["PersonObjectLink"]; // 人物—实物关联
 export type AttributionRef = Schema["AttributionRef"]; // 人物详情中的署名引用
+export type NoteSummary = Schema["NoteSummary"]; // 公开笔记摘要
+export type NotePage = Schema["NotePage"]; // 公开笔记分页信封
 
 /** API 错误类：携带 HTTP 状态码和后端返回的 detail 消息 */
 export class ApiError extends Error {
@@ -108,5 +110,8 @@ export const api = {
     // 不传 page 时后端返回裸数组；传 page 时返回 {items,total,page,limit}。
     fetchJson<PersonSummary[] | PersonPage>(withQuery("/api/people", params)),
   person: (id: string) => fetchJson<PersonDetail>(`/api/people/${id}`), // GET /api/people/{id}
+  notes: (params: Record<string, string | number> = {}) =>
+    // GET /api/notes?q=&page=&limit=：始终返回分页信封
+    fetchJson<NotePage>(withQuery("/api/notes", params)),
   stats: () => fetchJson<Schema["Stats"]>("/api/stats"), // GET /api/stats
 };
