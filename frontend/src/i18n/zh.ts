@@ -69,16 +69,39 @@ export interface Strings {
   studyTie: string;
   searchWorks: string;
   noWorks: string;
+  pagePrevious: string;
+  pageNext: string;
+  pageStatus: (page: number, totalPages: number) => string;
+  emptyPage: string;
+  backToFirstPage: string;
+  filtersActiveLabel: string;
+  clearFilterFor: (label: string, value: string) => string;
+  filterChip: (label: string, value: string) => string;
 
   workTitle: string;
+  workDateLabel: string;
   backgroundLabel: string;
   guideLabel: string;
+  guideMissingEn: string;
+  guideMissingZh: string;
   scriptLabel: string;
   objectsLabel: string;
   survivingLabel: string;
   attributionLabel: string;
   claimsLabel: string;
   sourcesLabel: string;
+  accessedAtLabel: string;
+  belongsToWorkLabel: string;
+  viewOnMap: string;
+  historicalPlaceLabel: string;
+  coordinateMetaLabel: string;
+  placeObjectsHint: string;
+  mediaNotApproved: string;
+  mediaNotPublic: string;
+  mediaLoadFailed: string;
+  mediaCreditLabel: string;
+  mediaLicenseLabel: string;
+  mediaAcquiredLabel: string;
   noObjects: string;
 
   placeObjects: string;
@@ -191,16 +214,39 @@ export const zhStrings: Strings = {
   studyTie: "帖",
   searchWorks: "搜索作品",
   noWorks: "没有符合条件的作品。",
+  pagePrevious: "上一页",
+  pageNext: "下一页",
+  pageStatus: (page, totalPages) => `第 ${page} / ${totalPages} 页`,
+  emptyPage: "这一页没有结果。",
+  backToFirstPage: "回到第一页",
+  filtersActiveLabel: "当前筛选",
+  clearFilterFor: (label, value) => `清除${label}筛选：${value}`,
+  filterChip: (label, value) => `${label}：${value}`,
 
   workTitle: "作品",
+  workDateLabel: "创作年代",
   backgroundLabel: "作品背景",
   guideLabel: "导读",
+  guideMissingEn: "暂无英文译本",
+  guideMissingZh: "暂无中文文本",
   scriptLabel: "书体",
   objectsLabel: "传世实物",
   survivingLabel: "现存",
   attributionLabel: "撰书者",
   claimsLabel: "考证",
   sourcesLabel: "文献来源",
+  accessedAtLabel: "访问日期",
+  belongsToWorkLabel: "所属作品",
+  viewOnMap: "在地图中查看",
+  historicalPlaceLabel: "历史流传地点",
+  coordinateMetaLabel: "坐标元数据",
+  placeObjectsHint: "仅列出与本地点关联的实物；每件实物的馆藏状态见行内标注。",
+  mediaNotApproved: "图像尚未通过公开审核，暂不加载。",
+  mediaNotPublic: "未提供公开授权依据，暂不加载图像。",
+  mediaLoadFailed: "图像加载失败。",
+  mediaCreditLabel: "署名",
+  mediaLicenseLabel: "许可",
+  mediaAcquiredLabel: "获取日期",
   noObjects: "暂无实物记录。",
 
   placeObjects: "馆藏实物",

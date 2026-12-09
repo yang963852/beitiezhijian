@@ -1,0 +1,185 @@
+/**
+ * 作品创作年代（composition_date）的统一展示规则（T13 §6.1 / §9.3，T15 §3/§7）。
+ *
+ * 契约要点：
+ * - 存储枚举只有 certain / approximate / range / unknown；响应侧派生
+ *   dynasty（只知朝代）与 unknown（待考）。
+ * - raw 是原始纪年锚点，存在时优先展示；结构化字段只负责定位与补充说明。
+ * - 缺 certainty 或出现未识别值时不推断精度，按 era 有无回退。
+ * - 有效年份：整数或整数值浮点，0 无效；字符串、null、布尔值无效。
+ * - 绝不从 raw、dynasty_id 或朝代起止年猜测年份。
+ *
+ * 本模块是全站唯一日期文案来源，列表卡片与详情页共用。
+ */
+
+import type { Locale } from "../i18n/use-locale";
+
+export type CompositionKind = "certain" | "approximate" | "range" | "dynasty" | "unknown";
+
+export interface CompositionDateInfo {
+  kind: CompositionKind;
+  /** 单点年份（certain / approximate）。 */
+  year: number | null;
+  /** 区间端点；range 时可为 null 表示该侧无界。 */
+  startYear: number | null;
+  endYear: number | null;
+  raw: string | null;
+  era: string | null;
+  certainty: string | null;
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** 有效年份：整数或整数值浮点，0 与不安全整数无效（T15 §3.1）。 */
+function validYear(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value === 0) {
+    return null;
+  }
+  return value;
+}
+
+/** 按 T15 §3.1 的冻结顺序判定五类日期。 */
+export function describeCompositionDate(
+  date: Record<string, unknown> | null | undefined
+): CompositionDateInfo {
+  const block = date ?? {};
+  const raw = nonEmptyString(block.raw);
+  const era = nonEmptyString(block.era);
+  const certainty = nonEmptyString(block.certainty);
+  const year = validYear(block.year);
+  const start = validYear(block.range_start);
+  const end = validYear(block.range_end);
+
+  const base = { raw, era, certainty, year: null, startYear: null, endYear: null };
+
+  if (certainty === "certain" && year !== null) {
+    return { ...base, kind: "certain", year, startYear: year, endYear: year };
+  }
+  if (certainty === "approximate" && year !== null) {
+    return { ...base, kind: "approximate", year, startYear: year, endYear: year };
+  }
+  if (certainty === "range" && (start !== null || end !== null)) {
+    // 倒置区间不交换、不修补，回退到朝代/待考（T15 §3.1）。
+    if (start === null || end === null || start <= end) {
+      return { ...base, kind: "range", startYear: start, endYear: end };
+    }
+  }
+  if (era) {
+    return { ...base, kind: "dynasty" };
+  }
+  return { ...base, kind: "unknown" };
+}
+
+const DATE_TEXT = {
+  zh: {
+    approximatePrefix: "约 ",
+    rangeSeparator: "–",
+    before: (year: string) => `早于 ${year}`,
+    after: (year: string) => `晚于 ${year}`,
+    dynastyOnly: (era: string) => `${era}（仅朝代）`,
+    unknown: "待考",
+    detailCertain: (year: string) => `确年：${year}`,
+    detailApproximate: (year: string) => `约年：${year}`,
+    detailRange: (range: string) => `区间：${range}`,
+    detailDynasty: (era: string) => `仅朝代：${era}`,
+    detailUnknown: "年代待考",
+  },
+  en: {
+    approximatePrefix: "c. ",
+    rangeSeparator: "–",
+    before: (year: string) => `before ${year}`,
+    after: (year: string) => `after ${year}`,
+    dynastyOnly: (era: string) => `${era} (dynasty only)`,
+    unknown: "Uncertain",
+    detailCertain: (year: string) => `Certain: ${year}`,
+    detailApproximate: (year: string) => `Approximate: ${year}`,
+    detailRange: (range: string) => `Range: ${range}`,
+    detailDynasty: (era: string) => `Dynasty only: ${era}`,
+    detailUnknown: "Date uncertain",
+  },
+} as const;
+
+/** 公元前统一显示为「公元前 N 年 / N BCE」，不暴露负号。 */
+function yearText(year: number, locale: Locale): string {
+  if (year < 0) {
+    return locale === "zh" ? `公元前 ${-year} 年` : `${-year} BCE`;
+  }
+  return locale === "zh" ? `${year} 年` : String(year);
+}
+
+function rangeText(info: CompositionDateInfo, locale: Locale): string {
+  const text = DATE_TEXT[locale];
+  if (info.startYear !== null && info.endYear !== null) {
+    return `${yearText(info.startYear, locale)}${text.rangeSeparator}${yearText(
+      info.endYear,
+      locale
+    )}`;
+  }
+  if (info.startYear !== null) return text.after(yearText(info.startYear, locale));
+  if (info.endYear !== null) return text.before(yearText(info.endYear, locale));
+  return text.unknown;
+}
+
+const APPROXIMATE_PATTERN = /约|大約|大约|circa|\bca\.?|\bc\.\s|approx/i;
+// 区间连接符必须处于两个数字之间，避免把“至元”等年号误当区间表达。
+const RANGE_PATTERN = /\d.{0,12}[-–—~～至到].{0,12}\d|before|after/i;
+
+/** 主文本：raw 优先；raw 未表达精度时补足最小限定的构造文案。 */
+export function formatCompositionDate(
+  date: Record<string, unknown> | null | undefined,
+  locale: Locale
+): string {
+  const info = describeCompositionDate(date);
+  const text = DATE_TEXT[locale];
+
+  if (info.raw) {
+    if (info.kind === "approximate" && !APPROXIMATE_PATTERN.test(info.raw)) {
+      return `${text.approximatePrefix}${info.raw}`;
+    }
+    if (info.kind === "range" && !RANGE_PATTERN.test(info.raw)) {
+      const structured = rangeText(info, locale);
+      return locale === "zh" ? `${info.raw}（${structured}）` : `${info.raw} (${structured})`;
+    }
+    return info.raw;
+  }
+
+  switch (info.kind) {
+    case "certain":
+      return yearText(info.year as number, locale);
+    case "approximate":
+      return `${text.approximatePrefix}${yearText(info.year as number, locale)}`;
+    case "range":
+      return rangeText(info, locale);
+    case "dynasty":
+      return text.dynastyOnly(info.era as string);
+    default:
+      return text.unknown;
+  }
+}
+
+/**
+ * 详情页的结构化解释：raw 存在时说明精度与数值锚点；
+ * raw 缺失时主文本已经是构造文案，无需重复。
+ */
+export function formatCompositionDateDetail(
+  date: Record<string, unknown> | null | undefined,
+  locale: Locale
+): string | null {
+  const info = describeCompositionDate(date);
+  if (!info.raw) return null;
+  const text = DATE_TEXT[locale];
+  switch (info.kind) {
+    case "certain":
+      return text.detailCertain(yearText(info.year as number, locale));
+    case "approximate":
+      return text.detailApproximate(yearText(info.year as number, locale));
+    case "range":
+      return text.detailRange(rangeText(info, locale));
+    case "dynasty":
+      return text.detailDynasty(info.era as string);
+    default:
+      return text.detailUnknown;
+  }
+}

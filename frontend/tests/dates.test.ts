@@ -1,0 +1,141 @@
+/**
+ * composition_date 展示规则（T13 §6.1 / T15 §3 / §7.1）。
+ * 关键约束：raw 优先、精度不丢、绝不从旁支字段猜年份。
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+  describeCompositionDate,
+  formatCompositionDate,
+  formatCompositionDateDetail,
+} from "../src/lib/dates";
+
+describe("describeCompositionDate", () => {
+  it("classifies certain, approximate and range anchors", () => {
+    expect(describeCompositionDate({ certainty: "certain", year: 185 }).kind).toBe("certain");
+    expect(describeCompositionDate({ certainty: "approximate", year: 185 }).kind).toBe(
+      "approximate"
+    );
+    const range = describeCompositionDate({
+      certainty: "range",
+      range_start: 185,
+      range_end: 189,
+    });
+    expect(range.kind).toBe("range");
+    expect(range.startYear).toBe(185);
+    expect(range.endYear).toBe(189);
+  });
+
+  it("accepts a single open range boundary", () => {
+    const info = describeCompositionDate({ certainty: "range", range_end: 189 });
+    expect(info.kind).toBe("range");
+    expect(info.startYear).toBeNull();
+    expect(info.endYear).toBe(189);
+  });
+
+  it("does not swap an inverted range; falls back to era or unknown", () => {
+    expect(
+      describeCompositionDate({
+        certainty: "range",
+        range_start: 189,
+        range_end: 185,
+        era: "东汉",
+      }).kind
+    ).toBe("dynasty");
+    expect(
+      describeCompositionDate({ certainty: "range", range_start: 189, range_end: 185 }).kind
+    ).toBe("unknown");
+  });
+
+  it("does not infer precision when certainty is missing or unrecognised", () => {
+    expect(describeCompositionDate({ year: 185, era: "东汉" }).kind).toBe("dynasty");
+    expect(describeCompositionDate({ certainty: "disputed", year: 185 }).kind).toBe("unknown");
+  });
+
+  it("rejects string, zero, non-integral and boolean years", () => {
+    expect(describeCompositionDate({ certainty: "certain", year: "185" }).kind).toBe("unknown");
+    expect(describeCompositionDate({ certainty: "certain", year: 0 }).kind).toBe("unknown");
+    expect(describeCompositionDate({ certainty: "certain", year: 185.5 }).kind).toBe("unknown");
+    expect(describeCompositionDate({ certainty: "certain", year: true }).kind).toBe("unknown");
+  });
+
+  it("uses era (not dynasty_id or raw) for the dynasty-only kind", () => {
+    expect(describeCompositionDate({ raw: "东汉晚期" }).kind).toBe("unknown");
+    expect(describeCompositionDate({ era: "东汉" }).kind).toBe("dynasty");
+  });
+});
+
+describe("formatCompositionDate", () => {
+  it("prefers raw and adds the approximate prefix only when missing", () => {
+    expect(
+      formatCompositionDate({ certainty: "approximate", year: 185, raw: "东汉185年" }, "zh")
+    ).toBe("约 东汉185年");
+    expect(
+      formatCompositionDate({ certainty: "approximate", year: 185, raw: "约东汉185年" }, "zh")
+    ).toBe("约东汉185年");
+    expect(formatCompositionDate({ certainty: "certain", year: 185, raw: "东汉185年" }, "zh")).toBe(
+      "东汉185年"
+    );
+  });
+
+  it("constructs the minimal text when raw is missing", () => {
+    expect(formatCompositionDate({ certainty: "certain", year: 185 }, "zh")).toBe("185 年");
+    expect(formatCompositionDate({ certainty: "approximate", year: 185 }, "en")).toBe("c. 185");
+    expect(formatCompositionDate({ era: "东汉" }, "zh")).toBe("东汉（仅朝代）");
+    expect(formatCompositionDate({}, "zh")).toBe("待考");
+    expect(formatCompositionDate({}, "en")).toBe("Uncertain");
+  });
+
+  it("formats ranges, open boundaries and BC years without negative signs", () => {
+    expect(
+      formatCompositionDate({ certainty: "range", range_start: 185, range_end: 189 }, "zh")
+    ).toBe("185 年–189 年");
+    expect(formatCompositionDate({ certainty: "range", range_start: 185 }, "zh")).toBe(
+      "晚于 185 年"
+    );
+    expect(formatCompositionDate({ certainty: "range", range_end: 189 }, "en")).toBe("before 189");
+    expect(formatCompositionDate({ certainty: "certain", year: -221 }, "zh")).toBe("公元前 221 年");
+    expect(formatCompositionDate({ certainty: "certain", year: -221 }, "en")).toBe("221 BCE");
+  });
+
+  it("keeps raw and appends a structured range only when raw does not express it", () => {
+    expect(
+      formatCompositionDate(
+        { certainty: "range", range_start: 185, range_end: 189, raw: "东汉" },
+        "zh"
+      )
+    ).toBe("东汉（185 年–189 年）");
+    expect(
+      formatCompositionDate(
+        { certainty: "range", range_start: 185, range_end: 189, raw: "185–189" },
+        "zh"
+      )
+    ).toBe("185–189");
+    // 年号中的“至”不是区间标记，仍应补足结构化区间。
+    expect(
+      formatCompositionDate(
+        { certainty: "range", range_start: 185, range_end: 189, raw: "至元" },
+        "zh"
+      )
+    ).toBe("至元（185 年–189 年）");
+  });
+});
+
+describe("formatCompositionDateDetail", () => {
+  it("explains precision and anchors when raw exists", () => {
+    expect(
+      formatCompositionDateDetail({ certainty: "approximate", year: 185, raw: "东汉185年" }, "zh")
+    ).toBe("约年：185 年");
+    expect(
+      formatCompositionDateDetail(
+        { certainty: "range", range_start: 185, range_end: 189, raw: "东汉" },
+        "zh"
+      )
+    ).toBe("区间：185 年–189 年");
+    expect(formatCompositionDateDetail({ raw: "东汉晚期" }, "zh")).toBe("年代待考");
+  });
+
+  it("returns null when raw is absent", () => {
+    expect(formatCompositionDateDetail({ certainty: "certain", year: 185 }, "zh")).toBeNull();
+  });
+});
