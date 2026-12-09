@@ -6,7 +6,7 @@
  * 配合 FrontSide 材质时背面射线不命中。隐藏标签不进入几何。
  */
 
-import type { LabelPlacement } from "./label-layout";
+import { DEFAULT_MIN_FRONTRNESS, type LabelPlacement } from "./label-layout";
 
 export interface MergedQuads {
   positions: Float32Array;
@@ -114,18 +114,29 @@ export function buildLabelQuads(
   return buildQuads(quads);
 }
 
-/** 可见区间竖条；窄条也参与拾取，点击条可打开作品。 */
+/**
+ * 可见区间竖条；窄条也参与拾取，点击条可打开作品。
+ *
+ * - 标签因碰撞隐藏时仍保留条（跨度入口不消失）；
+ * - 单边开放区间在窗口边界留出缺口，避免画成闭合端点（T15 §7.2）。
+ */
 export function buildBarQuads(
   placements: readonly LabelPlacement[],
   radius: number,
-  barWidth = 0.05
+  barWidth = 0.05,
+  openEndGap = 0.12
 ): MergedQuads {
   const quads: Quad[] = [];
   for (const placement of placements) {
-    if (!placement.visible) continue;
+    if (placement.frontness < DEFAULT_MIN_FRONTRNESS) continue;
+    if (placement.hiddenReason === "back") continue;
     if (placement.barStartY === null || placement.barEndY === null) continue;
-    const yBottom = Math.min(placement.barStartY, placement.barEndY);
-    const yTop = Math.max(placement.barStartY, placement.barEndY);
+    const marker = placement.slot.marker;
+    let yBottom = Math.min(placement.barStartY, placement.barEndY);
+    let yTop = Math.max(placement.barStartY, placement.barEndY);
+    if (marker.openStart) yBottom = Math.min(yBottom + openEndGap, yTop);
+    if (marker.openEnd) yTop = Math.max(yTop - openEndGap, yBottom);
+    if (yTop - yBottom <= 0) continue;
     quads.push({
       workId: placement.workId,
       angle: placement.angle,

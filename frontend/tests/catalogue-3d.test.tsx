@@ -6,7 +6,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { ThemeProvider } from "../src/theme";
@@ -26,6 +26,7 @@ vi.mock("../src/features/chronology/Timeline3D", async () => {
     default: (props: {
       window: { startYear: number; endYear: number };
       onFailure?: (error: Error) => void;
+      onSelectWork?: (workId: string) => void;
     }) =>
       React.createElement(
         "div",
@@ -41,6 +42,15 @@ vi.mock("../src/features/chronology/Timeline3D", async () => {
             onClick: () => props.onFailure?.(new Error("low-fps")),
           },
           "fail"
+        ),
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            "data-testid": "timeline-select",
+            onClick: () => props.onSelectWork?.("w1"),
+          },
+          "select"
         )
       ),
   };
@@ -52,7 +62,7 @@ const dynasties = [
 ];
 
 const work = {
-  id: "tang-1",
+  id: "w1",
   title_zh: "九成宫醴泉铭",
   title_en: null,
   study_category: "bei",
@@ -85,12 +95,26 @@ function mockApi(items: unknown[] = [work]) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{location.search}</output>;
+  return (
+    <output data-testid="location">
+      {`${location.pathname}${location.search}${location.hash}`}
+    </output>
+  );
+}
+
+function BackButton() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      back
+    </button>
+  );
 }
 
 function param(name: string): string | null {
   const text = screen.getByTestId("location").textContent ?? "";
-  return new URLSearchParams(text).get(name);
+  const index = text.indexOf("?");
+  return new URLSearchParams(index === -1 ? "" : text.slice(index + 1)).get(name);
 }
 
 function renderPage(initialEntries: string[]) {
@@ -105,6 +129,7 @@ function renderPage(initialEntries: string[]) {
           <MemoryRouter initialEntries={initialEntries}>
             <CataloguePage />
             <LocationProbe />
+            <BackButton />
           </MemoryRouter>
         </ThemeProvider>
       </LocaleProvider>
@@ -239,6 +264,41 @@ describe("CataloguePage 3D entry", () => {
       "aria-current",
       "location"
     );
+  });
+
+  it("writes the selected work hash before opening detail and restores focus on back", async () => {
+    const atYear = {
+      ...work,
+      chronology: { kind: "certain", start_year: 779, end_year: 779 },
+    };
+    vi.stubGlobal("fetch", mockApi([atYear]));
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    renderPage(["/chronology?year=779"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+    await screen.findByTestId("timeline-stub");
+    await userEvent.click(screen.getByTestId("timeline-select"));
+
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/works/w1"));
+
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe("/chronology?year=779#work-w1")
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "二维列表" }));
+    await waitFor(() =>
+      expect(screen.getByText("九成宫醴泉铭").closest("li")).toHaveAttribute(
+        "aria-current",
+        "location"
+      )
+    );
+
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
   it("explains an open-ended dynasty instead of inventing an end year", async () => {

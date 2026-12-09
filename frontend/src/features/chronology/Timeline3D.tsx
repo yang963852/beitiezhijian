@@ -183,13 +183,24 @@ export function Timeline3D({
     };
 
     // T56 入口探测：连续 3 秒；低于 24 FPS 只回退一次，不自动重试。
-    let probe: FpsProbeHandle | null = startFpsProbe({
-      requestFrame: (callback) => requestAnimationFrame(callback),
-      cancelFrame: (handle) => cancelAnimationFrame(handle),
-      onFrame: () => scene!.render(),
-      onStats: (stats) => callbacks.current.onFrameStats?.(stats),
-      onDegrade: () => fail("low-fps"),
-    });
+    let probe: FpsProbeHandle | null = null;
+    let probeCompleted = false;
+    const startProbe = () => {
+      probe = startFpsProbe({
+        requestFrame: (callback) => requestAnimationFrame(callback),
+        cancelFrame: (handle) => cancelAnimationFrame(handle),
+        onFrame: () => scene!.render(),
+        onStats: (stats) => {
+          probeCompleted = true;
+          callbacks.current.onFrameStats?.(stats);
+        },
+        onDegrade: () => {
+          probeCompleted = true;
+          fail("low-fps");
+        },
+      });
+    };
+    startProbe();
 
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") {
@@ -200,8 +211,10 @@ export function Timeline3D({
           cancelAnimationFrame(dragRaf);
           dragRaf = null;
         }
+      } else if (!probeCompleted && probe === null) {
+        // 页面重新可见时继续未完成的入口探测；已完成则不自动重跑。
+        startProbe();
       } else {
-        // 恢复按需渲染；不自动重跑探测，避免低性能设备循环尝试。
         scene!.render();
       }
     };

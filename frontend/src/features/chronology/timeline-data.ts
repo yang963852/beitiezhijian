@@ -31,6 +31,9 @@ export interface ChronologyMarker {
   startYear: number;
   endYear: number;
   isRange: boolean;
+  /** 单边开放区间：该侧在原始数据中无边界，已裁剪到窗口端点。 */
+  openStart: boolean;
+  openEnd: boolean;
 }
 
 function clamp(value: number, lower: number, upper: number): number {
@@ -79,6 +82,8 @@ export function numericMarkers(
       startYear: clippedStart,
       endYear: clippedEnd,
       isRange: info.kind === "range",
+      openStart: info.kind === "range" && info.startYear === null,
+      openEnd: info.kind === "range" && info.endYear === null,
     });
   }
   return markers;

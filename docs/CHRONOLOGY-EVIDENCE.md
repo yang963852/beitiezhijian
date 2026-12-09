@@ -104,8 +104,9 @@ cd frontend && npm run lint && npm run format:check && npm test && npm run build
 ### 改动
 
 - `frontend/src/pages/CataloguePage.tsx`：重建为服务端排序/分页的二维列表。
-  - 去掉固定 `limit: 500` 与组内按 ID 重排；请求 `page`/`limit=100`，
-    第 501 条通过翻页可达。
+  - 去掉无条件固定的 `limit: 500` 与组内按 ID 重排；默认列表请求
+    `page`/`limit=100`，第 501 条通过翻页可达。`year` 定位窗口为单页
+    上限 500（保证目标作品尽量落在本页），不是全站固定值。
   - 按服务端顺序分组；每个朝代内先显示数值年代作品，再显示
     「年代待考 / 仅朝代」子组（不把 dynasty/unknown 放到虚构年份）。
   - 复用 `WorkCard`（T45），移除仅凭 `surviving_object_count` 标「石」的逻辑。
@@ -153,7 +154,7 @@ npm run lint && npm run format:check && npm test && npm run build
 
 | T51 条款 | 证据 |
 | --- | --- |
-| 去掉 limit 500、服务端排序 | 测试断言 `page=1&limit=100`、请求不含 `limit=500`；分组不重排 |
+| 去掉 limit 500、服务端排序 | 默认列表测试断言 `page=1&limit=100`；year 窗口单页上限 500 已在证据中说明；分组不重排 |
 | 复用 WorkCard | 页面只渲染 WorkCard；测试检查中性统计 |
 | 移除 surviving 标「石」 | 测试断言无「石 / 存世原石」 |
 | 保留待考分组 | 「年代待考 / 仅朝代」子组测试 |
@@ -523,3 +524,59 @@ npm run lint && npm run format:check && npm test && npm run build
 - 标签/区间条显式 `renderOrder`（条 1、标签 2），透明网格不写深度。
 - 每次进入三维创建新的 React.lazy 类型，避免 lazy 永久缓存失败的 promise；
   浏览器 ESM 层仍可能缓存失败，用户可刷新页面（已在注释中说明）。
+
+## 第二轮独立审计修正（T50–T56）
+
+独立审计在 T50–T56 提交后确认了以下问题，已修复并补测试；其余为需维护者
+裁定的契约/真机事项，未擅自改冻结设计。
+
+### 已修复
+
+- **T50**：非对象 `composition_date` 归一为 `{}`（不再 500）；`era`/`raw`/
+  `certainty` 增加 JSON string 守卫；`era` trim 覆盖 Unicode 空白；
+  年份先转 double precision，与前端 float 语义一致。详见 T50 审查修正节。
+- **T51**：空态统一为 `t.noWorks` + 当前条件回显（不再有年份专属文案）；
+  越界页显示“这一页没有结果 / 回到第一页”；朝代计数改为“本页 N 件”；
+  移除会抹掉键盘焦点轮廓的 `focus:outline-none`。
+- **T52**：作品详情链接追加 `#work-<id>`；编年页优先按 hash 聚焦该作品，
+  找不到才退回年份区间；该作品链接文案对约年使用“约 {year} 年”，不丢精度。
+  range 仍按朝代定位（区间不是确年），这是保留的保守决策。
+- **T54**：近距并列时标签优先于区间条；单边开放区间在窗口边界留 0.12
+  世界单位缺口；标签因碰撞隐藏时区间条仍保留，跨度入口不消失。
+- **T55**：点击三维标签前先把 `#work-<id>` 写回编年条目（replace），
+  从详情返回时可按 hash 重新聚焦同一作品；切回二维保留年份/朝代窗口。
+- **T56**：resize 检测 `devicePixelRatio` 变化并重新 setPixelRatio；
+  页面重新可见时继续未完成的入口探测，已完成则不自动重跑；
+  最终三维 chunk 539,830 B / gzip -9 135,615 B。
+
+### 命令与结果
+
+```bash
+cd frontend && source ~/.nvm/nvm.sh && nvm use 24
+npm run lint && npm run format:check && npm test && npm run build
+# lint/format 通过；39 个测试文件、328 项通过；build 通过
+
+cd backend && DATABASE_URL='postgresql+psycopg://test:test@127.0.0.1:1/test' \
+  .venv/bin/python -m pytest -q -rs
+# 89 passed, 42 skipped
+
+backend/.venv/bin/python /tmp/verify_t50_pg.py
+# 0 failure（V1–V28 + 501 条分页）
+```
+
+### 仍需维护者裁定 / 未验证
+
+- **T10 文字**：`year` “仅定位、不进查询键”与 T15 的窗口换算存在字面冲突；
+  实现不发送 raw year，但派生的 year_start/year_end 进入请求与查询键。
+  建议近期在 T10 §3.2/§8.5 补勘误；未改冻结设计文档。
+- **T15 历史歧义**：`sort=id` 的次序、raw 的 trim、400 文案、`date_kind=dynasty`
+  与 `dynasty` 参数同名不同义；本次未擅自改契约。
+- **T51**：搜索框仍与 WorksPage 重复（T11 SearchBox 未抽取）；`date_kind`
+  没有 URL 参数（T10 未定义），待考组仍按排序在列表内呈现。
+- **T54**：固定分辨率图集（64 device px 槽、30px 字体）未按 DPR 重排；
+  `selectedWorkId` 只通过 `#work-<id>` 在返回时恢复，没有三维内持续高亮。
+- **T56**：真机 30 FPS、GPU 内存、纹理上传、触摸滚动、0 帧挂起超时仍未验证；
+  24 FPS 只是降级阈值，不等于 30 FPS 验收通过。相邻窗口预取在 3 Mbps 下的
+  成本未测。
+- **T50**：真实语料分布与 T15 §10.1/§11.7 交叉检查仍需导入生产型语料后执行；
+  pgserver 合成向量不等于真实碑帖年代结论。

@@ -133,9 +133,11 @@ export const enStrings: Strings = {
   chronologyClearYear: "Show all years",
   chronologyPendingLabel: "Date uncertain / dynasty only",
   chronologyTotal: (total) => `${total} works`,
-  chronologyEmptyWindow: "No works are recorded in this year window.",
   chronologySearch: "Search chronology",
+  chronologyFilterYear: (year) => `Year: ${year}`,
+  chronologyPageCount: (count) => `${count} on this page`,
   chronologyViewYear: (year) => `Locate ${year} in chronology`,
+  chronologyViewApproximateYear: (year) => `View c. ${year} in chronology`,
   chronologyViewDynasty: "View this dynasty in chronology",
   chronologyYearNotOnPage: (year) =>
     `No work for ${year} on this page; page through or show all years.`,

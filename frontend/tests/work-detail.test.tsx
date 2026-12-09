@@ -191,8 +191,8 @@ describe("WorkDetailPage", () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();
 
-    const link = await screen.findByRole("link", { name: "在编年中定位 185 年" });
-    expect(link).toHaveAttribute("href", "/chronology?year=185");
+    const link = await screen.findByRole("link", { name: "在编年中查看约 185 年" });
+    expect(link).toHaveAttribute("href", "/chronology?year=185#work-w1");
   });
 
   it("uses dynasty positioning for a BCE or range date instead of a fake year", async () => {
@@ -205,7 +205,7 @@ describe("WorkDetailPage", () => {
 
     expect(await screen.findByRole("link", { name: "在编年中查看该朝代" })).toHaveAttribute(
       "href",
-      "/chronology?dynasty=eastern-han"
+      "/chronology?dynasty=eastern-han#work-w1"
     );
     unmount();
 
@@ -217,7 +217,7 @@ describe("WorkDetailPage", () => {
     renderPage();
     expect(await screen.findByRole("link", { name: "在编年中查看该朝代" })).toHaveAttribute(
       "href",
-      "/chronology?dynasty=eastern-han"
+      "/chronology?dynasty=eastern-han#work-w1"
     );
   });
 

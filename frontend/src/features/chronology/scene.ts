@@ -74,6 +74,7 @@ export class TimelineScene {
   private texture: CanvasTexture | null = null;
   private disposed = false;
   private rotationY = 0;
+  private pixelRatio = 1;
 
   constructor(options: TimelineSceneOptions) {
     this.container = options.container;
@@ -92,7 +93,8 @@ export class TimelineScene {
     });
     const ratio =
       options.devicePixelRatio ?? (typeof window !== "undefined" ? window.devicePixelRatio : 1);
-    this.renderer.setPixelRatio(Math.min(ratio || 1, MAX_PIXEL_RATIO));
+    this.pixelRatio = Math.min(ratio || 1, MAX_PIXEL_RATIO);
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
@@ -172,6 +174,14 @@ export class TimelineScene {
 
   resize(width: number, height: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
+    // 显示器/缩放变化时更新 DPR，仍不超过 2（T19 §8.1）。
+    const ratio =
+      typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 1;
+    const nextPixelRatio = Math.min(ratio || 1, MAX_PIXEL_RATIO);
+    if (nextPixelRatio !== this.pixelRatio) {
+      this.pixelRatio = nextPixelRatio;
+      this.renderer.setPixelRatio(nextPixelRatio);
+    }
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     // 窄屏时后退相机，保证圆柱（含未来标签余量）不被横向裁切。

@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
 import { prefetchWorks, useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -36,7 +36,7 @@ import { numericMarkers, type TimelineWindow } from "../features/chronology/time
 import { supportsWebgl2 } from "../features/chronology/webgl-support";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
 
 const PAGE_LIMIT = 100;
 
@@ -97,6 +97,7 @@ export function CataloguePage() {
   const { t, locale } = useLocale();
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
 
@@ -259,11 +260,20 @@ export function CataloguePage() {
     return result;
   }, [items, dynasties]);
 
-  // T52：等数据就绪后定位到目标年份；区间作品按区间相交命中。
+  // T52：优先按作品 ID（#work-<id>）定位；没有该片段时退回年份相交。
+  const hashWorkId = useMemo(() => {
+    const match = /^#work-(.+)$/.exec(location.hash);
+    return match ? decodeURIComponent(match[1]) : null;
+  }, [location.hash]);
+
   const focusMatch = useMemo(() => {
+    if (hashWorkId) {
+      const byHash = items.find((work) => work.id === hashWorkId);
+      if (byHash) return byHash;
+    }
     if (year === undefined) return null;
     return items.find((work) => workContainsYear(work, year)) ?? null;
-  }, [items, year]);
+  }, [items, year, hashWorkId]);
 
   const focusElementRef = useRef<HTMLLIElement | null>(null);
   const focusedKeyRef = useRef<string | null>(null);
@@ -287,9 +297,31 @@ export function CataloguePage() {
     element.focus({ preventScroll: true });
   }, [focusMatch, focusKey, view]);
 
+  // T10 §9.2：空态回显当前生效条件，不做年份专属文案。
+  const activeFilterDetail = [
+    year !== undefined ? t.chronologyFilterYear(year) : null,
+    dynasty
+      ? t.filterChip(
+          t.dynastyLabel,
+          selectedDynasty ? (locale === "zh" ? selectedDynasty.zh : selectedDynasty.en) : dynasty
+        )
+      : null,
+    q ? t.filterChip(t.searchWorks, q) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   function goToPage(next: number) {
     const target = Math.min(Math.max(next, 1), totalPages);
     set({ page: target <= 1 ? undefined : target }, { history: "push" });
+  }
+
+  // T52/T55：三维标签点击前把作品片段写回编年条目（replace），
+  // 从详情返回时可重新聚焦同一作品。
+  function openWork(workId: string) {
+    const hash = `#work-${encodeURIComponent(workId)}`;
+    navigate(`/chronology${location.search}${hash}`, { replace: true });
+    navigate(`/works/${workId}`);
   }
 
   if (dynastiesQuery.isError) {
@@ -447,7 +479,7 @@ export function CataloguePage() {
                       locale={locale}
                       theme={theme}
                       label={t.chronology3DLabel}
-                      onSelectWork={(workId) => navigate(`/works/${workId}`)}
+                      onSelectWork={openWork}
                       onFailure={(error) => {
                         setTimelineError(error.message || String(error));
                         setView("list");
@@ -496,8 +528,17 @@ export function CataloguePage() {
         <>
           {worksQuery.isLoading && <Loading />}
 
-          {worksQuery.data && items.length === 0 && (
-            <Empty label={year !== undefined ? t.chronologyEmptyWindow : t.noWorks} />
+          {worksQuery.data && items.length === 0 && page > 1 && total > 0 && (
+            <div role="status" className="py-3">
+              <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+              <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
+                {t.backToFirstPage}
+              </Button>
+            </div>
+          )}
+
+          {worksQuery.data && items.length === 0 && !(page > 1 && total > 0) && (
+            <Empty label={t.noWorks} detail={activeFilterDetail || undefined} />
           )}
 
           {groups.length > 0 && (
@@ -530,7 +571,7 @@ export function CataloguePage() {
                     <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
                       {locale === "zh" ? entry.zh : entry.en}
                       <span className="ml-2 align-middle text-xs font-kai text-ink-4">
-                        {works.length + pending.length} {t.dynastyCountLabel}
+                        {t.chronologyPageCount(works.length + pending.length)}
                       </span>
                     </h2>
 
@@ -541,12 +582,13 @@ export function CataloguePage() {
                           return (
                             <li
                               key={work.id}
+                              id={`work-${work.id}`}
                               ref={isFocus ? focusElementRef : undefined}
                               tabIndex={isFocus ? -1 : undefined}
                               aria-current={isFocus ? "location" : undefined}
                               className={
                                 isFocus
-                                  ? "scroll-mt-24 rounded-sm bg-accent-wash/60 focus:outline-none"
+                                  ? "scroll-mt-24 rounded-sm bg-accent-wash/60"
                                   : "scroll-mt-24"
                               }
                             >
@@ -564,7 +606,7 @@ export function CataloguePage() {
                         </h3>
                         <ol className="list-none p-0 m-0">
                           {pending.map((work) => (
-                            <li key={work.id}>
+                            <li key={work.id} id={`work-${work.id}`}>
                               <WorkCard work={work} locale={locale} showDate />
                             </li>
                           ))}

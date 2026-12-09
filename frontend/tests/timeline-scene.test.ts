@@ -101,6 +101,11 @@ function makeContainer(width = 800, height = 600) {
 }
 
 function makeScene(container = makeContainer()) {
+  // 模拟高 DPR 显示器：构造器与 resize 读取同一值，避免测试注入与全局分叉。
+  Object.defineProperty(window, "devicePixelRatio", {
+    configurable: true,
+    value: 3,
+  });
   return new TimelineScene({
     container,
     window: { startYear: 700, endYear: 800 },
@@ -115,6 +120,10 @@ function makeScene(container = makeContainer()) {
 beforeEach(() => {
   rendererState.instances.length = 0;
   document.body.innerHTML = "";
+  Object.defineProperty(window, "devicePixelRatio", {
+    configurable: true,
+    value: 1,
+  });
 });
 
 describe("TimelineScene", () => {
@@ -187,6 +196,18 @@ describe("TimelineScene", () => {
     const sizesBefore = renderer.calls.sizes.length;
     scene.resize(0, 512);
     expect(renderer.calls.sizes.length).toBe(sizesBefore);
+
+    // 显示器缩放变化时更新 DPR，仍不超过 2。
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 1.5,
+    });
+    scene.resize(800, 600);
+    expect(renderer.calls.ratios.at(-1)).toBe(1.5);
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 1,
+    });
 
     scene.dispose();
   });

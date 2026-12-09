@@ -74,25 +74,27 @@ export interface ChronologyLocation {
  * - 不把区间端点或朝代起止年伪装成“确年”。
  */
 export function chronologyLocation(work: {
+  id?: string;
   chronology?: ChronologyBlock | null;
   composition_date?: Record<string, unknown> | null;
   dynasty_id?: string | null;
 }): ChronologyLocation | null {
   const info = workChronology(work);
+  const hash = work.id ? `#work-${encodeURIComponent(work.id)}` : "";
   if (
     (info.kind === "certain" || info.kind === "approximate") &&
     info.anchorYear !== null &&
     info.anchorYear > 0
   ) {
     return {
-      to: `/chronology?year=${info.anchorYear}`,
+      to: `/chronology?year=${info.anchorYear}${hash}`,
       kind: "year",
       year: info.anchorYear,
     };
   }
   if (work.dynasty_id) {
     return {
-      to: `/chronology?dynasty=${encodeURIComponent(work.dynasty_id)}`,
+      to: `/chronology?dynasty=${encodeURIComponent(work.dynasty_id)}${hash}`,
       kind: "dynasty",
       year: null,
     };

@@ -213,7 +213,22 @@ describe("CataloguePage", () => {
     vi.stubGlobal("fetch", mockApi([], 0));
     renderPage(["/chronology?year=5000"]);
 
-    expect(await screen.findByText("该年代窗口暂无收录作品。")).toBeInTheDocument();
+    expect(await screen.findByText("没有符合条件的作品。")).toBeInTheDocument();
+    expect(screen.getByText("年份：5000")).toBeInTheDocument();
+  });
+
+  it("shows the paged-out state and returns to the first page", async () => {
+    const fetchMock = mockApi([], 250);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/chronology?page=99"]);
+
+    expect(await screen.findByText("这一页没有结果。")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "回到第一页" }));
+
+    await waitFor(() => {
+      expect(param("page")).toBeNull();
+      expect(workCalls(fetchMock).at(-1) ?? "").toContain("page=1");
+    });
   });
 
   it("waits for data and focuses the work whose interval contains the year", async () => {
@@ -244,6 +259,36 @@ describe("CataloguePage", () => {
     expect(focused).toHaveAttribute("aria-current", "location");
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
     expect(screen.getByText("同年作品").closest("li")).not.toHaveAttribute("aria-current");
+
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("focuses the work id from the URL hash before the year fallback", async () => {
+    const rangeWork = work(
+      "tang-range",
+      "tang",
+      "区间作品",
+      { kind: "range", start_year: 700, end_year: 750 },
+      { certainty: "range", range_start: 700, range_end: 750 }
+    );
+    const pointWork = work("tang-point", "tang", "同年作品", {
+      kind: "certain",
+      start_year: 740,
+      end_year: 740,
+    });
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.stubGlobal("fetch", mockApi([rangeWork, pointWork], 2));
+
+    renderPage(["/chronology?year=740#work-tang-point"]);
+
+    const focused = (await screen.findByText("同年作品")).closest("li");
+    expect(focused).not.toBeNull();
+    await waitFor(() => expect(focused).toHaveFocus());
+    expect(focused).toHaveAttribute("aria-current", "location");
+    expect(screen.getByText("区间作品").closest("li")).not.toHaveAttribute("aria-current");
 
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });

@@ -20,6 +20,8 @@ function marker(workId: string, overrides: Partial<ChronologyMarker> = {}): Chro
     startYear: 750,
     endYear: 750,
     isRange: false,
+    openStart: false,
+    openEnd: false,
     ...overrides,
   };
 }

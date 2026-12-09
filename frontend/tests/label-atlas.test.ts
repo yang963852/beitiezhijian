@@ -28,6 +28,8 @@ function marker(
     startYear: 700,
     endYear: 700,
     isRange: false,
+    openStart: false,
+    openEnd: false,
     ...overrides,
   };
 }

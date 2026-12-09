@@ -173,6 +173,29 @@ describe("Timeline3D lifecycle", () => {
     expect(countByType(documentRemove, "visibilitychange")).toBe(10);
   });
 
+  it("pauses the probe while hidden and restarts an unfinished probe when visible", async () => {
+    const view = renderTimeline();
+    await waitFor(() => expect(rendererState.instances.length).toBe(1));
+    expect(pendingRaf.size).toBe(1);
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pendingRaf.size).toBe(0);
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pendingRaf.size).toBe(1);
+
+    view.unmount();
+    expect(pendingRaf.size).toBe(0);
+  });
+
   it("falls back on webglcontextlost and prevents default exactly once", async () => {
     const onFailure = vi.fn();
     const view = renderTimeline({ onFailure });

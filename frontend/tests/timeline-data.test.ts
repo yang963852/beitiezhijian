@@ -62,10 +62,28 @@ describe("numericMarkers", () => {
     );
 
     expect(markers.map((marker) => marker.workId)).toEqual(["a", "b", "f"]);
-    expect(markers[0]).toMatchObject({ startYear: 750, endYear: 750, isRange: false });
+    expect(markers[0]).toMatchObject({
+      startYear: 750,
+      endYear: 750,
+      isRange: false,
+      openStart: false,
+      openEnd: false,
+    });
     // 区间跨度被裁剪到窗口，但保留 range 语义。
-    expect(markers[1]).toMatchObject({ startYear: 700, endYear: 720, isRange: true });
-    expect(markers[2]).toMatchObject({ startYear: 780, endYear: 800, isRange: true });
+    expect(markers[1]).toMatchObject({
+      startYear: 700,
+      endYear: 720,
+      isRange: true,
+      openStart: false,
+      openEnd: false,
+    });
+    expect(markers[2]).toMatchObject({
+      startYear: 780,
+      endYear: 800,
+      isRange: true,
+      openStart: false,
+      openEnd: true,
+    });
     expect(markers.map((marker) => marker.title)).toEqual(["确年", "区间", "开放区间"]);
   });
 

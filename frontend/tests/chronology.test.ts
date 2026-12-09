@@ -91,11 +91,12 @@ describe("workChronology", () => {
   it("links exact and approximate years to the chronology page", () => {
     expect(
       chronologyLocation({
+        id: "jiuchenggong",
         chronology: { kind: "certain", start_year: 779, end_year: 779 },
         dynasty_id: "tang",
       })
     ).toEqual({
-      to: "/chronology?year=779",
+      to: "/chronology?year=779#work-jiuchenggong",
       kind: "year",
       year: 779,
     });

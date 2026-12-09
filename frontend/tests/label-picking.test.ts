@@ -17,7 +17,7 @@ import {
   type Object3D,
 } from "three";
 import { planLabelAtlas } from "../src/features/chronology/label-atlas";
-import { buildLabelQuads } from "../src/features/chronology/label-geometry";
+import { buildBarQuads, buildLabelQuads } from "../src/features/chronology/label-geometry";
 import { layoutLabels } from "../src/features/chronology/label-layout";
 import { resolveTimelinePick, TimelineLabels } from "../src/features/chronology/labels";
 import { FALLBACK_TIMELINE_THEME } from "../src/features/chronology/theme";
@@ -34,6 +34,8 @@ function marker(workId: string, overrides: Partial<ChronologyMarker> = {}): Chro
     startYear: 750,
     endYear: 750,
     isRange: false,
+    openStart: false,
+    openEnd: false,
     ...overrides,
   };
 }
@@ -159,6 +161,17 @@ describe("resolveTimelinePick", () => {
         []
       )
     ).toBe("w-a");
+    // 标签与区间条同距：标签优先，即使条的目标 ID 字典序更小。
+    expect(
+      resolveTimelinePick(
+        [hit(labelMesh, 1, 0), hit(barMesh, 1, 0)],
+        labelMesh,
+        barMesh,
+        cylinder,
+        ["w-label"],
+        ["w-bar"]
+      )
+    ).toBe("w-label");
   });
 });
 
@@ -190,6 +203,57 @@ describe("buildLabelQuads", () => {
     expect(normal[0] * center[0] + normal[1] * center[1] + normal[2] * center[2]).toBeGreaterThan(
       0
     );
+  });
+});
+
+describe("buildBarQuads", () => {
+  it("leaves a gap at an open boundary", () => {
+    const slots = planLabelAtlas(
+      [
+        marker("open", {
+          kind: "range",
+          isRange: true,
+          startYear: 700,
+          endYear: 750,
+          openStart: true,
+        }),
+      ],
+      { measureText: measure }
+    ).slots;
+    const [placement] = layoutLabels(slots, { startYear: 700, endYear: 800 });
+    const quads = buildBarQuads([placement], 1.62);
+
+    // BL 的 y 从 -3 抬到 -2.88；TL 仍在条端点 0。
+    expect(quads.positions[1]).toBeCloseTo(-2.88);
+    expect(quads.positions[10]).toBeCloseTo(0);
+    expect(quads.pickTable).toEqual(["open", "open"]);
+  });
+
+  it("keeps a range bar pickable when its label is collision-hidden", () => {
+    const slots = planLabelAtlas(
+      [
+        marker("range", {
+          kind: "range",
+          isRange: true,
+          startYear: 700,
+          endYear: 750,
+        }),
+      ],
+      { measureText: measure }
+    ).slots;
+    const placement = {
+      slot: slots[0],
+      workId: "range",
+      angle: 0,
+      y: 0,
+      frontness: 1,
+      visible: false,
+      hiddenReason: "collision" as const,
+      barStartY: -3,
+      barEndY: 0,
+    };
+    const quads = buildBarQuads([placement], 1.62);
+    expect(quads.pickTable).toEqual(["range", "range"]);
   });
 });
 

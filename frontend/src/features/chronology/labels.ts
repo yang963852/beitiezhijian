@@ -110,20 +110,25 @@ export function resolveTimelinePick(
   if (nearest.object === cylinderMesh) return null;
 
   const tied = sorted.filter((hit) => Math.abs(hit.distance - nearest.distance) <= 1e-4);
-  const candidates: string[] = [];
+  const candidates: Array<{ workId: string; kind: 0 | 1 }> = [];
   for (const hit of tied) {
     const face = hit.faceIndex ?? -1;
     if (face < 0) continue;
     if (hit.object === labelMesh) {
       const workId = labelPick[face];
-      if (workId) candidates.push(workId);
+      if (workId) candidates.push({ workId, kind: 0 });
     } else if (hit.object === barMesh) {
       const workId = barPick[face];
-      if (workId) candidates.push(workId);
+      if (workId) candidates.push({ workId, kind: 1 });
     }
   }
   if (candidates.length === 0) return null;
-  return candidates.sort()[0];
+  // 近距并列时标签优先于区间条，再按 workId 码元序保证确定。
+  candidates.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind - b.kind;
+    return a.workId < b.workId ? -1 : a.workId > b.workId ? 1 : 0;
+  });
+  return candidates[0].workId;
 }
 
 export class TimelineLabels {
