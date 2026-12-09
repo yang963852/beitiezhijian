@@ -25,6 +25,7 @@ export type PlaceSummary = Schema["PlaceSummary"]; // 地点摘要
 export type RegionOptions = Schema["RegionOptions"]; // 省市选项
 export type WorkSummary = Schema["WorkSummary"]; // 作品摘要
 export type WorkDetail = Schema["WorkDetail"]; // 作品详情
+export type ChronologyBlock = Schema["ChronologyBlock"]; // 派生年代投影（T15 §4）
 export type WorkPage = Schema["WorkPage"]; // 作品分页信封（带 page 参数时）
 export type ObjectSummary = Schema["ObjectSummary"]; // 实物摘要
 export type ObjectDetail = Schema["ObjectDetail"]; // 实物详情

@@ -136,6 +136,19 @@ class PlaceSummary(Omittable):
 
 
 # ================================================================ 作品
+class ChronologyBlock(BaseModel):
+    """作品创作年代的规范化投影（T15 §4.1）。
+
+    由 composition_date 派生，不是数据库列；composition_date 仍是唯一
+    事实源。certain/approximate 时 start_year == end_year；range 的
+    start_year/end_year 可为 null 表示该侧无界；dynasty/unknown 两者均为 null。
+    """
+
+    kind: Literal["certain", "approximate", "range", "dynasty", "unknown"] = "unknown"
+    start_year: Optional[int] = None
+    end_year: Optional[int] = None
+
+
 class WorkSummary(Omittable):
     """作品摘要（列表项）：含实物统计与馆藏地点集合。
 
@@ -152,6 +165,7 @@ class WorkSummary(Omittable):
     dynasty_id: str
     dynasty_qualifier: Optional[str] = None
     composition_date: dict
+    chronology: ChronologyBlock = ChronologyBlock()
     script: Optional[str] = None
     object_count: int = 0
     surviving_object_count: int = 0

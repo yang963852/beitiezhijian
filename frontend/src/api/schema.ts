@@ -53,12 +53,15 @@ export interface paths {
     };
     /**
      * List Works
-     * @description 作品检索：朝代、碑/帖、书家、现藏地点、关键词，可选分页。
+     * @description 作品检索：朝代、碑/帖、书家、现藏地点、关键词、年代，可选分页。
      *
      *     - 不传 page：返回裸数组，既有调用方零改动；
      *     - 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。
      *     - 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因
      *       多角色署名或多件实物而重复。
+     *     - year_start/year_end 是 T15 §5 的年份窗口（闭区间，全有或全无）；
+     *       date_kind 精确筛选五个派生类型。dynasty/unknown 没有数值锚点，
+     *       不参与任何年份窗口，只能通过 date_kind 或朝代浏览访问。
      *     - 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。
      */
     get: operations["list_works_api_works_get"];
@@ -318,6 +321,26 @@ export interface components {
       note_zh?: string | null;
       /** Note En */
       note_en?: string | null;
+    };
+    /**
+     * ChronologyBlock
+     * @description 作品创作年代的规范化投影（T15 §4.1）。
+     *
+     *     由 composition_date 派生，不是数据库列；composition_date 仍是唯一
+     *     事实源。certain/approximate 时 start_year == end_year；range 的
+     *     start_year/end_year 可为 null 表示该侧无界；dynasty/unknown 两者均为 null。
+     */
+    ChronologyBlock: {
+      /**
+       * Kind
+       * @default unknown
+       * @enum {string}
+       */
+      kind: "certain" | "approximate" | "range" | "dynasty" | "unknown";
+      /** Start Year */
+      start_year?: number | null;
+      /** End Year */
+      end_year?: number | null;
     };
     /**
      * Claim
@@ -790,6 +813,12 @@ export interface components {
       composition_date: {
         [key: string]: unknown;
       };
+      /**
+       * @default {
+       *       "kind": "unknown"
+       *     }
+       */
+      chronology: components["schemas"]["ChronologyBlock"];
       /** Script */
       script?: string | null;
       /**
@@ -898,6 +927,12 @@ export interface components {
       composition_date: {
         [key: string]: unknown;
       };
+      /**
+       * @default {
+       *       "kind": "unknown"
+       *     }
+       */
+      chronology: components["schemas"]["ChronologyBlock"];
       /** Script */
       script?: string | null;
       /**
@@ -975,6 +1010,9 @@ export interface operations {
         person?: string | null;
         place?: string | null;
         q?: string | null;
+        year_start?: number | null;
+        year_end?: number | null;
+        date_kind?: ("certain" | "approximate" | "range" | "dynasty" | "unknown") | null;
         page?: number | null;
         limit?: number;
         sort?: string | null;

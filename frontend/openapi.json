@@ -52,7 +52,7 @@
     "/api/works": {
       "get": {
         "summary": "List Works",
-        "description": "作品检索：朝代、碑/帖、书家、现藏地点、关键词，可选分页。\n\n- 不传 page：返回裸数组，既有调用方零改动；\n- 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。\n- 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因\n  多角色署名或多件实物而重复。\n- 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。",
+        "description": "作品检索：朝代、碑/帖、书家、现藏地点、关键词、年代，可选分页。\n\n- 不传 page：返回裸数组，既有调用方零改动；\n- 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。\n- 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因\n  多角色署名或多件实物而重复。\n- year_start/year_end 是 T15 §5 的年份窗口（闭区间，全有或全无）；\n  date_kind 精确筛选五个派生类型。dynasty/unknown 没有数值锚点，\n  不参与任何年份窗口，只能通过 date_kind 或朝代浏览访问。\n- 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。",
         "operationId": "list_works_api_works_get",
         "parameters": [
           {
@@ -134,6 +134,55 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "year_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Start"
+            }
+          },
+          {
+            "name": "year_end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year End"
+            }
+          },
+          {
+            "name": "date_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["certain", "approximate", "range", "dynasty", "unknown"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date Kind"
             }
           },
           {
@@ -895,6 +944,41 @@
         "required": ["role", "name_zh", "certainty"],
         "title": "Attribution",
         "description": "署名归属响应模型。"
+      },
+      "ChronologyBlock": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["certain", "approximate", "range", "dynasty", "unknown"],
+            "title": "Kind",
+            "default": "unknown"
+          },
+          "start_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          }
+        },
+        "type": "object",
+        "title": "ChronologyBlock",
+        "description": "作品创作年代的规范化投影（T15 §4.1）。\n\n由 composition_date 派生，不是数据库列；composition_date 仍是唯一\n事实源。certain/approximate 时 start_year == end_year；range 的\nstart_year/end_year 可为 null 表示该侧无界；dynasty/unknown 两者均为 null。"
       },
       "Claim": {
         "properties": {
@@ -2095,6 +2179,12 @@
             "type": "object",
             "title": "Composition Date"
           },
+          "chronology": {
+            "$ref": "#/components/schemas/ChronologyBlock",
+            "default": {
+              "kind": "unknown"
+            }
+          },
           "script": {
             "anyOf": [
               {
@@ -2327,6 +2417,12 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Composition Date"
+          },
+          "chronology": {
+            "$ref": "#/components/schemas/ChronologyBlock",
+            "default": {
+              "kind": "unknown"
+            }
           },
           "script": {
             "anyOf": [

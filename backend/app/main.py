@@ -16,13 +16,25 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
+from typing import Literal, Optional, Sequence
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import and_, case, cast, exists, func, Integer, Numeric, or_, select
+from sqlalchemy import (
+    and_,
+    case,
+    cast,
+    exists,
+    func,
+    Integer,
+    not_,
+    Numeric,
+    or_,
+    select,
+)
 from sqlalchemy.orm import Session
 
+from .chronology import ChronologyKind, derive_chronology, SAFE_YEAR_LIMIT
 from .config import settings
 from .db import get_session
 from .models import (
@@ -44,6 +56,9 @@ from .schemas import (
 )
 from .schemas import (
     Claim as ClaimSchema,
+)
+from .schemas import (
+    ChronologyBlock,
 )
 from .schemas import (
     Dynasty as DynastySchema,
@@ -262,6 +277,11 @@ def _work_summaries(session: Session, works: Sequence[Work]) -> list[WorkSummary
     out: list[WorkSummary] = []
     for work in work_list:
         summary = WorkSummary.model_validate(work)
+        # T15 §4.1：chronology 是 composition_date 的派生只读投影，
+        # 不是数据库列；原始 composition_date 原样保留。
+        summary.chronology = ChronologyBlock(
+            **derive_chronology(work.composition_date)._asdict()
+        )
         entry = stats.get(work.id)
         if entry is not None:
             summary.object_count = entry.object_count
@@ -280,6 +300,7 @@ def _work_detail(session: Session, work: Work) -> WorkDetail:
     """构建作品详情：包含署名归属、考证主张、文献来源。"""
     summary = _work_summary(session, work)
     detail = WorkDetail.model_validate(work)
+    detail.chronology = summary.chronology
     detail.object_count = summary.object_count
     detail.surviving_object_count = summary.surviving_object_count
     detail.collections = summary.collections
@@ -404,7 +425,7 @@ def _search_filter(column_zh, column_en, q: str):
 
 # JavaScript 安全整数范围：与前端 dates.ts 的有效年份判定对齐，
 # 同时避免 Numeric → INTEGER 溢出导致排序查询 500。
-_SAFE_YEAR_LIMIT = 9_007_199_254_740_991
+_SAFE_YEAR_LIMIT = SAFE_YEAR_LIMIT
 
 
 def _json_numeric_expression(key: str):
@@ -430,21 +451,29 @@ def _json_numeric_expression(key: str):
     return case((valid, numeric_value), else_=None)
 
 
-def _work_order(sort: Optional[str]):
-    """作品稳定排序（T15 §6.1/Q5，细化 T13 §9.4）。
+@dataclass(frozen=True)
+class _ChronologySql:
+    """T15 §3.1 判定在 SQL 中的唯一实现点。
 
-    朝代 → 类型等级（数值组 0 / 仅朝代 1 / 待考 2）→ 数值锚点或 raw
-    码点 → Work.id。certain/approximate 用 year；range 用 start_year，
-    缺失时用 end_year；倒置区间不修补，回退到朝代/待考。raw 使用
-    COLLATE "C" 的 Unicode 码点序，缺失按空串。sort=id 保留旧的
-    「朝代 → ID」次序。
+    排序、date_kind 筛选与年份窗口共用同一组表达式，避免三处各写一套
+    判定而漂移；响应 chronology 由 app.chronology.derive_chronology
+    （Python 纯函数）派生，T50 用同一组契约向量验证两侧。
     """
-    if sort == "id":
-        return (Dynasty.sort_order, Work.id)
 
+    certainty: object
+    era: object
+    year_value: object
+    start_value: object
+    end_value: object
+    point_valid: object
+    range_valid: object
+    numeric_valid: object
+    numeric_anchor: object
+
+
+def _chronology_sql() -> _ChronologySql:
     certainty = Work.composition_date["certainty"].as_string()
     era = Work.composition_date["era"].as_string()
-    raw_text = Work.composition_date["raw"].as_string()
 
     year_value = _json_numeric_expression("year")
     start_value = _json_numeric_expression("range_start")
@@ -467,22 +496,115 @@ def _work_order(sort: Optional[str]):
         ),
         else_=None,
     )
+    return _ChronologySql(
+        certainty=certainty,
+        era=era,
+        year_value=year_value,
+        start_value=start_value,
+        end_value=end_value,
+        point_valid=point_valid,
+        range_valid=range_valid,
+        numeric_valid=numeric_valid,
+        numeric_anchor=numeric_anchor,
+    )
+
+
+def _chronology_kind_condition(kind: ChronologyKind):
+    """date_kind 的精确筛选（T15 §5.1 / Q4），与派生 kind 一一对应。
+
+    numeric_valid 在 certainty 缺失时可能是 SQL NULL；用 IS NOT TRUE 而不是
+    NOT，确保 NULL 也归入无数值锚点的 dynasty/unknown。
+    """
+    chrono = _chronology_sql()
+    if kind == "certain":
+        return and_(chrono.certainty == "certain", chrono.year_value.is_not(None))
+    if kind == "approximate":
+        return and_(chrono.certainty == "approximate", chrono.year_value.is_not(None))
+    if kind == "range":
+        return and_(chrono.certainty == "range", chrono.range_valid)
+    era_present = and_(chrono.era.is_not(None), func.btrim(chrono.era) != "")
+    if kind == "dynasty":
+        return and_(chrono.numeric_valid.is_not(True), era_present)
+    # unknown：没有数值锚点，且 era 为空/缺失。
+    return and_(chrono.numeric_valid.is_not(True), not_(era_present))
+
+
+def _chronology_window_condition(year_start: int, year_end: int):
+    """年份窗口的区间相交条件（T15 §5.2），闭区间、不夹紧。
+
+    certain/approximate 是点区间；range 按存在的边界形成闭区间或开放
+    区间；dynasty/unknown 没有数值锚点，天然不命中。
+    """
+    chrono = _chronology_sql()
+    has_anchor = or_(
+        chrono.point_valid, and_(chrono.certainty == "range", chrono.range_valid)
+    )
+    lower = case(
+        (chrono.point_valid, chrono.year_value),
+        (and_(chrono.certainty == "range", chrono.range_valid), chrono.start_value),
+        else_=None,
+    )
+    upper = case(
+        (chrono.point_valid, chrono.year_value),
+        (and_(chrono.certainty == "range", chrono.range_valid), chrono.end_value),
+        else_=None,
+    )
+    return and_(
+        has_anchor,
+        or_(lower.is_(None), lower <= year_end),
+        or_(upper.is_(None), upper >= year_start),
+    )
+
+
+def _validate_year_window(
+    year_start: Optional[int], year_end: Optional[int]
+) -> tuple[int, int] | None:
+    """T15 §5.1：窗口端点全有或全无、整数、起止不倒置。"""
+    if (year_start is None) != (year_end is None):
+        raise HTTPException(
+            status_code=400,
+            detail="year_start and year_end must be provided together",
+        )
+    if year_start is None or year_end is None:
+        return None
+    if year_start > year_end:
+        raise HTTPException(
+            status_code=400,
+            detail="year_start must be <= year_end",
+        )
+    return year_start, year_end
+
+
+def _work_order(sort: Optional[str]):
+    """作品稳定排序（T15 §6.1/Q5，细化 T13 §9.4）。
+
+    朝代 → 类型等级（数值组 0 / 仅朝代 1 / 待考 2）→ 数值锚点或 raw
+    码点 → Work.id。certain/approximate 用 year；range 用 start_year，
+    缺失时用 end_year；倒置区间不修补，回退到朝代/待考。raw 使用
+    COLLATE "C" 的 Unicode 码点序，缺失按空串。sort=id 保留旧的
+    「朝代 → ID」次序。
+    """
+    if sort == "id":
+        return (Dynasty.sort_order, Work.id)
+
+    chrono = _chronology_sql()
     rank = case(
-        (numeric_valid, 0),
+        (chrono.numeric_valid, 0),
         # 与前端 dates.ts 的非空判定一致：仅空白字符的 era 视为缺失。
-        (and_(era.is_not(None), func.btrim(era) != ""), 1),
+        (and_(chrono.era.is_not(None), func.btrim(chrono.era) != ""), 1),
         else_=2,
     )
     # raw 只在非数值组参与排序；数值组同锚点时由 Work.id 决定次序。
     # 前端展示会 trim raw，排序也按 trim 后的码点序，缺失按空串。
+    raw_text = Work.composition_date["raw"].as_string()
     raw_fallback = case(
-        (numeric_valid, None),
+        (chrono.numeric_valid, None),
         else_=func.coalesce(func.btrim(raw_text), "").collate("C"),
     )
     return (
         Dynasty.sort_order,
         rank,
-        numeric_anchor.asc().nulls_last(),
+        chrono.numeric_anchor.asc().nulls_last(),
         raw_fallback.asc().nulls_last(),
         Work.id,
     )
@@ -540,17 +662,23 @@ def list_works(
     person: Optional[str] = None,
     place: Optional[str] = None,
     q: Optional[str] = None,
+    year_start: Optional[int] = None,
+    year_end: Optional[int] = None,
+    date_kind: Optional[ChronologyKind] = None,
     page: Optional[int] = Query(None, ge=1),
     limit: int = Query(100, ge=1, le=500),
     sort: Optional[str] = Query(None, pattern="^id$"),
     session: Session = Depends(get_session),
 ):
-    """作品检索：朝代、碑/帖、书家、现藏地点、关键词，可选分页。
+    """作品检索：朝代、碑/帖、书家、现藏地点、关键词、年代，可选分页。
 
     - 不传 page：返回裸数组，既有调用方零改动；
     - 传 page：返回 {items,total,page,limit} 信封（T13 §4.1）。
     - 全部条件按 AND 组合；person/place 用 EXISTS 子查询，作品不因
       多角色署名或多件实物而重复。
+    - year_start/year_end 是 T15 §5 的年份窗口（闭区间，全有或全无）；
+      date_kind 精确筛选五个派生类型。dynasty/unknown 没有数值锚点，
+      不参与任何年份窗口，只能通过 date_kind 或朝代浏览访问。
     - 先按稳定排序在数据库分页，再批量构建摘要（避免全量统计后截断）。
     """
     conditions = []
@@ -564,6 +692,11 @@ def list_works(
         conditions.append(_work_place_condition(place))
     if q:
         conditions.append(_search_filter(Work.title_zh, Work.title_en, q))
+    window = _validate_year_window(year_start, year_end)
+    if window is not None:
+        conditions.append(_chronology_window_condition(*window))
+    if date_kind is not None:
+        conditions.append(_chronology_kind_condition(date_kind))
 
     total: int | None = None
     if page is not None:

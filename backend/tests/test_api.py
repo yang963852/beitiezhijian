@@ -512,3 +512,111 @@ def test_works_page_overflow_returns_empty_items():
     body = client.get("/api/works", params={"page": 9999, "limit": 50}).json()
     assert body["total"] == total
     assert body["items"] == []
+
+
+# ── T50：年代窗口与 date_kind（需已导入语料；否则本模块整体跳过） ──────
+
+
+def _all_works_for_chronology() -> list[dict]:
+    total = _works_total()
+    if total > 500:
+        pytest.skip("corpus exceeds the single-request limit; window comparison needs all works")
+    return client.get("/api/works", params={"limit": 500}).json()
+
+
+def test_works_window_hits_each_numeric_anchor():
+    works = _all_works_for_chronology()
+    checked = 0
+    for work in works:
+        chronology = work["chronology"]
+        if chronology["kind"] in ("certain", "approximate"):
+            year = chronology["start_year"]
+            body = client.get(
+                "/api/works",
+                params={"year_start": year, "year_end": year, "limit": 500},
+            ).json()
+            assert any(item["id"] == work["id"] for item in body)
+            checked += 1
+        elif chronology["kind"] == "range":
+            start = chronology["start_year"]
+            end = chronology["end_year"]
+            # 单年窗口在区间内（取任一端点）必须命中。
+            anchor = start if start is not None else end
+            body = client.get(
+                "/api/works",
+                params={"year_start": anchor, "year_end": anchor, "limit": 500},
+            ).json()
+            assert any(item["id"] == work["id"] for item in body)
+            checked += 1
+        if checked >= 25:
+            break
+    if checked == 0:
+        pytest.skip("corpus has no numeric chronology anchors")
+
+
+def test_works_window_never_returns_dynasty_or_unknown():
+    works = _all_works_for_chronology()
+    pending = {
+        work["id"]
+        for work in works
+        if work["chronology"]["kind"] in ("dynasty", "unknown")
+    }
+    if not pending:
+        pytest.skip("corpus has no dynasty/unknown chronology")
+    body = client.get(
+        "/api/works",
+        params={"year_start": -10000, "year_end": 10000, "limit": 500},
+    ).json()
+    returned = {item["id"] for item in body}
+    assert pending.isdisjoint(returned)
+
+
+def test_works_date_kind_matches_chronology_projection():
+    works = _all_works_for_chronology()
+    for kind in ("certain", "approximate", "range", "dynasty", "unknown"):
+        expected = {
+            work["id"] for work in works if work["chronology"]["kind"] == kind
+        }
+        body = client.get(
+            "/api/works", params={"date_kind": kind, "limit": 500}
+        ).json()
+        assert {item["id"] for item in body} == expected
+
+
+def test_works_range_appears_once_per_intersecting_window():
+    works = _all_works_for_chronology()
+    ranged = next(
+        (
+            work
+            for work in works
+            if work["chronology"]["kind"] == "range"
+            and work["chronology"]["start_year"] is not None
+            and work["chronology"]["end_year"] is not None
+            and work["chronology"]["start_year"] < work["chronology"]["end_year"]
+        ),
+        None,
+    )
+    if ranged is None:
+        pytest.skip("corpus has no two-sided range chronology")
+    start = ranged["chronology"]["start_year"]
+    end = ranged["chronology"]["end_year"]
+    midpoint = (start + end) // 2
+    for year_start, year_end in ((start, midpoint), (midpoint + 1, end)):
+        body = client.get(
+            "/api/works",
+            params={"year_start": year_start, "year_end": year_end, "limit": 500},
+        ).json()
+        hits = [item["id"] for item in body if item["id"] == ranged["id"]]
+        assert hits == [ranged["id"]]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"year_start": 1},
+        {"year_end": 1},
+        {"year_start": 2, "year_end": 1},
+    ],
+)
+def test_works_window_invalid_combinations_return_400(params):
+    assert client.get("/api/works", params=params).status_code == 400
