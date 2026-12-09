@@ -333,7 +333,8 @@ location /api/ { proxy_pass http://127.0.0.1:8000; }
 ### 1. 候选版本与 main 对比
 
 - 候选提交：`1b274560`（T71），分支 `dev/wsl`。
-- 对比目标：`origin/main` = `3c46fec4`（已 fetch，未合并/未变基）。
+- 对比目标：`origin/main` = `3c46fec4`（已 fetch，未合并/未变基）；本节为合并前审查快照。
+- 合并后：PR #5 已合并到 `main`，合并提交 `51ef776c`。
 - 差异：**106 个提交，169 个文件，+33,811 / −1,424**。
 - 变更范围：`frontend/` 120 文件、`backend/` 20 文件、`docs/` 26 文件、根目录 README/AGENTS/`.gitignore` 等。
 - 未发现 `node_modules/`、`dist/`、`.venv/`、`.private/`、日志、备份或临时探针进入提交；T68 的 7 张验收截图位于 `docs/evidence/t68/`，属有意证据。
@@ -403,9 +404,11 @@ T68 浏览器证据（headless Chromium 131）与 T69 资源证据在对应提�
 
 ### 6. PR 与发布
 
-- **未创建 PR**：本环境无 `gh`，本任务未推送、未合并、未部署。
-- 建议维护者：推送 `dev/wsl`，以 `main` 为目标创建 PR；PR 描述可直接引用本文件与 `docs/I18N-EVIDENCE.md`。PR 标题建议：`T66–T72 质量与交付验收 | Quality and delivery acceptance`。
-- 合并与发布由维护者决定；在真实语料、地图/三维和目标硬件未验收前，不应宣称生产就绪。
+- PR：[#5 T66–T72 质量与交付验收 | Quality and delivery acceptance](https://github.com/yang963852/beitiezhijian/pull/5)
+- 状态：**MERGED**；合并时间 2026-12-09；合并提交 `51ef776c99111c39c7bd98f71e7ed8ad65fd9c83`。
+- 合并前 head：`f9dc46fb`；合并方式 merge commit；`dev/wsl` 分支保留，未删除。
+- 本记录由后续 docs-only 提交补写；PR 描述与任务索引均已指向同一证据。
+- 代码已合并到 `main`，但**未部署生产**；真实语料、地图/三维和目标硬件未验收前，不应宣称生产就绪。
 
 ### 7. 风险与回滚
 
