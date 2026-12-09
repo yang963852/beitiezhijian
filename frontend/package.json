@@ -23,6 +23,7 @@
     "@tanstack/router-plugin": "^1.170.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
     "react-router-dom": "^7.6.3",
     "three": "0.187.0"
   },

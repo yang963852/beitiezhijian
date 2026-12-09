@@ -170,10 +170,9 @@ export const enStrings: Strings = {
   searchNotes: "Search notes",
   notesTotal: (total) => `${total} notes`,
   noNotes: "No published notes yet.",
-  noteDetailUnavailable: "This note is not published yet.",
-  underConstructionTitle: "Under construction",
-  underConstructionHint:
-    "Content is being prepared. In the meantime, browse places, chronology and calligraphers.",
+  noteNoBody: "No body text.",
+  noteMissingEn: "English translation unavailable",
+  noteMissingZh: "Chinese text unavailable",
   personsTitle: "Calligraphers",
   personsHint: "Browse the calligraphers of every era; open a stele from their works.",
   peopleCountLabel: "calligraphers",

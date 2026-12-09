@@ -245,6 +245,126 @@ body {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 
+/* ── 笔记 Markdown 正文（T65）：可读性优先，窄屏不得横向溢出 ───────── */
+.note-markdown {
+  max-width: 72ch;
+  color: var(--color-ink-2);
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.note-markdown > :first-child {
+  margin-top: 0;
+}
+
+.note-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.note-markdown h1,
+.note-markdown h2,
+.note-markdown h3,
+.note-markdown h4 {
+  margin: 1.4em 0 0.6em;
+  color: var(--color-ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.note-markdown h1 {
+  font-size: 1.35rem;
+}
+
+.note-markdown h2 {
+  font-size: 1.2rem;
+}
+
+.note-markdown h3 {
+  font-size: 1.05rem;
+}
+
+.note-markdown h4 {
+  font-size: 1rem;
+}
+
+.note-markdown p {
+  margin: 0.85em 0;
+}
+
+.note-markdown a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.note-markdown ul,
+.note-markdown ol {
+  margin: 0.85em 0;
+  padding-inline-start: 1.5em;
+}
+
+.note-markdown li + li {
+  margin-top: 0.3em;
+}
+
+.note-markdown blockquote {
+  margin: 1em 0;
+  padding: 0.2em 0 0.2em 1em;
+  border-inline-start: 2px solid var(--color-line);
+  color: var(--color-ink-3);
+}
+
+.note-markdown code {
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: var(--color-surface-sunken);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.note-markdown pre {
+  margin: 1em 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.note-markdown pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.note-markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1em 0;
+  border-radius: 4px;
+}
+
+.note-markdown hr {
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.note-markdown__blocked-image {
+  color: var(--color-ink-4);
+  font-style: italic;
+}
+
+.note-markdown__fallback {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-ink-2);
+  font-family: inherit;
+}
+
 /* ── 细滚动条 ────────────────────────────────────────────────────────── */
 .results-list::-webkit-scrollbar,
 .pane-detail::-webkit-scrollbar,

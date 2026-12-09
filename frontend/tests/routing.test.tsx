@@ -35,6 +35,9 @@ function emptyApi() {
     if (url.includes("/api/people/")) {
       return Promise.resolve(jsonResponse({ detail: "not found" }, 404));
     }
+    if (url.includes("/api/notes/")) {
+      return Promise.resolve(jsonResponse({ detail: "note not found" }, 404));
+    }
     if (url.includes("/api/notes")) {
       return Promise.resolve(jsonResponse({ items: [], total: 0, page: 1, limit: 20 }));
     }
@@ -204,11 +207,11 @@ describe("notes column", () => {
     expect(mapLinks.some((link) => link.getAttribute("href") === "/")).toBe(true);
   });
 
-  it("shows an unavailable state for /notes/:noteId", async () => {
+  it("renders the entity 404 for a missing or unpublished /notes/:noteId", async () => {
     vi.stubGlobal("fetch", emptyApi());
     renderAt(["/notes/n1"]);
 
-    expect(await screen.findByText("这篇笔记尚未开放。")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "未找到该记录" })).toBeInTheDocument();
     const noteLinks = screen.getAllByRole("link", { name: "笔记" });
     expect(noteLinks.some((link) => link.getAttribute("href") === "/notes")).toBe(true);
   });

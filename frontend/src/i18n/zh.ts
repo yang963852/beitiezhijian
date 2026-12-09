@@ -164,9 +164,9 @@ export interface Strings {
   searchNotes: string;
   notesTotal: (total: number) => string;
   noNotes: string;
-  noteDetailUnavailable: string;
-  underConstructionTitle: string;
-  underConstructionHint: string;
+  noteNoBody: string;
+  noteMissingEn: string;
+  noteMissingZh: string;
   personsTitle: string;
   personsHint: string;
   peopleCountLabel: string;
@@ -351,9 +351,9 @@ export const zhStrings: Strings = {
   searchNotes: "搜索笔记",
   notesTotal: (total) => `共 ${total} 篇`,
   noNotes: "暂无公开笔记。",
-  noteDetailUnavailable: "这篇笔记尚未开放。",
-  underConstructionTitle: "栏目建设中",
-  underConstructionHint: "内容正在整理，稍后开放；可先浏览访碑、编年与书家。",
+  noteNoBody: "暂无正文。",
+  noteMissingEn: "暂无英文译文",
+  noteMissingZh: "暂无中文正文",
   personsTitle: "书家",
   personsHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
   peopleCountLabel: "位书家",
