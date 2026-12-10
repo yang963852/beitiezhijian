@@ -81,7 +81,7 @@ pip install -r requirements-dev.txt   # 运行依赖 + pytest/httpx
 python -m pytest -q -rs
 ```
 
-`requirements.txt` 只含运行依赖；`requirements-lock.txt` 是开发环境的精确版本（Windows、Python 3.13，由 `pip freeze` 生成），需要逐包一致时安装它。
+`requirements.txt` 只含运行依赖；`requirements-lock.txt` 是开发环境的精确版本（Windows、Python 3.13，由 `pip freeze` 生成），需要逐包一致时安装它。生产服务器使用 `backend/requirements-prod-lock.txt`（Linux、Python 3.12，仅运行依赖）。
 
 > 后端 `tests/test_api.py` 需要已迁移且有数据的隔离数据库；空库时整组跳过。**跳过不等于通过**。仓库不包含真实语料；可在空测试库执行 `python tests/fixtures/seed_synthetic.py` 写入合成回归数据（仅用于验证代码路径，不是真实碑帖内容），再运行测试。
 
@@ -93,6 +93,17 @@ npm run gen:api -- http://127.0.0.1:8000/openapi.json
 ```
 
 生成后运行 `npm run format:check` 与 `npm run build`；`backend/tests/test_openapi_snapshot.py` 会检查应用规范与快照是否漂移。
+
+## 部署到服务器（内测）
+
+生产环境由 Nginx 托管 `frontend/dist` 静态站点，并把 `/api` 反向代理到 Uvicorn（`127.0.0.1:8000`）。FastAPI 的 `FRONTEND_DIST` 一体化挂载没有 SPA 深链接回退，不能用于生产托管。
+
+完整步骤见 [`docs/DEPLOY.md`](docs/DEPLOY.md)，可直接使用的配置在 `deploy/nginx/beitiezhijian.conf` 与 `deploy/systemd/beitiezhijian.service`，后端运行依赖的 Linux/Python 3.12 精确版本见 [`backend/requirements-prod-lock.txt`](backend/requirements-prod-lock.txt)。要点：
+
+- 前端用 Node.js 24 构建后上传 `frontend/dist`，Nginx 用 `try_files` 回退到 `index.html`。
+- 数据库分两个角色：迁移用 owner，运行用只读账号；先执行 `alembic upgrade head`，再启动服务。
+- systemd 以 2 个 worker 运行 Uvicorn；`API_DOCS_ENABLED=false`，不要设置 `FRONTEND_DIST`。
+- 健康检查必须解析 `/api/health` 的 `database == "ok"`，HTTP 200 不代表数据库可用。
 
 ## 环境变量
 
@@ -119,7 +130,8 @@ backend/
   app/              # FastAPI 应用、模型、schema、配置
   migrations/       # Alembic 迁移
   tests/            # pytest 与合成种子夹具
-docs/               # 设计、任务清单与验收证据
+deploy/             # Nginx 与 systemd 部署配置
+docs/               # 设计、任务清单、部署手册与验收证据
 ```
 
 ## 地图与三维回退
@@ -143,6 +155,8 @@ docs/               # 设计、任务清单与验收证据
 
 - `AGENTS.md` / `AGENTS.en.md`：Agent 行动指南与权限边界
 - `docs/ENGINEERING.md` / `docs/ENGINEERING.en.md`：工程思想参考
+- `docs/DEPLOY.md`：内测服务器部署手册（Nginx、systemd、数据库角色、备份与回滚）
+- `docs/CONTENT-RENDERING.md`：Markdown 内容渲染与移动端溢出的实现说明
 - `docs/FRONTEND-TASKS.md`：前端任务清单、验收标准与完成证据
 - `docs/RUN-BASELINE.md`：WSL 运行基线与环境限制
 - `docs/DELIVERY-EVIDENCE.md`：T67–T72 质量与交付证据

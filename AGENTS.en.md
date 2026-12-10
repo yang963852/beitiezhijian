@@ -135,5 +135,6 @@ The goal is to help users discover real stele survivals and learn about them —
 - **README.en.md / README.md:** the project manual (English / Chinese) — introduction, features, architecture, tech stack, how to run.
 - **AGENTS.en.md / AGENTS.md:** the agent action guide (English / Chinese) — positioning, engineering principles, workflow, permission boundaries.
 - **docs/ENGINEERING.en.md / docs/ENGINEERING.md:** the engineering-principles reference (English / Chinese) — the full text of *Software Engineering Core Ideas*, for project decisions.
+- **docs/DEPLOY.md:** internal-test server deployment runbook — Nginx, systemd, read-only database role, backup/restore, and rollback (Chinese).
 
 > These documents follow the single-source-of-truth principle: interface definitions, configuration files, and test code are authoritative; prose is guidance only. Rules that can be checked automatically should be enforced by tools — ESLint, TypeScript, OpenAPI — not by words.

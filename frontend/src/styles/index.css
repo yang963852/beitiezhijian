@@ -382,7 +382,9 @@ figcaption {
 .note-markdown h1,
 .note-markdown h2,
 .note-markdown h3,
-.note-markdown h4 {
+.note-markdown h4,
+.note-markdown h5,
+.note-markdown h6 {
   margin: 1.4em 0 0.6em;
   color: var(--color-ink);
   font-weight: 600;
@@ -491,6 +493,12 @@ figcaption {
   overflow-wrap: anywhere;
   color: var(--color-ink-2);
   font-family: inherit;
+}
+
+/* 长正文的次要语言版本：颜色降一级，不与主语言争夺注意力。 */
+.markdown-prose--muted,
+.markdown-prose--muted :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-ink-3);
 }
 
 /* ── 细滚动条 ────────────────────────────────────────────────────────── */

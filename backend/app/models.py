@@ -19,6 +19,11 @@
 
 5. 枚举类字段使用 CHECK 约束而非 PostgreSQL ENUM 类型：
    CHECK 约束更易演进（添加新值只需 ALTER TABLE，无需 CREATE TYPE）。
+
+6. 各实体的 ``id`` 已是主键，唯一性由主键保证，模型不再额外声明
+   ``UniqueConstraint("id")``。初始迁移里确实写了该约束，但 PostgreSQL
+   会将其并入主键（等同忽略），实际 schema 只有主键；模型重复声明只会
+   让 alembic autogenerate 持续报出并不存在的差异。
 """
 
 from __future__ import annotations
@@ -67,7 +72,6 @@ class Base(DeclarativeBase):
 class Dynasty(Base):
     """朝代表：如"秦"、"汉"、"唐"等，按 sort_order 排序展示。"""
     __tablename__ = "dynasties"
-    __table_args__ = (UniqueConstraint("id"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)  # 朝代 ID，如 "eastern-han"
     zh: Mapped[str] = mapped_column(Text, nullable=False)           # 中文名，如 "东汉"
@@ -152,7 +156,6 @@ class Object(Base):
         Index("ix_objects_work_id", "work_id"),              # 按作品查询索引
         Index("ix_objects_collection_place", "collection_place_id"),  # 按馆藏地查询索引
         Index("ix_objects_collection_kind", "collection_kind"),
-        UniqueConstraint("id"),
     )
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)  # 如 "stele-cao-quan"
@@ -197,7 +200,6 @@ class Media(Base):
     __tablename__ = "media"
     # 按实物查图像是实物详情的固定路径，必须有索引（T73）。
     __table_args__ = (
-        UniqueConstraint("id"),
         Index("ix_media_object_id", "object_id"),
     )
 
@@ -322,7 +324,6 @@ class Source(Base):
     __tablename__ = "sources"
     __table_args__ = (
         CheckConstraint("kind IN ('web', 'book')", name="sources_kind_check"),
-        UniqueConstraint("id"),
     )
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)          # 如 "src-beilin-caoquan"

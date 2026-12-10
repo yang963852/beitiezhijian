@@ -28,6 +28,7 @@ import {
   Tag,
 } from "../components/ui";
 import { WorkCard } from "../components/WorkCard";
+import { MarkdownProse } from "../components/MarkdownProse";
 import { formatPersonLifeDates } from "../lib/dates";
 import { isSafeSourceUrl } from "../lib/url-safety";
 import {
@@ -207,23 +208,23 @@ export function PersonDetailPage() {
         <Section title={t.personBioLabel}>
           {(locale === "zh"
             ? [
-                { text: person.zh, lang: "zh-Hans" as const, className: "text-ink-2" },
-                { text: person.en, lang: "en" as const, className: "text-ink-3" },
+                { text: person.zh, lang: "zh-Hans" as const, muted: false },
+                { text: person.en, lang: "en" as const, muted: true },
               ]
             : [
-                { text: person.en, lang: "en" as const, className: "text-ink-2" },
-                { text: person.zh, lang: "zh-Hans" as const, className: "text-ink-3" },
+                { text: person.en, lang: "en" as const, muted: false },
+                { text: person.zh, lang: "zh-Hans" as const, muted: true },
               ]
           )
             .filter((entry) => entry.text)
             .map((entry) => (
-              <p
+              <MarkdownProse
                 key={entry.lang}
+                markdown={entry.text ?? ""}
                 lang={entry.lang}
-                className={`mt-2 max-w-[72ch] text-body leading-[1.75] ${entry.className}`}
-              >
-                {entry.text}
-              </p>
+                muted={entry.muted}
+                barePersonLinks
+              />
             ))}
         </Section>
       )}
@@ -294,7 +295,10 @@ export function PersonDetailPage() {
         <Section title={t.sourcesLabel}>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {sources.map((source) => (
-              <li key={source.id} className="text-ink-2 text-caption leading-[1.55]">
+              <li
+                key={source.id}
+                className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
+              >
                 <span className="text-ink">{source.title}</span>
                 {source.publisher && <span> · {source.publisher}</span>}
                 {source.locator && <span> · {source.locator}</span>}

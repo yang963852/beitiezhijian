@@ -188,6 +188,29 @@ describe("WorkDetailPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "作品背景" })).toBeInTheDocument();
   });
 
+  it("renders Markdown in background and guide without exposing raw syntax", async () => {
+    const markdownWork = {
+      ...work,
+      background_zh: "### 碑石背景\n\n#### 流传\n\n参看[相关作品](../works/w2.md#top)。",
+      // 导读是独立文档，只出现 #### 时也映射为 h3，不越过 Section 的 h2。
+      guide_zh: "#### 临习提示\n\n先读[颜真卿](../people/yan-zhenqing.md)。",
+    };
+    vi.stubGlobal("fetch", mockApi({ work: markdownWork }));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 3, name: "碑石背景" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 4, name: "流传" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "临习提示" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /相关作品/ })).toHaveAttribute("href", "/works/w2");
+    expect(screen.getByRole("link", { name: /颜真卿/ })).toHaveAttribute(
+      "href",
+      "/persons/yan-zhenqing"
+    );
+    // 渲染后不应再出现 Markdown 标题标记。
+    expect(screen.queryByText(/###/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/####/)).not.toBeInTheDocument();
+  });
+
   it("links an approximate year to the chronology window", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();

@@ -287,7 +287,10 @@ export function ObjectDetailPage() {
           <summary className="text-accent font-kai text-caption">{t.sourcesLabel}</summary>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {obj.sources.map((s) => (
-              <li key={s.id} className="text-ink-2 text-caption leading-[1.55]">
+              <li
+                key={s.id}
+                className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
+              >
                 <span className="text-ink">{s.title}</span>
                 {s.url &&
                   (isSafeSourceUrl(s.url) ? (

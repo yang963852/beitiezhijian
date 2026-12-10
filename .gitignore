@@ -16,6 +16,10 @@ backend/.vite/
 # 日志
 *.log
 
+# 数据库备份产物：生产备份在 /var/backups/beitiezhijian，仓库内仅作防呆
+backups/
+*.dump
+
 # 环境配置：只保留模板，真实凭据不进库
 .env
 .env.*
