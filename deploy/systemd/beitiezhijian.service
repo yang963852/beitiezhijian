@@ -1,0 +1,45 @@
+# 碑帖之间 — 后端 systemd 服务（内测）
+#
+# 安装：
+#   sudo cp deploy/systemd/beitiezhijian.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now beitiezhijian
+#
+# 前置条件：
+# - /srv/beitiezhijian/backend/.venv 已按 requirements-prod-lock.txt 安装；
+# - /srv/beitiezhijian/backend/.env 含 DATABASE_URL（只读角色）等配置，
+#   由 beitie 用户可读，建议 chmod 600；
+# - 应用只读，日志全部写 stdout/stderr，由 journald 收集。
+
+[Unit]
+Description=碑帖之间 FastAPI 后端（Uvicorn）
+Documentation=file:///srv/beitiezhijian/docs/DEPLOY.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=beitie
+Group=beitie
+WorkingDirectory=/srv/beitiezhijian/backend
+EnvironmentFile=/srv/beitiezhijian/backend/.env
+# 应用只读，不写 __pycache__；配合下面不开放可写路径，代码树保持只读。
+Environment=PYTHONDONTWRITEBYTECODE=1
+# 2 个 worker 对 4C4G 足够；每个 worker 连接池上限 5+10，合计最多 30 条连接。
+# 只监听回环地址，由 Nginx 同源反代，不直接暴露公网。
+ExecStart=/srv/beitiezhijian/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2
+
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=20s
+
+# 加固：不获取新权限、独立 /tmp 与设备节点、系统目录只读。
+# 应用只读且日志走 journald，因此不额外开放可写路径，代码树保持只读。
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -91,6 +91,12 @@ npm run gen:api -- http://127.0.0.1:8000/openapi.json
 
 After regeneration, run `npm run format:check` and `npm run build`. `backend/tests/test_openapi_snapshot.py` checks that the application spec and the committed snapshot have not drifted.
 
+## Deploying to a Server (Internal Test)
+
+Production is served by Nginx, which hosts the Vite `frontend/dist` build and reverse-proxies `/api` to Uvicorn on `127.0.0.1:8000`. FastAPI's `FRONTEND_DIST` mount does not provide SPA deep-link fallback and must not be used for production hosting.
+
+See [`docs/DEPLOY.md`](docs/DEPLOY.md) for the full runbook; ready-to-copy configurations are in `deploy/nginx/beitiezhijian.conf` and `deploy/systemd/beitiezhijian.service`. Exact Linux/Python 3.12 runtime versions are in [`backend/requirements-prod-lock.txt`](backend/requirements-prod-lock.txt). Migrations run under the database owner role while the API uses a `SELECT`-only role. Health checks must parse `database == "ok"` from `/api/health`; HTTP 200 alone does not mean the database is reachable.
+
 ## Environment Variables
 
 | Variable            | Location                      | Required | Purpose                                                                                               |
@@ -115,7 +121,8 @@ backend/
   app/              # FastAPI app, models, schemas, settings
   migrations/       # Alembic migrations
   tests/            # pytest and synthetic seed fixture
-docs/               # designs, task list, and acceptance evidence
+deploy/             # Nginx and systemd deployment configs
+docs/               # designs, task list, deployment runbook, and acceptance evidence
 ```
 
 ## Map and 3D Fallbacks
@@ -139,6 +146,8 @@ Per-task evidence and unverified items are recorded in `docs/DELIVERY-EVIDENCE.m
 
 - `AGENTS.md` / `AGENTS.en.md`: agent guidance and permission boundaries
 - `docs/ENGINEERING.md` / `docs/ENGINEERING.en.md`: engineering principles
+- `docs/DEPLOY.md`: internal-test server deployment runbook (Nginx, systemd, database roles, backup and rollback)
+- `docs/CONTENT-RENDERING.md`: Markdown content rendering and mobile overflow notes
 - `docs/FRONTEND-TASKS.md`: front-end task list, acceptance criteria, and evidence
 - `docs/RUN-BASELINE.md`: WSL run baseline and environment limits
 - `docs/DELIVERY-EVIDENCE.md`: T67–T72 quality and delivery evidence

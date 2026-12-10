@@ -135,5 +135,6 @@
 - **README.md / README.en.md**：项目说明书（中/英）——介绍、功能、架构、技术栈、运行方法。
 - **AGENTS.md / AGENTS.en.md**：Agent 行动指南（中/英）——定位、工程原则、工作流程、权限边界。
 - **docs/ENGINEERING.md / docs/ENGINEERING.en.md**：工程思想参考（中/英）——原《软件工程核心思想》全文，供项目决策时参考。
+- **docs/DEPLOY.md**：内测服务器部署手册——Nginx、systemd、数据库只读角色、备份恢复与回滚。
 
 > 上述文档应符合单一事实源原则：接口定义、配置文件和测试代码才是权威，文本说明仅供指导。对可自动验证的规则，应使用 ESLint、TypeScript、OpenAPI 等工具强制检查，而不是依赖文字约束。
