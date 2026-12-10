@@ -77,8 +77,11 @@ npm run build
 后端（`backend/`，已激活项目虚拟环境）：
 
 ```bash
+pip install -r requirements-dev.txt   # 运行依赖 + pytest/httpx
 python -m pytest -q -rs
 ```
+
+`requirements.txt` 只含运行依赖；`requirements-lock.txt` 是开发环境的精确版本（Windows、Python 3.13，由 `pip freeze` 生成），需要逐包一致时安装它。
 
 > 后端 `tests/test_api.py` 需要已迁移且有数据的隔离数据库；空库时整组跳过。**跳过不等于通过**。仓库不包含真实语料；可在空测试库执行 `python tests/fixtures/seed_synthetic.py` 写入合成回归数据（仅用于验证代码路径，不是真实碑帖内容），再运行测试。
 
@@ -98,6 +101,7 @@ npm run gen:api -- http://127.0.0.1:8000/openapi.json
 | `DATABASE_URL`      | `backend/.env` 或环境变量 | 是   | PostgreSQL 连接串，例如 `postgresql+psycopg://user:pass@127.0.0.1:5432/beitiezhijian` |
 | `FRONTEND_DIST`     | 后端环境变量              | 否   | 由 FastAPI 一体化托管前端 `dist` 时使用；生产通常由 Nginx 托管                        |
 | `VITE_TIANDITU_KEY` | `frontend/.env.local`     | 否   | 天地图浏览器 Key；缺失时地图降级为列表。Key 应绑定域名并限制配额                      |
+| `DB_*`、`CORS_ORIGINS`、`API_DOCS_ENABLED` | `backend/.env` 或环境变量 | 否 | 连接池与语句超时、允许跨域的来源、文档页开关；默认值与说明见 `backend/.env.example` |
 
 示例文件见 `backend/.env.example` 与 `frontend/.env.example`，均不含真实凭据。
 
