@@ -222,7 +222,8 @@ def test_object_detail_fills_event_and_claim_sources_with_one_query_each():
         execute_results=[
             _Rows(scalars_values=[_event("ev-1"), _event("ev-2")]),
             _Rows(rows=[("ev-1", src_1)]),  # event 来源
-            _Rows(scalars_values=[]),  # relationships
+            _Rows(scalars_values=[]),  # relationships（本实物指向其它实物）
+            _Rows(scalars_values=[]),  # incoming_relationships
             _Rows(scalars_values=[]),  # media
             _Rows(scalars_values=[_claim("cl-1"), _claim("cl-2")]),
             _Rows(rows=[("cl-2", src_2)]),  # claim 来源
@@ -238,10 +239,10 @@ def test_object_detail_fills_event_and_claim_sources_with_one_query_each():
     assert [source.id for source in detail.claims[0].sources] == []
     assert [source.id for source in detail.claims[1].sources] == ["src-2"]
     event_sources_sql = _sql(session.statements[1])
-    claim_sources_sql = _sql(session.statements[5])
+    claim_sources_sql = _sql(session.statements[6])
     assert "source_refs.entity_type = 'event'" in event_sources_sql
     assert "source_refs.entity_type = 'claim'" in claim_sources_sql
-    assert len(session.statements) == 7
+    assert len(session.statements) == 8
     assert not session.execute_results, "every prepared result must be consumed"
 
 
@@ -250,6 +251,7 @@ def test_object_detail_skips_source_queries_without_events_or_claims():
         execute_results=[
             _Rows(scalars_values=[]),  # events
             _Rows(scalars_values=[]),  # relationships
+            _Rows(scalars_values=[]),  # incoming_relationships
             _Rows(scalars_values=[]),  # media
             _Rows(scalars_values=[]),  # claims
             _Rows(scalars_values=[]),  # 实物自身来源
@@ -260,7 +262,7 @@ def test_object_detail_skips_source_queries_without_events_or_claims():
 
     assert detail.provenance_events == []
     assert detail.claims == []
-    assert len(session.statements) == 5
+    assert len(session.statements) == 6
     assert not session.execute_results
 
 
@@ -271,6 +273,7 @@ def test_object_endpoint_returns_sources_on_events_and_claims(client_and_session
         _Rows(scalars_values=[_event("ev-1")]),
         _Rows(rows=[("ev-1", _source("src-1"))]),
         _Rows(scalars_values=[]),  # relationships
+        _Rows(scalars_values=[]),  # incoming_relationships
         _Rows(scalars_values=[]),  # media
         _Rows(scalars_values=[_claim("cl-1")]),
         _Rows(rows=[("cl-1", _source("src-2"))]),

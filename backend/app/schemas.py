@@ -111,9 +111,20 @@ class ProvenanceEvent(Omittable):
 
 # ================================================================ 实物关系
 class ObjectRelationship(Omittable):
-    """实物关系响应模型。"""
+    """实物关系响应模型（本实物指向其它实物）。"""
     type: str
     to_object_id: str
+    note_en: Optional[str] = None
+
+
+class IncomingObjectRelationship(Omittable):
+    """指向本实物的实物关系（T73）：from_object_id 是关系的另一端。
+
+    与 ObjectRelationship 的方向相反。拓本指向原石的关系（如 rubbing-of）
+    只挂在拓本一侧；原石一侧通过本模型看到“哪些实物指向自己”。
+    """
+    type: str
+    from_object_id: str
     note_en: Optional[str] = None
 
 
@@ -250,6 +261,8 @@ class ObjectDetail(ObjectSummary):
     collection_note_en: Optional[str] = None
     provenance_events: list[ProvenanceEvent] = []
     relationships: list[ObjectRelationship] = []
+    # 增量字段（T73）：其它实物指向本实物的关系；旧客户端可忽略。
+    incoming_relationships: list[IncomingObjectRelationship] = []
     media: list[Media] = []
     claims: list[Claim] = []
     review_state: str

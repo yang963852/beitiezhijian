@@ -1352,6 +1352,33 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "IncomingObjectRelationship": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "from_object_id": {
+            "type": "string",
+            "title": "From Object Id"
+          },
+          "note_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note En"
+          }
+        },
+        "type": "object",
+        "required": ["type", "from_object_id"],
+        "title": "IncomingObjectRelationship",
+        "description": "指向本实物的实物关系（T73）：from_object_id 是关系的另一端。\n\n与 ObjectRelationship 的方向相反。拓本指向原石的关系（如 rubbing-of）\n只挂在拓本一侧；原石一侧通过本模型看到“哪些实物指向自己”。"
+      },
       "LifeDateEstimate": {
         "properties": {
           "kind": {
@@ -1773,6 +1800,14 @@
             "title": "Relationships",
             "default": []
           },
+          "incoming_relationships": {
+            "items": {
+              "$ref": "#/components/schemas/IncomingObjectRelationship"
+            },
+            "type": "array",
+            "title": "Incoming Relationships",
+            "default": []
+          },
           "media": {
             "items": {
               "$ref": "#/components/schemas/Media"
@@ -1857,7 +1892,7 @@
         "type": "object",
         "required": ["type", "to_object_id"],
         "title": "ObjectRelationship",
-        "description": "实物关系响应模型。"
+        "description": "实物关系响应模型（本实物指向其它实物）。"
       },
       "ObjectSummary": {
         "properties": {

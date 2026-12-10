@@ -63,6 +63,7 @@ from .schemas import (
     Claim as ClaimSchema,
     ChronologyBlock,
     Dynasty as DynastySchema,
+    IncomingObjectRelationship as IncomingRelSchema,
     Media as MediaSchema,
     NoteDetail,
     NotePage,
@@ -414,6 +415,10 @@ def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
     detail.relationships = [
         RelSchema.model_validate(r) for r in _relationships(session, obj.id)
     ]
+    detail.incoming_relationships = [
+        IncomingRelSchema.model_validate(r)
+        for r in _incoming_relationships(session, obj.id)
+    ]
     detail.media = [MediaSchema.model_validate(m) for m in _media(session, obj.id)]
     claims = _claims(session, "object", obj.id)
     claim_sources = _sources_map(session, "claim", [claim.id for claim in claims])
@@ -455,6 +460,24 @@ def _relationships(session: Session, object_id: str) -> list[ObjectRelationship]
             select(ObjectRelationship)
             .where(ObjectRelationship.from_object_id == object_id)
             .order_by(ObjectRelationship.to_object_id)
+        )
+        .scalars()
+        .all()
+    )
+    return list(rows)
+
+
+def _incoming_relationships(session: Session, object_id: str) -> list[ObjectRelationship]:
+    """查询其它实物指向本实物的全部关系，按出发实物排序。
+
+    关系行只存一次（from → to）。拓本指向原石的 rubbing-of 关系挂在拓本
+    一侧；本查询让原石一侧也能看到指向自己的拓本。
+    """
+    rows = (
+        session.execute(
+            select(ObjectRelationship)
+            .where(ObjectRelationship.to_object_id == object_id)
+            .order_by(ObjectRelationship.from_object_id)
         )
         .scalars()
         .all()

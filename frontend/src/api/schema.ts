@@ -472,6 +472,21 @@ export interface components {
       detail?: components["schemas"]["ValidationError"][];
     };
     /**
+     * IncomingObjectRelationship
+     * @description 指向本实物的实物关系（T73）：from_object_id 是关系的另一端。
+     *
+     *     与 ObjectRelationship 的方向相反。拓本指向原石的关系（如 rubbing-of）
+     *     只挂在拓本一侧；原石一侧通过本模型看到“哪些实物指向自己”。
+     */
+    IncomingObjectRelationship: {
+      /** Type */
+      type: string;
+      /** From Object Id */
+      from_object_id: string;
+      /** Note En */
+      note_en?: string | null;
+    };
+    /**
      * LifeDateEstimate
      * @description 单侧生卒年估计（T58）。
      *
@@ -628,6 +643,11 @@ export interface components {
        */
       relationships: components["schemas"]["ObjectRelationship"][];
       /**
+       * Incoming Relationships
+       * @default []
+       */
+      incoming_relationships: components["schemas"]["IncomingObjectRelationship"][];
+      /**
        * Media
        * @default []
        */
@@ -657,7 +677,7 @@ export interface components {
     };
     /**
      * ObjectRelationship
-     * @description 实物关系响应模型。
+     * @description 实物关系响应模型（本实物指向其它实物）。
      */
     ObjectRelationship: {
       /** Type */
