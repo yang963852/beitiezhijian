@@ -4,6 +4,17 @@ Steles · Chronology · Calligraphers · Notes
 
 A personal knowledge-sharing platform for calligraphy learners, researchers, and enthusiasts. _Between Steles_ collects representative material survivals from Chinese history — engraved steles, canonical model-calligraphy albums, traced copies, ink rubbings, bamboo and wood slips, and bronze inscriptions — collectively "steles and works" (碑帖). It helps users discover steles near them or along their travels and learn their historical background, transmission stories, and the people connected with them. The project values authenticity: it does not aim at academic research, but at discovery, understanding, and sharing.
 
+## Repository Scope
+
+This repository contains only the project itself, sufficient to run and reproduce it:
+
+- front-end and back-end source, database migrations, tests, and synthetic test fixtures;
+- design/API documentation, the deployment manual, and generic Nginx/systemd configuration.
+
+It does **not** contain the real stele corpus, production database backups, server addresses or DNS records, credentials, or personal deployment/operations notes. The synthetic test data verifies code paths only; it is not real stele content.
+
+To determine whether the project runs, read only "Quick Start", "Verification", and "Deploying to a Server"; the remaining documents are design and development records, not runtime prerequisites. The project is in internal testing.
+
 ## Core Features
 
 The first release is organized around four main sections:
