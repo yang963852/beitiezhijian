@@ -261,6 +261,13 @@ describe("PersonDetailPage", () => {
     expect(screen.queryByText("编辑按语")).not.toBeInTheDocument();
   });
 
+  it("points to a sourced biography without parsing years out of its prose", async () => {
+    vi.stubGlobal("fetch", mockApi({ ...personDetail, life_dates: null, zh: "某年（1012）" }));
+    renderPage();
+    expect(await screen.findByText("生卒未单列，参见下方小传")).toBeInTheDocument();
+    expect(screen.queryByText("生 1012 年")).not.toBeInTheDocument();
+  });
+
   it("hides structured life dates when no person-level source exists", async () => {
     vi.stubGlobal("fetch", mockApi({ ...personDetail, sources: [] }));
     renderPage();

@@ -3,13 +3,15 @@
  * 所有样式通过 Tailwind 工具类 + 自定义令牌实现，保持原始设计系统的一致性。
  * 每个组件都标注了在原始 beitie-atlas 中对应的 CSS 类名，便于审查对照。
  *
- * 组件一览：Button / LinkButton / Tag / Badge / Mono / Muted / Pane /
- * Section / Fact / Loading / Empty / ErrorNotice / BackLink
+ * 组件一览：Button / LinkButton / Select / TextInput / Tag / Badge / Mono / Muted /
+ * Pane / Section / Fact / Loading / ListSkeleton / ArticleSkeleton / Empty /
+ * ErrorNotice / BackLink
  */
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useLocale } from "../i18n/use-locale";
+import { ChevronDownIcon } from "./icons";
 
 /* ── 按钮 ─────────────────────────────────────────────────────────────── */
 
@@ -26,7 +28,7 @@ export function Button({
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const base =
     "inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[34px] px-[15px] " +
-    "rounded-md border font-medium text-[13.5px] cursor-pointer " +
+    "rounded-md border font-medium text-label cursor-pointer " +
     "transition-all duration-150 ease-[cubic-bezier(0.22,0.61,0.24,1)] " +
     "active:translate-y-[0.5px] disabled:opacity-50 disabled:pointer-events-none";
   const variants = {
@@ -52,11 +54,54 @@ export function LinkButton({
 }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`block m-0 p-0 border-0 bg-none text-accent text-[13.5px] text-left cursor-pointer hover:underline hover:underline-offset-2 ${className}`}
+      className={`block m-0 p-0 border-0 bg-none text-accent text-label text-left cursor-pointer hover:underline hover:underline-offset-2 ${className}`}
       {...props}
     >
       {children}
     </button>
+  );
+}
+
+/* ── 表单控件 ─────────────────────────────────────────────────────────── */
+
+/**
+ * 选择框：去掉浏览器原生外观，统一边框、圆角与焦点光环，
+ * 箭头由 ChevronDownIcon 自绘，随主题变色。
+ */
+export function Select({
+  children,
+  className = "",
+  ...props
+}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className="relative inline-flex min-w-0">
+      <select
+        className={`focus-accent min-h-[44px] lg:min-h-[34px] w-full min-w-0 appearance-none rounded-md border border-line bg-surface pl-2.5 pr-8 font-zh text-body text-ink transition-colors disabled:opacity-50 ${className}`}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDownIcon className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.95em] text-ink-4" />
+    </span>
+  );
+}
+
+/**
+ * 文本输入：与 Select 同一套尺寸与圆角。
+ * sunken 用于面板内的搜索框（无边框、沉入底色），default 用于页面级筛选栏。
+ */
+export function TextInput({
+  variant = "default",
+  className = "",
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { variant?: "default" | "sunken" }) {
+  const surface =
+    variant === "sunken" ? "border-transparent bg-surface-sunken" : "border-line bg-surface";
+  return (
+    <input
+      className={`focus-accent min-h-[44px] lg:min-h-[34px] min-w-0 rounded-md border px-3 font-zh text-body text-ink transition-colors ${surface} ${className}`}
+      {...props}
+    />
   );
 }
 
@@ -79,7 +124,7 @@ export function Tag({
   };
   return (
     <span
-      className={`inline-block px-[7px] py-px border rounded-md text-[11.5px] whitespace-nowrap ${variants[variant]} ${className}`}
+      className={`inline-block px-[7px] py-px border rounded-md text-micro whitespace-nowrap ${variants[variant]} ${className}`}
     >
       {children}
     </span>
@@ -102,7 +147,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-block px-[9px] py-[2px] border rounded-full text-[11.5px] font-medium leading-[1.5] ${variants[variant]} ${className}`}
+      className={`inline-block px-[9px] py-[2px] border rounded-full text-micro font-medium leading-[1.5] ${variants[variant]} ${className}`}
     >
       {children}
     </span>
@@ -122,7 +167,7 @@ export function Mono({ children, className = "" }: { children: ReactNode; classN
 
 /** .muted — 次要文字 */
 export function Muted({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`m-0 text-ink-3 text-sm ${className}`}>{children}</p>;
+  return <p className={`m-0 text-ink-3 text-body ${className}`}>{children}</p>;
 }
 
 /* ── 卡片面板 ─────────────────────────────────────────────────────────── */
@@ -148,7 +193,7 @@ export function Pane({
         <div className="px-[18px] pt-[18px] pb-[12px]">
           <h2 className="m-0 text-base font-semibold tracking-[0.02em] text-ink">{title}</h2>
           {sub && (
-            <p className="mt-0.5 max-w-[72ch] text-ink-4 text-[12.5px] leading-[1.5]">{sub}</p>
+            <p className="mt-0.5 max-w-[72ch] text-ink-4 text-caption leading-[1.5]">{sub}</p>
           )}
         </div>
       )}
@@ -174,9 +219,11 @@ export function Section({
   return (
     <section className={`mt-[26px] pt-[18px] border-t border-line-soft ${className}`} {...props}>
       {title && (
-        <h2 className="m-0 text-xs font-semibold tracking-[0.08em] uppercase text-ink">{title}</h2>
+        <h2 className="m-0 text-caption font-semibold tracking-[0.08em] uppercase text-ink">
+          {title}
+        </h2>
       )}
-      {meta && <p className="mt-[5px] text-ink-4 text-xs leading-[1.5]">{meta}</p>}
+      {meta && <p className="mt-[5px] text-ink-4 text-caption leading-[1.5]">{meta}</p>}
       {children}
     </section>
   );
@@ -186,8 +233,8 @@ export function Section({
 export function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(5em,30%)_minmax(0,1fr)] gap-[1em] py-[0.55em] border-b border-line-soft min-w-0 last:border-b-0">
-      <dt className="m-0 text-ink-4 text-[11.5px] tracking-[0.02em]">{term}</dt>
-      <dd className="mt-[3px] text-ink text-[14.5px] leading-[1.5]">{children}</dd>
+      <dt className="m-0 text-ink-4 text-micro tracking-[0.02em]">{term}</dt>
+      <dd className="mt-[3px] text-ink text-body leading-[1.5]">{children}</dd>
     </div>
   );
 }
@@ -199,9 +246,60 @@ export function Fact({ term, children }: { term: string; children: ReactNode }) 
 export function Loading({ label }: { label?: string }) {
   const { t } = useLocale();
   return (
-    <p className="font-kai text-sm text-ink-3" role="status">
+    <p className="font-kai text-note text-ink-3" role="status">
       {label ?? t.loading}
     </p>
+  );
+}
+
+/** 骨架占位块：仅视觉，aria-hidden，由调用方的容器承担状态语义。 */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <span aria-hidden className={`skeleton block w-full ${className}`} />;
+}
+
+/**
+ * 列表加载占位：标题 + 元信息两行一组，行数可调。
+ * 读屏仍能听到「加载中…」，视觉上不再是一行孤零零的文字。
+ */
+export function ListSkeleton({ rows = 6 }: { rows?: number }) {
+  const { t } = useLocale();
+  return (
+    <div role="status" aria-live="polite" className="py-1">
+      <span className="sr-only">{t.loading}</span>
+      <div aria-hidden className="grid">
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="grid gap-1.5 border-b border-line-soft py-[0.7rem]">
+            <Skeleton className="h-[1.05rem] w-[56%]" />
+            <Skeleton className="h-[0.75rem] w-[30%]" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 详情页加载占位：徽章、标题、事实行与两段正文。 */
+export function ArticleSkeleton() {
+  const { t } = useLocale();
+  return (
+    <div role="status" aria-live="polite" className="max-w-[920px] mx-auto">
+      <span className="sr-only">{t.loading}</span>
+      <div aria-hidden className="grid gap-3">
+        <Skeleton className="h-[1.1rem] w-[4.5rem] rounded-full" />
+        <Skeleton className="h-[1.9rem] w-[62%]" />
+        <Skeleton className="h-[0.85rem] w-[38%]" />
+        <div className="mt-3 grid gap-2 border-t border-line-soft pt-4">
+          <Skeleton className="h-[0.85rem] w-[70%]" />
+          <Skeleton className="h-[0.85rem] w-[54%]" />
+          <Skeleton className="h-[0.85rem] w-[64%]" />
+        </div>
+        <div className="mt-4 grid gap-2">
+          <Skeleton className="h-[0.85rem] w-full" />
+          <Skeleton className="h-[0.85rem] w-[92%]" />
+          <Skeleton className="h-[0.85rem] w-[78%]" />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -210,13 +308,17 @@ export function Empty({ label, detail }: { label?: string; detail?: string }) {
   const { t } = useLocale();
   return (
     <div role="status">
-      <p className="mt-2 text-ink-4 text-[13px] leading-[1.6] font-kai">{label ?? t.empty}</p>
-      {detail && <p className="mt-1 text-ink-4 text-xs leading-[1.6] font-kai">{detail}</p>}
+      <p className="mt-2 text-ink-4 text-note leading-[1.6] font-kai">{label ?? t.empty}</p>
+      {detail && <p className="mt-1 text-ink-4 text-caption leading-[1.6] font-kai">{detail}</p>}
     </div>
   );
 }
 
-/** 错误提示 — .notice。重试按钮必须绑定 onRetry；无回调时不显示按钮。 */
+/**
+ * 错误提示 — .notice。重试按钮必须绑定 onRetry；无回调时不显示按钮。
+ * 文案分两层：前半句是给人看的结论，后半句原始信息降为次要样式，
+ * 既保留排错线索，又不把后端原文当成主标题。
+ */
 export function ErrorNotice({
   message,
   onRetry,
@@ -228,17 +330,17 @@ export function ErrorNotice({
 }) {
   const { t } = useLocale();
   return (
-    <div
-      className="rounded-sm bg-accent-wash p-3 border border-accent/20 text-ink text-sm"
-      role="alert"
-    >
-      <p>{t.loadError(message)}</p>
+    <div className="rounded-md bg-accent-wash p-3 border border-accent/20 text-ink" role="alert">
+      <p className="m-0 font-zh text-label leading-[1.6]">
+        {t.loadErrorTitle}
+        <span className="break-words font-mono text-caption text-ink-3">{message}</span>
+      </p>
       {onRetry && (
-        <p className="mt-1">
+        <p className="mt-1.5">
           <button
             type="button"
             onClick={onRetry}
-            className="font-kai text-accent-strong hover:underline"
+            className="font-kai text-label text-accent-strong hover:underline"
           >
             {retryLabel ?? t.retry}
           </button>
@@ -253,7 +355,7 @@ export function BackLink({ to, label }: { to: string; label?: string }) {
   const { t } = useLocale();
   return (
     <p className="mt-[36px]">
-      <Link to={to} className="font-sans text-[13px] text-accent hover:underline">
+      <Link to={to} className="font-sans text-note text-accent hover:underline">
         {label ?? t.backHome}
       </Link>
     </p>

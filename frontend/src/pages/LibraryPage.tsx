@@ -16,7 +16,7 @@ import { useLocale } from "../i18n/use-locale";
 import { PERSONS_PARAM_SPEC, useListParams, type PersonsParams } from "../lib/url-params";
 import { PersonCard } from "../components/PersonCard";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
+import { Button, Empty, ErrorNotice, ListSkeleton, Select, TextInput } from "../components/ui";
 
 const PAGE_LIMIT = 100;
 
@@ -97,12 +97,12 @@ export function LibraryPage() {
   return (
     <div className="max-w-[920px] mx-auto">
       <header className="px-1 mb-4">
-        <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
+        <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
           {t.personsTitle}
         </h1>
-        <p className="font-kai text-sm text-ink-3 mb-1">{t.personsHint}</p>
+        <p className="font-kai text-body text-ink-3 mb-1">{t.personsHint}</p>
         {data && (
-          <p className="font-kai text-xs text-ink-4 mt-0">
+          <p className="font-kai text-caption text-ink-4 mt-0">
             {scope === "all" ? t.personsTotalAll(total) : t.personsTotal(total)}
           </p>
         )}
@@ -110,13 +110,12 @@ export function LibraryPage() {
 
       {/* ── 朝代筛选 + 姓名检索 ───────────────────────────── */}
       <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <select
+        <Select
           value={dynasty}
           onChange={(event) =>
             set({ dynasty: event.target.value || undefined }, { history: "push" })
           }
           aria-label={t.dynastyLabel}
-          className="min-h-[44px] lg:min-h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
         >
           <option value="">{t.dynastyAll}</option>
           {dynastiesQuery.data?.map((d) => (
@@ -124,8 +123,8 @@ export function LibraryPage() {
               {locale === "zh" ? d.zh : d.en}
             </option>
           ))}
-        </select>
-        <input
+        </Select>
+        <TextInput
           value={q}
           onChange={(event) => {
             const next = event.target.value || undefined;
@@ -146,11 +145,11 @@ export function LibraryPage() {
           }}
           placeholder={t.searchPersons}
           aria-label={t.searchPersons}
-          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1"
         />
       </div>
 
-      {peopleQuery.isLoading && <Loading />}
+      {peopleQuery.isLoading && <ListSkeleton rows={8} />}
       {peopleQuery.isError && (
         <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
       )}
@@ -162,7 +161,7 @@ export function LibraryPage() {
       )}
       {data && groups.length === 0 && page > 1 && total > 0 && (
         <div role="status" className="py-3">
-          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
           <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
             {t.backToFirstPage}
           </Button>

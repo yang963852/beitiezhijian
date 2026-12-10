@@ -35,6 +35,18 @@ class Chronology(NamedTuple):
 
 UNKNOWN = Chronology("unknown", None, None)
 
+# 旧语料将时间形态与证据强度分开。只认明确组合，不从原文猜年份。
+# Python 投影和 PostgreSQL 查询共用此表。争议年份不进入数值窗口。
+LEGACY_KINDS = {
+    ("single", "documented"): "certain",
+    ("single", "approximate"): "approximate",
+    ("approximate", "approximate"): "approximate",
+    ("range", "documented"): "range",
+    ("range", "approximate"): "range",
+}
+CURRENT_YEAR_KEYS = ("year", "range_start", "range_end")
+OTHER_DATE_MEANINGS = ("publication", "production", "colophon")
+
 
 def valid_year(value: Any) -> int | None:
     """把 JSON 年份归一为安全的整数年份；无效值返回 None（不猜测）。"""
@@ -64,6 +76,8 @@ def derive_chronology(composition_date: Any) -> Chronology:
     main.py 的 SQL 排序/筛选表达式保持一致；era 仅用去空白后的非空值。
     """
     block = composition_date if isinstance(composition_date, dict) else {}
+    if block.get("meaning") in OTHER_DATE_MEANINGS:
+        return UNKNOWN
     certainty = _text(block.get("certainty"))
     era = _text(block.get("era"))
     era = era.strip() if era is not None else None
@@ -72,6 +86,18 @@ def derive_chronology(composition_date: Any) -> Chronology:
     year = valid_year(block.get("year"))
     start = valid_year(block.get("range_start"))
     end = valid_year(block.get("range_end"))
+
+    if not any(key in block for key in CURRENT_YEAR_KEYS):
+        shape = _text(block.get("kind"))
+        precision = LEGACY_KINDS.get((shape, certainty))
+        if precision:
+            certainty = precision
+            start = valid_year(block.get("startYear"))
+            end = valid_year(block.get("endYear"))
+            if precision != "range" and (end is None or start == end):
+                year = start
+        if shape == "era" and "era" not in block:
+            era = (_text(block.get("eraLabel")) or "").strip()
 
     if certainty == "certain" and year is not None:
         return Chronology("certain", year, year)

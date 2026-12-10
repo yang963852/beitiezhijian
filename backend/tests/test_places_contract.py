@@ -196,6 +196,48 @@ def test_object_counts_counts_rows_not_works(client_and_session):
     assert "count(objects.id)" in sql.lower()
 
 
+def test_object_counts_can_be_narrowed_to_given_places(client_and_session):
+    session = _FakeSession([_Rows(rows=[("p2", 1)])])
+
+    counts = _object_counts(session, ["p1", "p2", "p2", None])
+
+    assert counts == {"p2": 1}
+    sql = str(
+        session.statements[0].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    # 重复与空 ID 被去掉，IN 列表里只剩地点。
+    assert "objects.collection_place_id IN ('p1', 'p2')" in sql
+
+
+def test_object_counts_without_places_issues_no_statement(client_and_session):
+    client, session = client_and_session
+    session.results = []
+
+    assert _object_counts(session, []) == {}
+    assert session.statements == []
+
+
+def test_places_endpoint_counts_only_returned_places(client_and_session):
+    client, session = client_and_session
+    session.results = [
+        _Rows(scalars_values=[_place("p1")]),
+        _Rows(rows=[("p1", 5)]),
+    ]
+
+    response = client.get("/api/places")
+
+    assert response.status_code == 200
+    assert response.json()[0]["object_count"] == 5
+    sql = str(
+        session.statements[1].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "objects.collection_place_id IN ('p1')" in sql
+
+
 def test_places_endpoint_returns_batched_counts_and_coords_state(client_and_session):
     client, session = client_and_session
     p1 = _place(

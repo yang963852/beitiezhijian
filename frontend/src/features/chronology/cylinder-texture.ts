@@ -18,6 +18,9 @@ import { withAlpha, type TimelineTheme } from "./theme";
 
 export const CYLINDER_TEXTURE_WIDTH = 1024;
 export const CYLINDER_TEXTURE_HEIGHT = 2048;
+/** 朝代名与年份刻度沿用全站衬线，避免三维里的字与页面字体不一致。 */
+export const CYLINDER_FONT_FAMILY =
+  '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
 
 export interface CylinderTextureOptions {
   window: TimelineWindow;
@@ -84,7 +87,7 @@ export function buildCylinderTexture(options: CylinderTextureOptions): CylinderT
     context.fillRect(0, top, width, bandHeight);
     if (bandHeight > 56) {
       context.fillStyle = theme.ink3;
-      context.font = `500 ${Math.min(34, Math.floor(bandHeight / 2))}px serif`;
+      context.font = `500 ${Math.min(34, Math.floor(bandHeight / 2))}px ${CYLINDER_FONT_FAMILY}`;
       context.textAlign = "left";
       context.textBaseline = "middle";
       context.fillText(band.label, 24, top + bandHeight / 2);
@@ -94,7 +97,7 @@ export function buildCylinderTexture(options: CylinderTextureOptions): CylinderT
   const ticks = yearTicks(window, 8);
   context.textAlign = "left";
   context.textBaseline = "middle";
-  context.font = "400 26px serif";
+  context.font = `400 26px ${CYLINDER_FONT_FAMILY}`;
   for (const year of ticks) {
     const y = yearPixel(year, window, height);
     context.strokeStyle = withAlpha(theme.line, 0.9);

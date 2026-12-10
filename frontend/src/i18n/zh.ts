@@ -1,7 +1,7 @@
 /** 中文界面文案（默认语言）。
 
 Strings 接口定义所有界面文案的结构，zh.ts 和 en.ts 必须保持一致。
-loadError 是函数类型（接收错误消息返回格式化字符串），其余均为字符串。
+多数字段是字符串；带参数的文案（计数、页码、年份等）是函数类型。
 */
 
 export interface Strings {
@@ -19,7 +19,8 @@ export interface Strings {
   settingsLabel: string;
   loading: string;
   empty: string;
-  loadError: (message: string) => string;
+  /** 错误提示的结论句；原始错误信息由 ErrorNotice 以次要样式追加。 */
+  loadErrorTitle: string;
   routeLoadErrorTitle: string;
   routeLoadError: string;
   backHome: string;
@@ -49,6 +50,8 @@ export interface Strings {
   provinceAll: string;
   cityLabel: string;
   cityAll: string;
+  cityUnavailable: string;
+  lifeDatesUnrecorded: string;
   objectCountLabel: (count: number) => string;
   noCoordinatesLabel: string;
   institutionVerifiedLabel: string;
@@ -211,7 +214,7 @@ export const zhStrings: Strings = {
   settingsLabel: "设置",
   loading: "加载中…",
   empty: "暂无内容。",
-  loadError: (message) => `数据加载失败：${message}`,
+  loadErrorTitle: "数据加载失败：",
   routeLoadErrorTitle: "页面资源未能载入",
   routeLoadError: "页面资源未能载入，重新载入后再试。",
   backHome: "返回地图",
@@ -241,6 +244,8 @@ export const zhStrings: Strings = {
   provinceAll: "全部省份",
   cityLabel: "城市",
   cityAll: "全部城市",
+  cityUnavailable: "暂无城市资料",
+  lifeDatesUnrecorded: "生卒未单列，参见下方小传",
   objectCountLabel: (count) => `${count} 件实物`,
   noCoordinatesLabel: "无坐标",
   institutionVerifiedLabel: "机构核实",

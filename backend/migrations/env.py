@@ -1,8 +1,16 @@
 """Alembic environment.
 
-The database URL comes from the DATABASE_URL environment variable
-(never hardcoded). Model metadata comes from app.models so that
-`alembic revision --autogenerate` diffs against the real schema.
+The database URL comes from the DATABASE_URL environment variable, or from
+backend/.env when the variable is not set (the same file the application
+reads; an exported variable still wins). It is never hardcoded. Model
+metadata comes from app.models so that `alembic revision --autogenerate`
+diffs against the real schema.
+
+The URL is passed to the engine directly instead of going through
+config.set_main_option: Alembic's config file is parsed by configparser,
+which treats % as an interpolation character, and a URL with escaped
+characters (such as ?options=-c%20default_transaction_read_only%3Don)
+fails there.
 """
 
 from __future__ import annotations
@@ -13,6 +21,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app.config import load_dotenv
 from app.models import Base
 
 config = context.config
@@ -20,14 +29,20 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+load_dotenv()
+database_url = os.environ.get("DATABASE_URL")
+if not database_url:
+    raise RuntimeError(
+        "DATABASE_URL is not set. Export it or write it to backend/.env "
+        "(see .env.example); use an account allowed to run migrations."
+    )
 
 target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=config.get_main_option("sqlalchemy.url"),
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -38,7 +53,7 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        {"sqlalchemy.url": database_url},
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )

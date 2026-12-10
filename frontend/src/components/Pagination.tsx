@@ -28,7 +28,7 @@ export function Pagination({
       <Button variant="default" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         {t.pagePrevious}
       </Button>
-      <span aria-live="polite" className="font-kai text-[13px] text-ink-3">
+      <span aria-live="polite" className="font-kai text-note text-ink-3">
         {t.pageStatus(page, totalPages)}
       </span>
       <Button variant="default" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>

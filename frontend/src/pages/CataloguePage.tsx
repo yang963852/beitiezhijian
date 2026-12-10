@@ -36,7 +36,15 @@ import { numericMarkers, type TimelineWindow } from "../features/chronology/time
 import { supportsWebgl2 } from "../features/chronology/webgl-support";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
+import {
+  Button,
+  Empty,
+  ErrorNotice,
+  ListSkeleton,
+  Loading,
+  Select,
+  TextInput,
+} from "../components/ui";
 
 const PAGE_LIMIT = 100;
 
@@ -340,18 +348,18 @@ export function CataloguePage() {
     <div className="max-w-[1720px] mx-auto">
       <div className="flex flex-wrap items-start justify-between gap-3 px-1 mb-4">
         <header>
-          <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
+          <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
             {t.catalogueTitle}
           </h1>
-          <p className="font-kai text-sm text-ink-3">{t.catalogueHint}</p>
+          <p className="font-kai text-body text-ink-3">{t.catalogueHint}</p>
           {worksQuery.data && (
-            <p className="mt-1 font-kai text-xs text-ink-4">{t.chronologyTotal(total)}</p>
+            <p className="mt-1 font-kai text-caption text-ink-4">{t.chronologyTotal(total)}</p>
           )}
         </header>
         <div
           role="group"
           aria-label={t.chronologyViewModeLabel}
-          className="flex gap-1 rounded-sm border border-line-soft bg-surface p-1"
+          className="flex gap-1 rounded-md border border-line-soft bg-surface p-1"
         >
           {(["list", "3d"] as const).map((mode) => (
             <button
@@ -365,7 +373,7 @@ export function CataloguePage() {
                   setView("list");
                 }
               }}
-              className={`min-h-[44px] lg:min-h-[34px] px-3 rounded-sm font-zh text-[13px] transition-colors ${
+              className={`min-h-[44px] lg:min-h-[34px] px-3 rounded-sm font-zh text-note transition-colors ${
                 view === mode ? "bg-accent text-on-accent" : "text-ink-3 hover:text-accent"
               }`}
             >
@@ -377,13 +385,12 @@ export function CataloguePage() {
 
       {/* ── 筛选：朝代 + 关键词 ───────────────────────────── */}
       <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <select
+        <Select
           value={dynasty}
           onChange={(event) =>
             set({ dynasty: event.target.value || undefined }, { history: "push" })
           }
           aria-label={t.dynastyLabel}
-          className="min-h-[44px] lg:min-h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
         >
           <option value="">{t.dynastyAll}</option>
           {dynasties.map((entry) => (
@@ -391,8 +398,8 @@ export function CataloguePage() {
               {locale === "zh" ? entry.zh : entry.en}
             </option>
           ))}
-        </select>
-        <input
+        </Select>
+        <TextInput
           value={q}
           onChange={(event) => {
             const next = event.target.value || undefined;
@@ -414,7 +421,7 @@ export function CataloguePage() {
           }}
           placeholder={t.chronologySearch}
           aria-label={t.chronologySearch}
-          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1"
         />
       </div>
 
@@ -422,7 +429,7 @@ export function CataloguePage() {
       {year !== undefined && (
         <div
           role="status"
-          className="mb-3 flex flex-wrap items-center gap-2 rounded-sm border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-[13px] text-ink-2"
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
         >
           <span>{t.chronologyYearFocus(year, CHRONOLOGY_WINDOW_RADIUS)}</span>
           {view === "list" && worksQuery.data && items.length > 0 && !focusMatch && (
@@ -489,18 +496,18 @@ export function CataloguePage() {
                 </Timeline3DBoundary>
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute left-2 top-2 font-kai text-xs text-ink-3"
+                  className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
                 >
                   {t.chronology3DLate} ↑
                 </span>
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute bottom-2 left-2 font-kai text-xs text-ink-3"
+                  className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
                 >
                   {t.chronology3DEarly} ↓
                 </span>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-xs text-ink-3">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-caption text-ink-3">
                 <span>{t.chronology3DWorks(markers.length, timelineItems.length)}</span>
                 <span>{t.chronology3DCaption}</span>
                 <button
@@ -526,11 +533,11 @@ export function CataloguePage() {
         </section>
       ) : (
         <>
-          {worksQuery.isLoading && <Loading />}
+          {worksQuery.isLoading && <ListSkeleton rows={8} />}
 
           {worksQuery.data && items.length === 0 && page > 1 && total > 0 && (
             <div role="status" className="py-3">
-              <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+              <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
               <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
                 {t.backToFirstPage}
               </Button>
@@ -546,13 +553,13 @@ export function CataloguePage() {
               {/* 朝代标尺：只列出当前页实际出现的朝代，点击跳到该区段。 */}
               <nav
                 aria-label={t.dynastyLabel}
-                className="glass hidden lg:flex sticky top-[68px] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line"
+                className="glass hidden lg:flex sticky top-[calc(var(--header-h)+14px)] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line"
               >
                 {groups.map(({ dynasty: entry }) => (
                   <a
                     key={entry.id}
                     href={`#chronology-${entry.id}`}
-                    className="shrink-0 px-3 py-1 font-zh text-[13px] text-ink-3 border border-line-soft rounded-sm bg-surface no-underline hover:text-accent"
+                    className="shrink-0 px-3 py-1 font-zh text-note text-ink-3 border border-line-soft rounded-sm bg-surface no-underline hover:text-accent"
                   >
                     {locale === "zh" ? entry.zh : entry.en}
                   </a>
@@ -570,7 +577,7 @@ export function CataloguePage() {
                   >
                     <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
                       {locale === "zh" ? entry.zh : entry.en}
-                      <span className="ml-2 align-middle text-xs font-kai text-ink-4">
+                      <span className="ml-2 align-middle text-caption font-kai text-ink-4">
                         {t.chronologyPageCount(works.length + pending.length)}
                       </span>
                     </h2>
@@ -601,7 +608,7 @@ export function CataloguePage() {
 
                     {pending.length > 0 && (
                       <div className="mt-2">
-                        <h3 className="m-0 mb-1 font-kai text-[12.5px] tracking-[0.04em] text-ink-3">
+                        <h3 className="m-0 mb-1 font-kai text-caption tracking-[0.04em] text-ink-3">
                           {t.chronologyPendingLabel}
                         </h3>
                         <ol className="list-none p-0 m-0">
@@ -619,7 +626,7 @@ export function CataloguePage() {
 
               <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
 
-              <p className="mt-6 text-center font-kai text-xs text-ink-4">
+              <p className="mt-6 text-center font-kai text-caption text-ink-4">
                 <Link to="/works" className="text-accent no-underline hover:underline">
                   {t.navWorks}
                 </Link>

@@ -14,6 +14,10 @@ export interface paths {
     /**
      * Health
      * @description 健康检查端点，用于部署后验证服务可用性。
+     *
+     *     进程存活时始终返回 200；database 字段报告数据库此刻是否可达，
+     *     供部署检查与排障使用。探测直接取一条连接执行 SELECT 1，不经过请求会话：
+     *     请求会话在结束时还会提交，数据库断开时那一步会再失败一次。
      */
     get: operations["health_api_health_get"];
     put?: never;
@@ -472,6 +476,21 @@ export interface components {
       detail?: components["schemas"]["ValidationError"][];
     };
     /**
+     * IncomingObjectRelationship
+     * @description 指向本实物的实物关系（T73）：from_object_id 是关系的另一端。
+     *
+     *     与 ObjectRelationship 的方向相反。拓本指向原石的关系（如 rubbing-of）
+     *     只挂在拓本一侧；原石一侧通过本模型看到“哪些实物指向自己”。
+     */
+    IncomingObjectRelationship: {
+      /** Type */
+      type: string;
+      /** From Object Id */
+      from_object_id: string;
+      /** Note En */
+      note_en?: string | null;
+    };
+    /**
      * LifeDateEstimate
      * @description 单侧生卒年估计（T58）。
      *
@@ -628,6 +647,11 @@ export interface components {
        */
       relationships: components["schemas"]["ObjectRelationship"][];
       /**
+       * Incoming Relationships
+       * @default []
+       */
+      incoming_relationships: components["schemas"]["IncomingObjectRelationship"][];
+      /**
        * Media
        * @default []
        */
@@ -657,7 +681,7 @@ export interface components {
     };
     /**
      * ObjectRelationship
-     * @description 实物关系响应模型。
+     * @description 实物关系响应模型（本实物指向其它实物）。
      */
     ObjectRelationship: {
       /** Type */

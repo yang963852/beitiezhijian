@@ -580,3 +580,94 @@ backend/.venv/bin/python /tmp/verify_t50_pg.py
   成本未测。
 - **T50**：真实语料分布与 T15 §10.1/§11.7 交叉检查仍需导入生产型语料后执行；
   pgserver 合成向量不等于真实碑帖年代结论。
+
+## 真实语料年代读取修正（dev/windows，2026-12-09）
+
+### 问题
+
+真实语料的 `composition_date` 全部使用旧字段 `kind` / `certainty` /
+`startYear` / `endYear` / `eraLabel` / `original` / `meaning` / `note`
+（189 件作品无一使用 `year` / `range_start` / `range_end` / `era` / `raw`），
+而 T15 §3.1 的读取只认现行字段，结果全部作品被派生为 `unknown`：编年页没有
+数值锚点，年份窗口与 `date_kind` 筛选形同虚设，页面只能显示“待考”。
+这是接口契约与真实数据不匹配，不是数据缺失；未修改数据库，也未回填数据。
+
+### 读取规则（只认明确组合，不从原文推断）
+
+| 旧字段组合 | 派生 |
+| --- | --- |
+| `kind=single`/`approximate` + `certainty=documented`/`approximate`，且 `startYear` 为单年 | `certain` / `approximate` |
+| `kind=range` + `certainty=documented`/`approximate` | `range` |
+| `kind=era` 且无 `era` | 取 `eraLabel` → `dynasty` |
+| `certainty=disputed` | 不产生数值锚点 → `unknown`（`kind=era` 时为 `dynasty`） |
+| `meaning` 为 `publication` / `production` / `colophon` | 非创作年代 → `unknown` |
+| `year` / `range_start` / `range_end` 任一为显式 JSON null | 视为现行契约记录，不回退旧字段 |
+
+`main.py` 的排序、`date_kind` 与年份窗口复用同一组表（`LEGACY_KINDS`、
+`CURRENT_YEAR_KEYS`、`OTHER_DATE_MEANINGS`），避免 Python 投影与 SQL 判定漂移；
+排序的 raw 兜底同时读取 `original`。响应结构与 OpenAPI 未变，生成类型无需重新生成。
+
+### 命令与结果
+
+```bash
+# 合成回归库
+cd backend && DATABASE_URL='postgresql+psycopg://zhangyang@127.0.0.1:5432/bt_windows_test' \
+  .venv/Scripts/python -m pytest -q -rs
+# 225 passed, 0 skipped
+
+# 真实语料副本
+DATABASE_URL='postgresql+psycopg://zhangyang@127.0.0.1:5432/bt_windows_dev' \
+  .venv/Scripts/python -m pytest tests/test_api.py -q -rs
+# 41 passed, 1 skipped（仅剩“城市数据未补录”）
+
+# 前端（必须 Node 24；本机默认 Node 26 会让 169 项因 localStorage 未定义而失败）
+cd frontend && npm run lint && npm run format:check -- --end-of-line auto && npm test && npm run build
+# lint / format / build 通过；test 46 个文件 393 项通过
+```
+
+真实库逐条核对：SQL 与 Python 判定在 189 件作品上完全一致（certain 104、
+approximate 2、range 9、dynasty 40、unknown 34，合计 189，无重叠无遗漏）。
+前端曾有 4 项失败集中在 `/notes/:noteId` 的懒加载块（`navigation`、`routing`、
+`deep-links`），在未改动的基线提交 924079f1 上同样复现，属既有问题。根因是测试中途
+首次加载 `react-markdown` 模块图的冷启动开销超过等待上限，与产品代码无关；
+`tests/setup.ts` 预热该依赖后 46 个文件 393 项全部通过，未放宽任何超时。
+
+### 裁定结论（2026-12-10）
+
+维护者要求给出建议并执行。逐条核查真实库后，三项均**保持现有保守映射，不改读取逻辑**；
+需要改的是数据而不是代码：
+
+- **旧 `kind=approximate` 且起止年不同（2 条）**：保持 `unknown`，不映射为 `range`。
+  - `dazi-yinfujing`（596–658）的 note 写明“馆方日期字段只给出褚遂良的生卒范围，不是
+    书写年代”。映射为 `range` 等于把书家生卒当成作品年代，违反领域规则。
+  - `zhao-miaoyansi`（1309–1310）的 note 写“馆方定此卷约 1309–10 年”，是真实的作品
+    年代区间；但它与上一条**字段结构完全相同**，区别只存在于自由文本 note，而代码不得
+    解析原文，因此机器无法区分。
+  - 建议交由编辑做**数据订正**：把 `zhao-miaoyansi` 改为显式区间（现行契约
+    `certainty=range` + `range_start` / `range_end`），并给 `dazi-yinfujing` 增加显式
+    标记（例如为 `meaning` 增设“生卒范围”取值），使两者不再依赖 note 区分。本次未改
+    数据库，也未改代码。
+- **`certainty=disputed`（6 条）**：保持不产生数值锚点。包含 `cao-quan-bei`（185 / 186
+  两说）、`cuan-baozi-bei`（405 / 404）、`lin-tie-ce`（年款存疑）、`yi-he-ming`（传统
+  纪年）、`stone-drum-inscriptions`（`kind=era` → `dynasty`）、`yuanan-bei`（92 / 106
+  两说）。页面展示原文并标注“年代有争议”，note 保留两说。是否允许“多数说”进入时间轴
+  属于产品决策（需要新增“主读法”概念），本次不做。
+- **`meaning` 缺失（143 条）**：保持按创作年代处理。抽查 note 提到刻 / 刊 / 拓 / 摹的
+  8 条，日期都是作品自身的纪年（如“碑立于龙朔三年”）；只有显式标注 `production`(5)、
+  `publication`(1)、`colophon`(1) 的记录被排除。
+
+### 未验证
+
+- 未对生产库执行任何写操作，未做数据回填或迁移。
+- 只验证了读取与投影，未校勘年代结论本身是否正确。
+- 编年页、三维视图与筛选在真实浏览器中的人工验收本次未做。
+
+### 风险与回滚
+
+- 提交：`f17bb9d2`（后端读取与 SQL 对齐）、`0ac5a442`（前端日期展示）、
+  `0ce8861f`（省份名称与城市 / 生卒缺口提示）。三者互相独立，可单独 `git revert`。
+- 单独回退 `0ac5a442` 而保留 `f17bb9d2` 时，前端退回本地派生，真实语料会重新
+  显示为“待考”（功能退化但不报错）。
+- 后续提交：`11db9fea`（本节文档）、`5308cd61`（三项裁定的依据与测试注释），
+  以及预热 `react-markdown` 的测试设置提交。三者只涉及文档与测试，不影响运行时
+  行为，可单独 `git revert`。

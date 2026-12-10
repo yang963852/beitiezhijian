@@ -48,6 +48,9 @@
   --paper-top: #fcfcf8;
   --paper-bottom: #edefe8;
   --paper-noise-opacity: 0.035;
+
+  /* 报头高度：Shell 用 ResizeObserver 实测后覆盖；此值为无脚本时的兜底。 */
+  --header-h: 54px;
 }
 
 /* ── 深色主题：同一语义名，换一组值；关闭纸纹 ───────────────────────── */
@@ -102,13 +105,31 @@ body {
     auto;
   color: var(--color-ink);
   font-family:
-    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", "Source Han Serif SC",
-    "Source Han Serif CN", "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun",
-    serif;
+    "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", "Noto Serif SC",
+    "Source Han Serif SC", "Source Han Serif CN", "Noto Serif CJK SC", "Songti SC", "STSong",
+    "SimSun", serif;
   font-size: 16px;
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* 中西文与数字之间自动补细微空隙；不支持的浏览器直接忽略。 */
+  text-autospace: normal;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ── 断行：标题求平衡，正文避免末行孤字 ──────────────────────────── */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li,
+dd,
+figcaption {
+  text-wrap: pretty;
 }
 
 [data-theme="dark"] body {
@@ -251,9 +272,89 @@ body {
 }
 
 /* ── 作品目录行：悬停时的点缀背景与左侧标线 ─────────────────────────── */
+.row-accent {
+  transition:
+    background-color 180ms cubic-bezier(0.22, 0.61, 0.24, 1),
+    box-shadow 180ms cubic-bezier(0.22, 0.61, 0.24, 1);
+}
+
 .row-accent:hover {
   background-color: color-mix(in srgb, var(--color-accent) 4%, transparent);
   box-shadow: inset 3px 0 color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+/* ── 折叠块（编辑按语 / 待考 / 来源）：自绘标记，替换浏览器默认三角 ── */
+.disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  list-style: none;
+  cursor: pointer;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary::before {
+  content: "";
+  flex: none;
+  width: 0.42em;
+  height: 0.42em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.65;
+  transform: translateY(-0.08em) rotate(-45deg);
+  transition: transform 180ms cubic-bezier(0.22, 0.61, 0.24, 1);
+}
+
+.disclosure[open] > summary::before {
+  transform: translateY(0.05em) rotate(45deg);
+}
+
+/* ── 骨架屏：加载中的占位块，呼吸而非闪烁 ─────────────────────────── */
+@keyframes skeleton-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.skeleton {
+  border-radius: 4px;
+  background-color: var(--color-surface-active);
+  animation: skeleton-breathe 1.8s ease-in-out infinite;
+}
+
+/* ── 路由进场：内容自下而上轻微浮现 ───────────────────────────────── */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-enter {
+  animation: page-enter 280ms cubic-bezier(0.22, 0.61, 0.24, 1) both;
+}
+
+/* ── 减少动态效果：全局收敛动画与过渡 ─────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ── 流传时间线圆点：点缀色光环 ──────────────────────────────────────── */

@@ -6,7 +6,7 @@
  * 路径匹配规则由 isNavItemActive 统一实现，保证全站只有一个当前项。
  *
  * labelKey 对应 Strings 接口中的字符串字段名（由 i18n 提供文案）。
- * 仅允许字符串字段，排除函数类型（如 loadError）。
+ * 仅允许字符串字段，排除函数类型（如 objectCountLabel）。
  */
 
 import type { Strings } from "../i18n/zh";

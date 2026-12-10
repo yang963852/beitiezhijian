@@ -30,13 +30,19 @@ from sqlalchemy import (
     Integer,
     not_,
     or_,
+    ScalarSelect,
     select,
+    text,
 )
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from .chronology import ChronologyKind, derive_chronology, SAFE_YEAR_LIMIT
+from .chronology import (
+    CURRENT_YEAR_KEYS, LEGACY_KINDS, OTHER_DATE_MEANINGS, SAFE_YEAR_LIMIT,
+    ChronologyKind, derive_chronology,
+)
 from .config import settings
-from .db import get_session
+from .db import engine, get_session
 from .models import (
     Attribution,
     Claim,
@@ -60,6 +66,7 @@ from .schemas import (
     Claim as ClaimSchema,
     ChronologyBlock,
     Dynasty as DynastySchema,
+    IncomingObjectRelationship as IncomingRelSchema,
     Media as MediaSchema,
     NoteDetail,
     NotePage,
@@ -89,16 +96,23 @@ logger = logging.getLogger("beitiezhijian")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 # 创建 FastAPI 应用实例，API 文档挂在 /api/docs（Swagger UI）
-app = FastAPI(title="碑帖之间 API", version="1.0.0", docs_url="/api/docs")
-
-# CORS 中间件：允许所有来源的 GET 请求（仅开发环境使用）。
-# 生产环境由 Nginx 同源代理，不需要 CORS。
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # dev only; Nginx same-origin in production
-    allow_methods=["GET"],
-    allow_headers=["*"],
+app = FastAPI(
+    title="碑帖之间 API",
+    version="1.0.0",
+    docs_url="/api/docs" if settings.api_docs_enabled else None,
 )
+
+# CORS 中间件：只放行 CORS_ORIGINS 列出的来源，且只允许 GET。
+# 默认列表为空，即不开放跨域：开发时 Vite 把 /api 代理到后端，生产时由
+# Nginx 同源代理，两种部署都不需要跨域。需要直连后端调试时再设置
+# CORS_ORIGINS，例如 http://localhost:5173。
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_methods=["GET"],
+        allow_headers=["*"],
+    )
 
 
 # ================================================================ 辅助函数
@@ -122,6 +136,29 @@ def _sources(session: Session, entity_type: str, entity_id: str) -> list[SourceS
         .all()
     )
     return [SourceSchema.model_validate(r) for r in rows]
+
+
+def _sources_map(
+    session: Session, entity_type: str, entity_ids: Sequence[str]
+) -> dict[str, list[SourceSchema]]:
+    """一次查询批量取多个同类实体的文献来源，键为实体 ID。
+
+    与 _sources 同源同值（同一张 source_refs 中间表，同一排序），供详情页
+    给一组事件或考证主张回填来源，避免逐条查询。
+    """
+    unique_ids = list(dict.fromkeys(entity_ids))
+    if not unique_ids:
+        return {}
+    rows = session.execute(
+        select(SourceRef.entity_id, Source)
+        .join(Source, Source.id == SourceRef.source_id)
+        .where(SourceRef.entity_type == entity_type, SourceRef.entity_id.in_(unique_ids))
+        .order_by(SourceRef.entity_id, Source.id)
+    ).all()
+    grouped: dict[str, list[SourceSchema]] = {}
+    for entity_id, source in rows:
+        grouped.setdefault(entity_id, []).append(SourceSchema.model_validate(source))
+    return grouped
 
 
 def _work_sources(session: Session, work_id: str) -> list[SourceSchema]:
@@ -166,13 +203,26 @@ def _coords_state(place: Place) -> str:
     return "secondary"
 
 
-def _object_counts(session: Session) -> dict[str, int]:
-    """一次 GROUP BY 统计每地现藏实物数（T14 §9.4），禁止逐地点 count。"""
-    rows = session.execute(
+def _object_counts(
+    session: Session, place_ids: Sequence[str] | None = None
+) -> dict[str, int]:
+    """一次 GROUP BY 统计现藏实物数（T14 §9.4），禁止逐地点 count。
+
+    place_ids 给定时只统计这些地点：实物详情、一页作品或带筛选的列表
+    不必再对整张 objects 表分组，查询走 ix_objects_collection_place。
+    None 表示全量统计（无筛选的地点列表等）。
+    """
+    stmt = (
         select(DbObject.collection_place_id, func.count(DbObject.id))
         .where(DbObject.collection_place_id.is_not(None))
         .group_by(DbObject.collection_place_id)
-    ).all()
+    )
+    if place_ids is not None:
+        wanted = list(dict.fromkeys(place_id for place_id in place_ids if place_id))
+        if not wanted:
+            return {}
+        stmt = stmt.where(DbObject.collection_place_id.in_(wanted))
+    rows = session.execute(stmt).all()
     return {place_id: int(count) for place_id, count in rows if place_id}
 
 
@@ -262,7 +312,7 @@ def _work_collections(
     places = (
         session.execute(select(Place).where(Place.id.in_(place_ids))).scalars().all()
     )
-    object_counts = _object_counts(session)
+    object_counts = _object_counts(session, place_ids)
     by_id = {place.id: _place_summary(session, place, object_counts) for place in places}
     return {
         work_id: [by_id[pid] for pid in entry.collection_place_ids if pid in by_id]
@@ -308,9 +358,9 @@ def _work_detail(session: Session, work: Work) -> WorkDetail:
     detail.attributions = [
         AttributionSchema.model_validate(a) for a in _attributions(session, "work", work.id)
     ]
-    detail.claims = [
-        ClaimSchema.model_validate(c) for c in _claims(session, "work", work.id)
-    ]
+    claims = _claims(session, "work", work.id)
+    claim_sources = _sources_map(session, "claim", [claim.id for claim in claims])
+    detail.claims = [_claim_detail(claim, claim_sources.get(claim.id, [])) for claim in claims]
     detail.sources = _work_sources(session, work.id)
     return detail
 
@@ -353,6 +403,22 @@ def _claims(session: Session, owner_type: str, owner_id: str) -> list[Claim]:
     return list(rows)
 
 
+def _claim_detail(claim: Claim, sources: list[SourceSchema]) -> ClaimSchema:
+    """考证主张及其文献来源（source_refs 中 entity_type='claim' 的记录）。"""
+    schema = ClaimSchema.model_validate(claim)
+    schema.sources = sources
+    return schema
+
+
+def _event_detail(
+    event: ProvenanceEvent, sources: list[SourceSchema]
+) -> EventSchema:
+    """流传事件及其文献来源（source_refs 中 entity_type='event' 的记录）。"""
+    schema = EventSchema.model_validate(event)
+    schema.sources = sources
+    return schema
+
+
 def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
     """构建实物详情：馆藏地点、流传事件、关联实物、图像、考证、来源。"""
     detail = ObjectDetail.model_validate(obj)
@@ -362,27 +428,47 @@ def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
         place = session.get(Place, obj.collection_place_id)
         if place:
             detail.collection_place = _place_summary(
-                session, place, _object_counts(session)
+                session, place, _object_counts(session, [place.id])
             )
+    events = _events(session, obj.id)
+    event_sources = _sources_map(session, "event", [event.id for event in events])
     detail.provenance_events = [
-        EventSchema.model_validate(e) for e in _events(session, obj.id)
+        _event_detail(event, event_sources.get(event.id, [])) for event in events
     ]
     detail.relationships = [
         RelSchema.model_validate(r) for r in _relationships(session, obj.id)
     ]
+    detail.incoming_relationships = [
+        IncomingRelSchema.model_validate(r)
+        for r in _incoming_relationships(session, obj.id)
+    ]
     detail.media = [MediaSchema.model_validate(m) for m in _media(session, obj.id)]
-    detail.claims = [ClaimSchema.model_validate(c) for c in _claims(session, "object", obj.id)]
+    claims = _claims(session, "object", obj.id)
+    claim_sources = _sources_map(session, "claim", [claim.id for claim in claims])
+    detail.claims = [_claim_detail(claim, claim_sources.get(claim.id, [])) for claim in claims]
     detail.sources = _sources(session, "object", obj.id)
     return detail
 
 
+def _event_order():
+    """流传事件的稳定排序：数值年代锚点升序在前，其余按事件 ID。
+
+    锚点规则与作品创作年代一致（T15 §3.1 的数值判定）：确年/约年取
+    year，区间取起点（缺失取终点）；争议、仅朝代与无法解析的日期没有
+    数值锚点，排在有数值的事件之后，并保持原有的 ID 次序。事件日期的
+    字段若不符合这套键名，不会猜测年份，仍按 ID 排序。
+    """
+    chrono = _chronology_sql(ProvenanceEvent.date, other_date_meanings=())
+    return (chrono.numeric_anchor.asc().nulls_last(), ProvenanceEvent.id)
+
+
 def _events(session: Session, object_id: str) -> list[ProvenanceEvent]:
-    """查询某实物的全部流传事件，按 ID 排序。"""
+    """查询某实物的全部流传事件，按年代锚点再按 ID 排序（见 _event_order）。"""
     rows = (
         session.execute(
             select(ProvenanceEvent)
             .where(ProvenanceEvent.object_id == object_id)
-            .order_by(ProvenanceEvent.id)
+            .order_by(*_event_order())
         )
         .scalars()
         .all()
@@ -404,6 +490,24 @@ def _relationships(session: Session, object_id: str) -> list[ObjectRelationship]
     return list(rows)
 
 
+def _incoming_relationships(session: Session, object_id: str) -> list[ObjectRelationship]:
+    """查询其它实物指向本实物的全部关系，按出发实物排序。
+
+    关系行只存一次（from → to）。拓本指向原石的 rubbing-of 关系挂在拓本
+    一侧；本查询让原石一侧也能看到指向自己的拓本。
+    """
+    rows = (
+        session.execute(
+            select(ObjectRelationship)
+            .where(ObjectRelationship.to_object_id == object_id)
+            .order_by(ObjectRelationship.from_object_id)
+        )
+        .scalars()
+        .all()
+    )
+    return list(rows)
+
+
 def _media(session: Session, object_id: str) -> list[Media]:
     """查询某实物的全部图像资源，按 ID 排序。"""
     rows = (
@@ -416,12 +520,32 @@ def _media(session: Session, object_id: str) -> list[Media]:
     return list(rows)
 
 
+# 检索词长度上限：标题与姓名远短于此值，超长词只会拖慢 LIKE 匹配。
+SEARCH_QUERY_MAX_LENGTH = 100
+
+# LIKE 模式里的特殊字符：转义符反斜杠，以及两个通配符 % 和 _。
+_LIKE_SPECIALS = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
+
+
+def _like_pattern(q: str) -> str:
+    """把检索词包成“包含该词”的 LIKE 模式，词里的 % _ \\ 按字面匹配。
+
+    不转义时，检索 "100%" 或 "a_b" 会被当作通配符，命中无关记录；
+    词首的反斜杠还会吞掉后面的字符。
+    """
+    return "%" + q.translate(_LIKE_SPECIALS) + "%"
+
+
+def _ilike(column, q: str):
+    return column.ilike(_like_pattern(q), escape="\\")
+
+
 def _search_filter(column_zh, column_en, q: str):
     """大小写不敏感的模糊搜索条件，同时匹配中文列与英文列。
 
     两个列都参与 OR；英文列为 NULL 时 SQL 返回 NULL，不影响另一列命中。
     """
-    return or_(column_zh.ilike(f"%{q}%"), column_en.ilike(f"%{q}%"))
+    return or_(_ilike(column_zh, q), _ilike(column_en, q))
 
 
 # JavaScript 安全整数范围：与前端 dates.ts 的有效年份判定对齐，
@@ -438,13 +562,16 @@ _UNICODE_WHITESPACE = (
 )
 
 
-def _json_text_expression(key: str):
-    """读取 composition_date[key] 的 JSON 字符串，非字符串返回 NULL。
+def _json_text_expression(key: str, column=None):
+    """读取日期块[key] 的 JSON 字符串，非字符串返回 NULL。
+
+    默认读取 works.composition_date；排序流传事件时传入
+    provenance_events.date。
 
     T15 §3.1 的 era 必须是字符串；直接用 ->> 会把 123/true/["x"] 变成
     文本并误判为“仅朝代”。先判 json_typeof='string'，再取文本。
     """
-    raw_json = Work.composition_date[key]
+    raw_json = (Work.composition_date if column is None else column)[key]
     return case((func.json_typeof(raw_json) == "string", raw_json.as_string()), else_=None)
 
 
@@ -453,9 +580,11 @@ def _trim_text(expr):
     return func.btrim(expr, _UNICODE_WHITESPACE)
 
 
-def _json_numeric_expression(key: str):
-    """读取 composition_date[key] 的 JSON 数字，无效时返回 NULL。
+def _json_numeric_expression(key: str, column=None):
+    """读取日期块[key] 的 JSON 数字，无效时返回 NULL。
 
+    默认读取 works.composition_date；排序流传事件时传入
+    provenance_events.date。
     T15 §3.1：只接受 JSON number（json_typeof='number'，字符串 "185" 无效）；
     0 不是有效历史锚点；整数值浮点（185.0 / 1.85e2）归一为数值；
     非整数浮点与超出 JavaScript 安全整数范围的值无效。
@@ -466,7 +595,7 @@ def _json_numeric_expression(key: str):
     非 number 值不会执行 CAST：先由 CASE 判 json_typeof，再在 THEN
     分支内转换，避免非法文本让 PostgreSQL 报错。
     """
-    raw_json = Work.composition_date[key]
+    raw_json = (Work.composition_date if column is None else column)[key]
     raw_text = raw_json.as_string()
     is_number = func.json_typeof(raw_json) == "number"
     numeric_value = case((is_number, cast(raw_text, Double)), else_=None)
@@ -500,14 +629,48 @@ class _ChronologySql:
     numeric_anchor: object
 
 
-def _chronology_sql() -> _ChronologySql:
-    certainty = _json_text_expression("certainty")
-    era = _json_text_expression("era")
+def _chronology_sql(column=None, other_date_meanings=OTHER_DATE_MEANINGS) -> _ChronologySql:
+    """T15 §3.1 判定在 SQL 中的唯一实现点。
+
+    排序、date_kind 筛选与年份窗口共用同一组表达式，避免三处各写一套
+    判定而漂移；响应 chronology 由 app.chronology.derive_chronology
+    （Python 纯函数）派生，T50 用同一组契约向量验证两侧。
+
+    column 默认是 works.composition_date。流传事件复用同一套数值判定
+    对 provenance_events.date 排序，此时传入空的 other_date_meanings：
+    “meaning=production/colophon 表示不是创作年代”只对作品成立，拓印、
+    题跋恰恰是流传事件本身。
+    """
+    date_block = Work.composition_date if column is None else column
+    certainty = _json_text_expression("certainty", column)
+    shape = _json_text_expression("kind", column)
+    other_date = _json_text_expression("meaning", column).in_(other_date_meanings)
+    # JSON null 也是显式字段，混合记录不能用旧值覆盖现行字段。
+    legacy = and_(*(
+        func.json_typeof(date_block[key]).is_(None)
+        for key in CURRENT_YEAR_KEYS
+    ))
+    era = case(
+        (other_date, None),
+        (and_(legacy, shape == "era", func.json_typeof(date_block["era"]).is_(None)),
+         _json_text_expression("eraLabel", column)),
+        else_=_json_text_expression("era", column),
+    )
     era_present = and_(era.is_not(None), _trim_text(era) != "")
 
-    year_value = _json_numeric_expression("year")
-    start_value = _json_numeric_expression("range_start")
-    end_value = _json_numeric_expression("range_end")
+    old_start = _json_numeric_expression("startYear", column)
+    old_end = _json_numeric_expression("endYear", column)
+    old_precision = case(*(
+        (and_(shape == kind, certainty == evidence), precision)
+        for (kind, evidence), precision in LEGACY_KINDS.items()
+    ))
+    certainty = case((other_date, None), (legacy, old_precision), else_=certainty)
+    year_value = case(
+        (legacy, case((or_(old_end.is_(None), old_start == old_end), old_start))),
+        else_=_json_numeric_expression("year", column),
+    )
+    start_value = case((legacy, old_start), else_=_json_numeric_expression("range_start", column))
+    end_value = case((legacy, old_end), else_=_json_numeric_expression("range_end", column))
 
     point_valid = and_(
         or_(certainty == "certain", certainty == "approximate"),
@@ -626,7 +789,7 @@ def _work_order(sort: Optional[str]):
     )
     # raw 只在非数值组参与排序；数值组同锚点时由 Work.id 决定次序。
     # 非字符串 raw 视为缺失（T15 §3.1），排序也按 trim 后的码点序。
-    raw_text = _json_text_expression("raw")
+    raw_text = func.coalesce(_json_text_expression("raw"), _json_text_expression("original"))
     raw_fallback = case(
         (chrono.numeric_valid, None),
         else_=func.coalesce(_trim_text(raw_text), "").collate("C"),
@@ -694,9 +857,9 @@ def _person_search_filter(q: str):
     """
     aliases_text = func.array_to_string(Person.aliases, " ")
     return or_(
-        Person.title_zh.ilike(f"%{q}%"),
-        Person.title_en.ilike(f"%{q}%"),
-        aliases_text.ilike(f"%{q}%"),
+        _ilike(Person.title_zh, q),
+        _ilike(Person.title_en, q),
+        _ilike(aliases_text, q),
     )
 
 
@@ -1024,8 +1187,19 @@ def _person_detail(session: Session, person: Person) -> PersonDetail:
 
 @app.get("/api/health")
 def health() -> dict:
-    """健康检查端点，用于部署后验证服务可用性。"""
-    return {"status": "ok"}
+    """健康检查端点，用于部署后验证服务可用性。
+
+    进程存活时始终返回 200；database 字段报告数据库此刻是否可达，
+    供部署检查与排障使用。探测直接取一条连接执行 SELECT 1，不经过请求会话：
+    请求会话在结束时还会提交，数据库断开时那一步会再失败一次。
+    """
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        logger.warning("Health check cannot reach the database: %s", type(exc).__name__)
+        return {"status": "ok", "database": "unreachable"}
+    return {"status": "ok", "database": "ok"}
 
 
 @app.get("/api/dynasties", response_model=list[DynastySchema])
@@ -1044,7 +1218,7 @@ def list_works(
     category: Optional[str] = Query(None, pattern="^(bei|tie)$"),
     person: Optional[str] = None,
     place: Optional[str] = None,
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     year_start: Optional[int] = None,
     year_end: Optional[int] = None,
     date_kind: Optional[ChronologyKind] = None,
@@ -1124,7 +1298,7 @@ def list_objects(
     object_type: Optional[str] = None,
     place_id: Optional[str] = None,
     survival: Optional[str] = None,
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     session: Session = Depends(get_session),
 ):
     """实物检索：支持按作品、类型、馆藏地、存世状态筛选。
@@ -1145,7 +1319,9 @@ def list_objects(
     rows = session.execute(stmt).scalars().all()
     if not rows:
         return []
-    object_counts = _object_counts(session)
+    object_counts = _object_counts(
+        session, [o.collection_place_id for o in rows if o.collection_place_id]
+    )
     out = []
     for o in rows:
         summary = ObjectSummary.model_validate(o)
@@ -1233,7 +1409,7 @@ def list_places(
     province: Optional[str] = None,
     city: Optional[str] = None,
     kind: Optional[str] = None,
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     west: Optional[float] = None,
     south: Optional[float] = None,
     east: Optional[float] = None,
@@ -1264,7 +1440,7 @@ def list_places(
     places = session.execute(stmt).scalars().all()
     if not places:
         return []
-    object_counts = _object_counts(session)
+    object_counts = _object_counts(session, [place.id for place in places])
     return [_place_summary(session, place, object_counts) for place in places]
 
 
@@ -1299,7 +1475,7 @@ def get_source(source_id: str, session: Session = Depends(get_session)):
 
 @app.get("/api/people", response_model=list[PersonSummary] | PersonPage)
 def list_people(
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     dynasty: Optional[str] = None,
     scope: Literal["all", "calligrapher"] = "all",
     page: Optional[int] = Query(None, ge=1),
@@ -1380,7 +1556,7 @@ def _note_public_condition():
 
 @app.get("/api/notes", response_model=NotePage)
 def list_notes(
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     session: Session = Depends(get_session),
@@ -1434,27 +1610,42 @@ def get_note(note_id: str, session: Session = Depends(get_session)):
     return NoteDetail.model_validate(note)
 
 
+def _table_count(model) -> ScalarSelect:
+    """`SELECT count(*) FROM <table>`，作为 stats 语句里的标量子查询。"""
+    return select(func.count()).select_from(model.__table__).scalar_subquery()
+
+
 @app.get("/api/stats", response_model=Stats)
 def stats(session: Session = Depends(get_session)):
     """统计端点：各表的记录总数，用于首页展示。
 
     notes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。
     """
-    def count(model):
-        return int(session.scalar(select(func.count()).select_from(model.__table__)) or 0)
-
+    # 八个计数在同一条语句里作为标量子查询返回，一次往返取齐。
+    public_notes = (
+        select(func.count(Note.id)).where(_note_public_condition()).scalar_subquery()
+    )
+    row = session.execute(
+        select(
+            _table_count(Work).label("works"),
+            _table_count(DbObject).label("objects"),
+            _table_count(Place).label("places"),
+            _table_count(Source).label("sources"),
+            _table_count(Person).label("people"),
+            _table_count(ProvenanceEvent).label("events"),
+            public_notes.label("notes"),
+            _table_count(Media).label("media"),
+        )
+    ).one()
     return Stats(
-        works=count(Work),
-        objects=count(DbObject),
-        places=count(Place),
-        sources=count(Source),
-        people=count(Person),
-        events=count(ProvenanceEvent),
-        notes=int(
-            session.scalar(select(func.count(Note.id)).where(_note_public_condition()))
-            or 0
-        ),
-        media=count(Media),
+        works=int(row.works),
+        objects=int(row.objects),
+        places=int(row.places),
+        sources=int(row.sources),
+        people=int(row.people),
+        events=int(row.events),
+        notes=int(row.notes),
+        media=int(row.media),
     )
 
 

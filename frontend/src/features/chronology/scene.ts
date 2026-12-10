@@ -30,6 +30,7 @@ export const CYLINDER_HEIGHT = 6;
 export const CYLINDER_RADIAL_SEGMENTS = 64;
 export const CAMERA_DISTANCE = 8.5;
 export const MAX_PIXEL_RATIO = 2;
+export const MAX_ANISOTROPY = 8;
 
 export interface TimelineSceneOptions {
   container: HTMLElement;
@@ -229,6 +230,10 @@ export class TimelineScene {
     });
     const texture = new CanvasTexture(result.canvas);
     texture.colorSpace = SRGBColorSpace;
+    // 圆柱侧面的刻度与朝代名处在斜视角，各向异性过滤让文字边缘更干净。
+    // 测试用的假渲染器没有 capabilities，按 1 退化。
+    const maxAnisotropy = this.renderer.capabilities?.getMaxAnisotropy?.() ?? 1;
+    texture.anisotropy = Math.min(MAX_ANISOTROPY, maxAnisotropy);
     texture.needsUpdate = true;
 
     const previous = this.texture;

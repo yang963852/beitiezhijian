@@ -35,7 +35,7 @@ export function WorkCard({
   const { t } = useLocale();
   const meta: string[] = [];
   if (showDate) {
-    meta.push(formatCompositionDate(work.composition_date, locale));
+    meta.push(formatCompositionDate(work.composition_date, locale, work.chronology));
   }
   if (work.script) {
     meta.push(work.script);
@@ -50,11 +50,11 @@ export function WorkCard({
       to={`/works/${work.id}`}
       className={`row-accent grid ${
         indexLabel === undefined ? "" : "grid-cols-[1.55rem_minmax(0,1fr)]"
-      } gap-[0.45rem] py-[0.55rem] pr-[0.55rem] border-b border-line-soft transition-colors ${className}`}
+      } gap-[0.45rem] py-[0.55rem] pr-[0.55rem] border-b border-line-soft ${className}`}
     >
       {indexLabel !== undefined && (
         <span
-          className="text-ink-3 font-kai text-[0.72rem] leading-[1.5] text-right opacity-85"
+          className="text-ink-3 font-kai text-micro leading-[1.5] text-right opacity-85"
           aria-hidden
         >
           {indexLabel}
@@ -68,12 +68,12 @@ export function WorkCard({
           {work.title_zh}
         </span>
         {work.title_en && (
-          <span lang="en" className="font-sans text-xs text-ink-3 block mt-0.5 break-words">
+          <span lang="en" className="font-sans text-caption text-ink-3 block mt-0.5 break-words">
             {work.title_en}
           </span>
         )}
         {meta.length > 0 && (
-          <span className="font-kai text-[0.78rem] text-ink-3 mt-0.5 block break-words">
+          <span className="font-kai text-caption text-ink-3 mt-0.5 block break-words">
             {meta.join(" · ")}
           </span>
         )}

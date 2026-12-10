@@ -16,11 +16,14 @@ export function NotFoundPage({
 } = {}) {
   const { t } = useLocale();
   return (
-    <article className="max-w-[920px] mx-auto text-center py-12">
-      <h1 className="font-zh text-4xl text-accent mb-2">{t.notFoundTitle}</h1>
-      <p className="font-kai text-ink-2">{t.notFoundHint}</p>
-      <p className="mt-4">
-        <Link to={backTo} className="font-kai text-accent hover:underline">
+    <article className="max-w-[920px] mx-auto py-16 text-center">
+      <p className="m-0 font-mono text-caption tracking-[0.32em] text-ink-4">404</p>
+      <h1 className="mt-3 font-zh text-display font-semibold tracking-[0.04em] text-ink">
+        {t.notFoundTitle}
+      </h1>
+      <p className="mt-3 font-kai text-body text-ink-3">{t.notFoundHint}</p>
+      <p className="mt-6">
+        <Link to={backTo} className="font-kai text-note text-accent hover:underline">
           {backLabel ?? t.backHome}
         </Link>
       </p>

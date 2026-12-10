@@ -13,7 +13,7 @@ import { useLocale } from "../i18n/use-locale";
 import { NOTES_PARAM_SPEC, useListParams, type NotesParams } from "../lib/url-params";
 import { formatPublishedDate } from "../lib/dates";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
+import { Button, Empty, ErrorNotice, ListSkeleton, TextInput } from "../components/ui";
 
 const PAGE_LIMIT = 20;
 
@@ -45,15 +45,15 @@ export function NotesPage() {
   return (
     <div className="max-w-[920px] mx-auto">
       <header className="px-1 mb-4">
-        <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
+        <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
           {t.notesTitle}
         </h1>
-        <p className="font-kai text-sm text-ink-3 mb-1">{t.notesHint}</p>
-        {data && <p className="font-kai text-xs text-ink-4 mt-0">{t.notesTotal(total)}</p>}
+        <p className="font-kai text-body text-ink-3 mb-1">{t.notesHint}</p>
+        {data && <p className="font-kai text-caption text-ink-4 mt-0">{t.notesTotal(total)}</p>}
       </header>
 
       <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <input
+        <TextInput
           value={q}
           onChange={(event) => {
             const next = event.target.value || undefined;
@@ -74,17 +74,17 @@ export function NotesPage() {
           }}
           placeholder={t.searchNotes}
           aria-label={t.searchNotes}
-          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1"
         />
       </div>
 
-      {query.isLoading && <Loading />}
+      {query.isLoading && <ListSkeleton rows={6} />}
       {query.isError && (
         <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
       )}
       {data && notes.length === 0 && page > 1 && total > 0 && (
         <div role="status" className="py-3">
-          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
           <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
             {t.backToFirstPage}
           </Button>
@@ -110,26 +110,26 @@ export function NotesPage() {
                   >
                     <span
                       lang={primaryTitle === note.title_zh ? "zh-Hans" : "en"}
-                      className="block font-zh font-medium text-[16px] text-ink leading-[1.5] break-words"
+                      className="block font-zh font-medium text-base text-ink leading-[1.5] break-words"
                     >
                       {primaryTitle}
                     </span>
                     {secondaryTitle && secondaryTitle !== primaryTitle && (
                       <span
                         lang={secondaryTitle === note.title_zh ? "zh-Hans" : "en"}
-                        className="mt-0.5 block text-xs text-ink-3 break-words"
+                        className="mt-0.5 block text-caption text-ink-3 break-words"
                       >
                         {secondaryTitle}
                       </span>
                     )}
                     <time
                       dateTime={note.published_at}
-                      className="mt-1 block font-kai text-xs text-ink-4"
+                      className="mt-1 block font-kai text-caption text-ink-4"
                     >
                       {formatPublishedDate(note.published_at, locale)}
                     </time>
                     {summary && (
-                      <span className="mt-1 block max-w-[72ch] font-kai text-[13px] text-ink-2 leading-[1.65]">
+                      <span className="mt-1 block max-w-[72ch] font-kai text-note text-ink-2 leading-[1.65]">
                         {summary}
                       </span>
                     )}

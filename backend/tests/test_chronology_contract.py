@@ -116,6 +116,27 @@ def _work(work_id: str, composition_date: dict, *, dynasty_id: str = "tang"):
 @pytest.mark.parametrize(
     ("composition_date", "kind", "start_year", "end_year"),
     [
+        ({"kind": "single", "certainty": "documented", "startYear": 758}, "certain", 758, 758),
+        ({"kind": "single", "certainty": "approximate", "startYear": 177}, "approximate", 177, 177),
+        ({"kind": "approximate", "certainty": "approximate", "startYear": 738, "endYear": 738},
+         "approximate", 738, 738),
+        # 真实语料 dazi-yinfujing：596–658 是书家褚遂良的生卒范围，不是书写年代。
+        # 与 zhao-miaoyansi（约 1309–10 的真实区间）字段结构相同，机器无法区分，
+        # 因此起止年不同的旧 approximate 记录一律不给数值锚点。
+        ({"kind": "approximate", "certainty": "approximate", "startYear": 596, "endYear": 658},
+         "unknown", None, None),
+        ({"kind": "range", "certainty": "approximate", "startYear": -219, "endYear": -209},
+         "range", -219, -209),
+        ({"kind": "range", "certainty": "documented", "startYear": 661}, "range", 661, None),
+        ({"kind": "range", "certainty": "documented", "startYear": 700, "endYear": 600},
+         "unknown", None, None),
+        ({"kind": "single", "certainty": "disputed", "startYear": 185}, "unknown", None, None),
+        ({"kind": "era", "eraLabel": "东汉", "certainty": "documented"}, "dynasty", None, None),
+        ({"kind": "single", "certainty": "documented", "startYear": "185"}, "unknown", None, None),
+        ({"kind": "single", "certainty": "documented", "startYear": 185, "year": None},
+         "unknown", None, None),
+        ({"kind": "single", "certainty": "approximate", "startYear": 185, "year": 186},
+         "approximate", 186, 186),
         (
             {"raw": "示例确年 200", "certainty": "certain", "year": 200, "era": "示例朝代"},
             "certain",
@@ -169,6 +190,12 @@ def test_t15_vectors_derive_expected_kind(
     composition_date, kind, start_year, end_year
 ):
     assert derive_chronology(composition_date) == (kind, start_year, end_year)
+
+
+@pytest.mark.parametrize("meaning", ["publication", "production", "colophon"])
+def test_non_composition_dates_are_not_numeric_anchors(meaning):
+    date = {"kind": "single", "certainty": "documented", "startYear": 1962, "meaning": meaning}
+    assert derive_chronology(date) == ("unknown", None, None)
 
 
 def test_valid_year_rejects_non_numeric_and_unsafe_values():
@@ -246,6 +273,7 @@ def test_work_detail_copies_chronology_and_keeps_raw():
             _Rows(rows=[]),  # _work_stats
             _Rows(rows=[]),  # attributions
             _Rows(rows=[]),  # claims
+            _Rows(rows=[]),  # claim sources（本测试不构造来源）
             _Rows(rows=[]),  # work sources
             _Rows(rows=[]),  # work-guide sources
         ]

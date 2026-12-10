@@ -219,6 +219,21 @@ describe("MapPage layout", () => {
     });
   });
 
+  it("translates province codes without changing URL values or inventing cities", async () => {
+    const api = mockMapApi();
+    vi.stubGlobal("fetch", (url: string) =>
+      url.includes("/api/regions")
+        ? Promise.resolve(jsonResponse({ provinces: ["shaanxi", "shanxi"], cities: {} }))
+        : api(url)
+    );
+    renderPage(["/?province=shaanxi"]);
+    expect(await screen.findByRole("option", { name: "陕西" })).toHaveValue("shaanxi");
+    expect(screen.getByRole("option", { name: "山西" })).toHaveValue("shanxi");
+    expect(screen.getByLabelText("城市")).toBeDisabled();
+    expect(screen.getByText("暂无城市资料")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent("province=shaanxi");
+  });
+
   it("cascades province and city options and shows object counts", async () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/?province=%E9%99%95%E8%A5%BF"]);

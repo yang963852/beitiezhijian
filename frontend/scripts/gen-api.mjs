@@ -50,9 +50,17 @@ mkdirSync(dirname(specPath), { recursive: true });
 writeFileSync(specPath, JSON.stringify(spec, null, 2) + "\n", "utf8");
 
 const out = resolve(root, "src/api/schema.ts");
-execFileSync("npx", ["openapi-typescript", specPath, "-o", out], { cwd: root, stdio: "inherit" });
+// 直接用当前 Node 运行本地依赖的入口，而不是 `npx`：Windows 上 Node 不允许
+// 不经 shell 启动 npx.cmd（EINVAL），这样写也不依赖网络或全局安装。
+const nodeModules = resolve(root, "node_modules");
+const run = (entry, args) =>
+  execFileSync(process.execPath, [resolve(nodeModules, entry), ...args], {
+    cwd: root,
+    stdio: "inherit",
+  });
+run("openapi-typescript/bin/cli.js", [specPath, "-o", out]);
 
 // 生成器输出与仓库 Prettier 风格对齐，保证连续两次生成得到相同产物，
 // 也避免 format:check 把生成文件计为未格式化。
-execFileSync("npx", ["prettier", "--write", specPath, out], { cwd: root, stdio: "inherit" });
+run("prettier/bin/prettier.cjs", ["--write", specPath, out]);
 console.log(`Wrote ${out}`);
