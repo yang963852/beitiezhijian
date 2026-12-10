@@ -182,7 +182,11 @@ class Object(Base):
 class Media(Base):
     """实物图像表：每条记录是一幅与实物关联的图像。"""
     __tablename__ = "media"
-    __table_args__ = (UniqueConstraint("id"),)
+    # 按实物查图像是实物详情的固定路径，必须有索引（T73）。
+    __table_args__ = (
+        UniqueConstraint("id"),
+        Index("ix_media_object_id", "object_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)
     object_id: Mapped[str] = mapped_column(
@@ -389,6 +393,8 @@ class PersonRelation(Base):
             "state IN ('draft', 'reviewed')", name="person_relations_state_check"
         ),
         UniqueConstraint("from_id", "to_id", "type", name="uq_person_relation"),
+        # 三元组唯一约束的索引已覆盖按 from_id 的查询；按 to_id 查需要单独索引（T73）。
+        Index("ix_person_relations_to", "to_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
