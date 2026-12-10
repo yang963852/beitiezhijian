@@ -44,6 +44,19 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB  # PostgreSQL 数组与 
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column  # ORM 基类与声明式映射
 
 
+# T74：归属类型必须与非空的那一列对应。接口按 owner_type 与对应列一起过滤，
+# 两者不一致的行写得进去，却在任何详情里都查不到。迁移 t74 用同一段表达式。
+OWNER_MATCHES_COLUMN_SQL = (
+    "(owner_type = 'work' AND work_id IS NOT NULL AND object_id IS NULL)"
+    " OR (owner_type = 'object' AND object_id IS NOT NULL AND work_id IS NULL)"
+)
+# T74：经纬度范围检查；两列可同时为空，由 places_coordinates_complete_check 负责。
+COORDINATE_RANGE_SQL = (
+    "(longitude IS NULL OR longitude BETWEEN -180 AND 180)"
+    " AND (latitude IS NULL OR latitude BETWEEN -90 AND 90)"
+)
+
+
 class Base(DeclarativeBase):
     """所有模型的基类。SQLAlchemy 2.0 声明式风格，替代旧版 declarative_base()。"""
 
@@ -278,6 +291,7 @@ class Place(Base):
             " AND coordinate_meta IS NOT NULL)",
             name="places_coordinates_complete_check",
         ),
+        CheckConstraint(COORDINATE_RANGE_SQL, name="places_coordinate_range_check"),
         Index("ix_places_province", "province"),  # 按省份查询索引
         Index("ix_places_city", "city"),  # 按城市查询索引（T31）
     )
@@ -427,6 +441,10 @@ class Attribution(Base):
             "(work_id IS NOT NULL)::int + (object_id IS NOT NULL)::int = 1",
             name="attributions_exactly_one_owner_check",
         ),
+        # 约束：owner_type 与非空的那一列必须对应（T74）
+        CheckConstraint(
+            OWNER_MATCHES_COLUMN_SQL, name="attributions_owner_matches_column_check"
+        ),
         CheckConstraint(
             "role IN ('author-and-calligrapher', 'author', 'calligrapher',"
             " 'copyist', 'colophon-author', 'engraver', 'title-writer',"
@@ -477,6 +495,9 @@ class Claim(Base):
         CheckConstraint(
             "(work_id IS NOT NULL)::int + (object_id IS NOT NULL)::int = 1",
             name="claims_exactly_one_owner_check",
+        ),
+        CheckConstraint(
+            OWNER_MATCHES_COLUMN_SQL, name="claims_owner_matches_column_check"
         ),
         CheckConstraint(
             "kind IN ('source-report', 'scholarly-opinion', 'editor-interpretation')",
