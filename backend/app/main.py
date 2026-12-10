@@ -422,13 +422,25 @@ def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
     return detail
 
 
+def _event_order():
+    """流传事件的稳定排序：数值年代锚点升序在前，其余按事件 ID。
+
+    锚点规则与作品创作年代一致（T15 §3.1 的数值判定）：确年/约年取
+    year，区间取起点（缺失取终点）；争议、仅朝代与无法解析的日期没有
+    数值锚点，排在有数值的事件之后，并保持原有的 ID 次序。事件日期的
+    字段若不符合这套键名，不会猜测年份，仍按 ID 排序。
+    """
+    chrono = _chronology_sql(ProvenanceEvent.date, other_date_meanings=())
+    return (chrono.numeric_anchor.asc().nulls_last(), ProvenanceEvent.id)
+
+
 def _events(session: Session, object_id: str) -> list[ProvenanceEvent]:
-    """查询某实物的全部流传事件，按 ID 排序。"""
+    """查询某实物的全部流传事件，按年代锚点再按 ID 排序（见 _event_order）。"""
     rows = (
         session.execute(
             select(ProvenanceEvent)
             .where(ProvenanceEvent.object_id == object_id)
-            .order_by(ProvenanceEvent.id)
+            .order_by(*_event_order())
         )
         .scalars()
         .all()
@@ -484,13 +496,16 @@ _UNICODE_WHITESPACE = (
 )
 
 
-def _json_text_expression(key: str):
-    """读取 composition_date[key] 的 JSON 字符串，非字符串返回 NULL。
+def _json_text_expression(key: str, column=None):
+    """读取日期块[key] 的 JSON 字符串，非字符串返回 NULL。
+
+    默认读取 works.composition_date；排序流传事件时传入
+    provenance_events.date。
 
     T15 §3.1 的 era 必须是字符串；直接用 ->> 会把 123/true/["x"] 变成
     文本并误判为“仅朝代”。先判 json_typeof='string'，再取文本。
     """
-    raw_json = Work.composition_date[key]
+    raw_json = (Work.composition_date if column is None else column)[key]
     return case((func.json_typeof(raw_json) == "string", raw_json.as_string()), else_=None)
 
 
@@ -499,9 +514,11 @@ def _trim_text(expr):
     return func.btrim(expr, _UNICODE_WHITESPACE)
 
 
-def _json_numeric_expression(key: str):
-    """读取 composition_date[key] 的 JSON 数字，无效时返回 NULL。
+def _json_numeric_expression(key: str, column=None):
+    """读取日期块[key] 的 JSON 数字，无效时返回 NULL。
 
+    默认读取 works.composition_date；排序流传事件时传入
+    provenance_events.date。
     T15 §3.1：只接受 JSON number（json_typeof='number'，字符串 "185" 无效）；
     0 不是有效历史锚点；整数值浮点（185.0 / 1.85e2）归一为数值；
     非整数浮点与超出 JavaScript 安全整数范围的值无效。
@@ -512,7 +529,7 @@ def _json_numeric_expression(key: str):
     非 number 值不会执行 CAST：先由 CASE 判 json_typeof，再在 THEN
     分支内转换，避免非法文本让 PostgreSQL 报错。
     """
-    raw_json = Work.composition_date[key]
+    raw_json = (Work.composition_date if column is None else column)[key]
     raw_text = raw_json.as_string()
     is_number = func.json_typeof(raw_json) == "number"
     numeric_value = case((is_number, cast(raw_text, Double)), else_=None)
@@ -546,25 +563,37 @@ class _ChronologySql:
     numeric_anchor: object
 
 
-def _chronology_sql() -> _ChronologySql:
-    certainty = _json_text_expression("certainty")
-    shape = _json_text_expression("kind")
-    other_date = _json_text_expression("meaning").in_(OTHER_DATE_MEANINGS)
+def _chronology_sql(column=None, other_date_meanings=OTHER_DATE_MEANINGS) -> _ChronologySql:
+    """T15 §3.1 判定在 SQL 中的唯一实现点。
+
+    排序、date_kind 筛选与年份窗口共用同一组表达式，避免三处各写一套
+    判定而漂移；响应 chronology 由 app.chronology.derive_chronology
+    （Python 纯函数）派生，T50 用同一组契约向量验证两侧。
+
+    column 默认是 works.composition_date。流传事件复用同一套数值判定
+    对 provenance_events.date 排序，此时传入空的 other_date_meanings：
+    “meaning=production/colophon 表示不是创作年代”只对作品成立，拓印、
+    题跋恰恰是流传事件本身。
+    """
+    date_block = Work.composition_date if column is None else column
+    certainty = _json_text_expression("certainty", column)
+    shape = _json_text_expression("kind", column)
+    other_date = _json_text_expression("meaning", column).in_(other_date_meanings)
     # JSON null 也是显式字段，混合记录不能用旧值覆盖现行字段。
     legacy = and_(*(
-        func.json_typeof(Work.composition_date[key]).is_(None)
+        func.json_typeof(date_block[key]).is_(None)
         for key in CURRENT_YEAR_KEYS
     ))
     era = case(
         (other_date, None),
-        (and_(legacy, shape == "era", func.json_typeof(Work.composition_date["era"]).is_(None)),
-         _json_text_expression("eraLabel")),
-        else_=_json_text_expression("era"),
+        (and_(legacy, shape == "era", func.json_typeof(date_block["era"]).is_(None)),
+         _json_text_expression("eraLabel", column)),
+        else_=_json_text_expression("era", column),
     )
     era_present = and_(era.is_not(None), _trim_text(era) != "")
 
-    old_start = _json_numeric_expression("startYear")
-    old_end = _json_numeric_expression("endYear")
+    old_start = _json_numeric_expression("startYear", column)
+    old_end = _json_numeric_expression("endYear", column)
     old_precision = case(*(
         (and_(shape == kind, certainty == evidence), precision)
         for (kind, evidence), precision in LEGACY_KINDS.items()
@@ -572,10 +601,10 @@ def _chronology_sql() -> _ChronologySql:
     certainty = case((other_date, None), (legacy, old_precision), else_=certainty)
     year_value = case(
         (legacy, case((or_(old_end.is_(None), old_start == old_end), old_start))),
-        else_=_json_numeric_expression("year"),
+        else_=_json_numeric_expression("year", column),
     )
-    start_value = case((legacy, old_start), else_=_json_numeric_expression("range_start"))
-    end_value = case((legacy, old_end), else_=_json_numeric_expression("range_end"))
+    start_value = case((legacy, old_start), else_=_json_numeric_expression("range_start", column))
+    end_value = case((legacy, old_end), else_=_json_numeric_expression("range_end", column))
 
     point_valid = and_(
         or_(certainty == "certain", certainty == "approximate"),
