@@ -239,6 +239,33 @@ describe("PersonDetailPage", () => {
     expect(screen.queryByText(/代表作/)).not.toBeInTheDocument();
   });
 
+  it("renders biographies as Markdown with person links and language attributes", async () => {
+    const markdownPerson = {
+      ...personDetail,
+      zh: "### 生平\n\n曾任[端明殿学士](duan-ming-dian.md)，与[蔡京](../people/cai-jing.md)同朝。",
+      en: "### Life\n\nContemporary of [Cai Jing](../people/cai-jing.md).",
+    };
+    vi.stubGlobal("fetch", mockApi(markdownPerson));
+    const { container } = renderPage();
+
+    expect(await screen.findByRole("heading", { level: 3, name: "生平" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Life" })).toBeInTheDocument();
+    // 裸 .md 与小传中的 ../people/ 都指向人物页。
+    expect(screen.getByRole("link", { name: "端明殿学士" })).toHaveAttribute(
+      "href",
+      "/persons/duan-ming-dian"
+    );
+    expect(screen.getByRole("link", { name: "蔡京" })).toHaveAttribute("href", "/persons/cai-jing");
+    expect(screen.getByRole("link", { name: "Cai Jing" })).toHaveAttribute(
+      "href",
+      "/persons/cai-jing"
+    );
+    expect(screen.queryByText(/###/)).not.toBeInTheDocument();
+
+    // 中文为界面语言时，英文小传是次要版本并保留 lang 属性。
+    expect(container.querySelector(".markdown-prose--muted")).toHaveAttribute("lang", "en");
+  });
+
   it("uses the interface language for the name and life dates", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage("en");

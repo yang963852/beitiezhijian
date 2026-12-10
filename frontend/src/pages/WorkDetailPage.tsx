@@ -25,6 +25,7 @@ import {
   Section,
   Tag,
 } from "../components/ui";
+import { MarkdownProse } from "../components/MarkdownProse";
 import {
   attributionRolesEn,
   attributionRolesZh,
@@ -161,12 +162,7 @@ export function WorkDetailPage() {
 
       {background && (
         <Section title={t.backgroundLabel}>
-          <p
-            lang={background.lang}
-            className="mt-2 max-w-[72ch] text-ink-2 text-body leading-[1.75]"
-          >
-            {background.value}
-          </p>
+          <MarkdownProse markdown={background.value} lang={background.lang} />
           {backgroundMissing && (
             <p className="mt-2">
               <Tag variant="warn">{backgroundMissing}</Tag>
@@ -177,9 +173,7 @@ export function WorkDetailPage() {
 
       {guide && (
         <Section title={t.guideLabel}>
-          <p lang={guide.lang} className="mt-2 max-w-[72ch] text-ink-2 text-body leading-[1.75]">
-            {guide.text}
-          </p>
+          <MarkdownProse markdown={guide.text} lang={guide.lang} />
           {guide.missing && (
             <p className="mt-2">
               <Tag variant="warn">{guide.missing}</Tag>
@@ -312,7 +306,10 @@ export function WorkDetailPage() {
         <Section title={t.sourcesLabel}>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {work.sources.map((source) => (
-              <li key={source.id} className="text-ink-2 text-caption leading-[1.55]">
+              <li
+                key={source.id}
+                className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
+              >
                 <span className="text-ink">{source.title}</span>
                 {source.publisher && <span> · {source.publisher}</span>}
                 {source.locator && <span> · {source.locator}</span>}
