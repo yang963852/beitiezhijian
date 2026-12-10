@@ -13,7 +13,7 @@
 
 仓库**不包含**真实碑帖语料、生产数据库备份、服务器地址与域名解析记录、凭据，或个人部署/运维记录。合成测试数据只用于验证代码路径，不是真实碑帖内容。
 
-想判断项目能否跑起来，只需阅读「快速开始」「验证与测试」「部署到服务器」；其余文档是设计与开发过程记录，不是运行前置。项目当前处于内测阶段。
+想判断项目能否跑起来，只需阅读「快速开始」「验证与测试」「部署到服务器」；其余文档是设计与贡献者文档，不是运行前置。项目当前处于内测阶段。
 
 ## 核心功能
 
@@ -160,21 +160,18 @@ docs/               # 设计、任务清单、部署手册与验收证据
 - 搜索、筛选与分页的接口契约由合成数据验证，真实语料的分布与边界仍需维护者复核。
 - 英文界面文案与考证类型译名尚未经人工审定；史料字段按原文保留，不自动机器翻译。
 
-更详细的逐任务证据与未验证项见 `docs/DELIVERY-EVIDENCE.md`、`docs/I18N-EVIDENCE.md`、`docs/RUN-BASELINE.md` 及各领域证据文档。
+任务清单、逐任务证据、本地环境基线与验收截图属于开发过程记录，不随公开仓库发布；仓库只保留源码、复刻文档与设计/贡献者文档。
 
 ## 文档索引
 
-- `AGENTS.md` / `AGENTS.en.md`：Agent 行动指南与权限边界
+- `AGENTS.md` / `AGENTS.en.md`：Agent 与贡献者行动指南
 - `docs/ENGINEERING.md` / `docs/ENGINEERING.en.md`：工程思想参考
 - `docs/DEPLOY.md`：内测服务器部署手册（Nginx、systemd、数据库角色、备份与回滚）
 - `docs/CONTENT-RENDERING.md`：Markdown 内容渲染与移动端溢出的实现说明
-- `docs/FRONTEND-TASKS.md`：前端任务清单、验收标准与完成证据
-- `docs/RUN-BASELINE.md`：WSL 运行基线与环境限制
-- `docs/DELIVERY-EVIDENCE.md`：T67–T72 质量与交付证据
-- `docs/I18N-EVIDENCE.md`：T66 全站中英文完整性证据
-- `docs/WORKS-EVIDENCE.md`、`docs/CHRONOLOGY-EVIDENCE.md`、`docs/PERSONS-NOTES-EVIDENCE.md`：领域验收证据
-- `docs/MAP-PERFORMANCE.md`：地图聚合合成微基准
 - `docs/DESIGN-T09`–`DESIGN-T19`：信息架构、契约与技术设计
+- `前端工程方案.md`：前端信息架构与设计语言提案（设计文档）
+
+> 任务清单、逐任务证据、本地环境基线与验收截图属于开发过程记录，不在本仓库发布。
 
 ## 贡献与反馈
 
