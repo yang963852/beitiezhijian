@@ -1,0 +1,33 @@
+Documentation License
+=====================
+
+Documentation in this repository — including README.md, README.en.md,
+AGENTS.md, AGENTS.en.md, the files under docs/, and 前端工程方案.md — is
+licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+License (CC BY-SA 4.0).
+
+You are free to share and adapt the documentation for any purpose, provided
+that you give appropriate credit and distribute your contributions under the
+same license.
+
+Suggested attribution:
+  "碑帖之间" project, https://github.com/yang963852/beitiezhijian
+
+Full legal code:
+  https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+Human-readable deed:
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+Scope and exclusions
+--------------------
+
+- Source code, deployment configuration, scripts, generated API types, and
+  project-owned static assets are licensed under the MIT License; see LICENSE.
+- Third-party dependencies, fonts, images, and external resources keep their
+  own licenses. In particular, the front-end build includes third-party fonts
+  such as Noto Serif SC and LXGW WenKai; preserve their license notices when
+  distributing the built site.
+- This repository does not include the real stele corpus or production
+  database backups. A future publication of the corpus requires its own
+  rights statement and license.

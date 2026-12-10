@@ -165,6 +165,13 @@ Task lists, per-task evidence, local environment baselines, and acceptance scree
 
 > Task lists, per-task evidence, local environment baselines, and acceptance screenshots are development records and are not published in this repository.
 
+## License
+
+- **Source code** (`frontend/`, `backend/`, `deploy/`, root configuration and scripts, project-owned static assets): MIT, see [LICENSE](LICENSE).
+- **Documentation** (`README*`, `AGENTS*`, `docs/`, `前端工程方案.md`): CC BY-SA 4.0, see [LICENSE-DOCS](LICENSE-DOCS).
+- Third-party dependencies, fonts, and external resources retain their own licenses. Preserve their notices when distributing the built site (for example, the license files shipped with Noto Serif SC and LXGW WenKai).
+- The repository does not include the real stele corpus. A future data publication needs its own rights statement and license.
+
 ## Contributions and Feedback
 
 The project is primarily maintained by an individual. If you find an error or want to contribute material, contact the maintainer through a GitHub Issue. Before submitting code, read `AGENTS.md`, use a feature branch, run the tests, and open a PR. Do not commit real secrets, production data, or unauthorized images.
