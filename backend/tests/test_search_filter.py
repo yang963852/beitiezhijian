@@ -66,6 +66,9 @@ def search_engine():
                 {"id": 1, "title_zh": "曹全碑", "title_en": "Cao Quan Bei"},
                 {"id": 2, "title_zh": "九成宫醴泉铭", "title_en": None},
                 {"id": 3, "title_zh": "石门颂", "title_en": "Shimen Inscription"},
+                {"id": 4, "title_zh": "残本 1% 补记", "title_en": None},
+                {"id": 5, "title_zh": "甲_b 乙", "title_en": None},
+                {"id": 6, "title_zh": "丙\\丁", "title_en": None},
             ],
         )
     yield engine
@@ -99,11 +102,27 @@ def test_no_match_returns_empty(search_engine):
     assert _matching_ids(search_engine, "不存在") == []
 
 
-def test_percent_wildcard_keeps_existing_semantics(search_engine):
-    # T30 不改变匹配语义：% 仍是 LIKE 通配符，不转义、不抛错。
-    assert _matching_ids(search_engine, "%") == [1, 2, 3]
-    # _ 匹配任意单个字符；三条标题都非空，因此全部命中。
-    assert _matching_ids(search_engine, "_") == [1, 2, 3]
+def test_wildcard_characters_in_query_match_literally(search_engine):
+    # 检索词按字面匹配：% _ \ 不再是 LIKE 通配符，只命中真的含有这些字符的标题。
+    # （T30 曾把 % 和 _ 当通配符；这里改为字面匹配，是检索语义的有意变更。）
+    assert _matching_ids(search_engine, "%") == [4]
+    assert _matching_ids(search_engine, "1%") == [4]
+    assert _matching_ids(search_engine, "_") == [5]
+    assert _matching_ids(search_engine, "甲_b") == [5]
+    assert _matching_ids(search_engine, "甲Xb") == []
+    assert _matching_ids(search_engine, "\\") == [6]
+    assert _matching_ids(search_engine, "丙\\丁") == [6]
+    assert _matching_ids(search_engine, "%_\\") == []
+
+
+def test_pattern_escapes_like_special_characters():
+    from app.main import _like_pattern
+
+    assert _like_pattern("Cao") == "%Cao%"
+    assert _like_pattern("100%") == "%100\\%%"
+    assert _like_pattern("a_b") == "%a\\_b%"
+    assert _like_pattern("丙\\丁") == "%丙\\\\丁%"
+    assert _like_pattern("%_\\") == "%\\%\\_\\\\%"
 
 
 def test_compiled_filter_targets_both_work_columns():
@@ -118,6 +137,20 @@ def test_compiled_filter_targets_both_work_columns():
     assert "works.title_zh ILIKE" in sql
     assert "works.title_en ILIKE" in sql
     assert sql.count("ILIKE") == 2
+    # 转义符随模式一起下发；没有 ESCAPE 子句时反斜杠会被当作普通字符。
+    assert sql.count("ESCAPE '\\'") == 2
+
+
+def test_person_search_escapes_wildcards_too():
+    from app.main import _person_search_filter
+
+    sql = str(
+        _person_search_filter("a_b").compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "a\\_b" in sql
+    assert sql.count("ESCAPE '\\'") == 3
 
 
 class _EmptyResult:
@@ -209,6 +242,27 @@ def test_empty_query_does_not_filter(client_and_sessions, path):
         )
     )
     assert "ILIKE" not in sql
+
+
+_SEARCH_PATHS = ["/api/works", "/api/objects", "/api/places", "/api/people", "/api/notes"]
+
+
+@pytest.mark.parametrize("path", _SEARCH_PATHS)
+def test_query_at_length_limit_is_accepted(client_and_sessions, path):
+    client, _ = client_and_sessions
+
+    assert client.get(path, params={"q": "字" * 100}).status_code == 200
+
+
+@pytest.mark.parametrize("path", _SEARCH_PATHS)
+def test_over_long_query_is_rejected_without_querying(client_and_sessions, path):
+    client, sessions = client_and_sessions
+
+    response = client.get(path, params={"q": "字" * 101})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["query", "q"]
+    assert sessions[-1].statements == []
 
 
 def test_column_models_expose_english_fields():

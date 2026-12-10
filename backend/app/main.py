@@ -520,12 +520,32 @@ def _media(session: Session, object_id: str) -> list[Media]:
     return list(rows)
 
 
+# 检索词长度上限：标题与姓名远短于此值，超长词只会拖慢 LIKE 匹配。
+SEARCH_QUERY_MAX_LENGTH = 100
+
+# LIKE 模式里的特殊字符：转义符反斜杠，以及两个通配符 % 和 _。
+_LIKE_SPECIALS = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
+
+
+def _like_pattern(q: str) -> str:
+    """把检索词包成“包含该词”的 LIKE 模式，词里的 % _ \\ 按字面匹配。
+
+    不转义时，检索 "100%" 或 "a_b" 会被当作通配符，命中无关记录；
+    词首的反斜杠还会吞掉后面的字符。
+    """
+    return "%" + q.translate(_LIKE_SPECIALS) + "%"
+
+
+def _ilike(column, q: str):
+    return column.ilike(_like_pattern(q), escape="\\")
+
+
 def _search_filter(column_zh, column_en, q: str):
     """大小写不敏感的模糊搜索条件，同时匹配中文列与英文列。
 
     两个列都参与 OR；英文列为 NULL 时 SQL 返回 NULL，不影响另一列命中。
     """
-    return or_(column_zh.ilike(f"%{q}%"), column_en.ilike(f"%{q}%"))
+    return or_(_ilike(column_zh, q), _ilike(column_en, q))
 
 
 # JavaScript 安全整数范围：与前端 dates.ts 的有效年份判定对齐，
@@ -837,9 +857,9 @@ def _person_search_filter(q: str):
     """
     aliases_text = func.array_to_string(Person.aliases, " ")
     return or_(
-        Person.title_zh.ilike(f"%{q}%"),
-        Person.title_en.ilike(f"%{q}%"),
-        aliases_text.ilike(f"%{q}%"),
+        _ilike(Person.title_zh, q),
+        _ilike(Person.title_en, q),
+        _ilike(aliases_text, q),
     )
 
 
@@ -1198,7 +1218,7 @@ def list_works(
     category: Optional[str] = Query(None, pattern="^(bei|tie)$"),
     person: Optional[str] = None,
     place: Optional[str] = None,
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     year_start: Optional[int] = None,
     year_end: Optional[int] = None,
     date_kind: Optional[ChronologyKind] = None,
@@ -1278,7 +1298,7 @@ def list_objects(
     object_type: Optional[str] = None,
     place_id: Optional[str] = None,
     survival: Optional[str] = None,
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     session: Session = Depends(get_session),
 ):
     """实物检索：支持按作品、类型、馆藏地、存世状态筛选。
@@ -1389,7 +1409,7 @@ def list_places(
     province: Optional[str] = None,
     city: Optional[str] = None,
     kind: Optional[str] = None,
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     west: Optional[float] = None,
     south: Optional[float] = None,
     east: Optional[float] = None,
@@ -1455,7 +1475,7 @@ def get_source(source_id: str, session: Session = Depends(get_session)):
 
 @app.get("/api/people", response_model=list[PersonSummary] | PersonPage)
 def list_people(
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     dynasty: Optional[str] = None,
     scope: Literal["all", "calligrapher"] = "all",
     page: Optional[int] = Query(None, ge=1),
@@ -1536,7 +1556,7 @@ def _note_public_condition():
 
 @app.get("/api/notes", response_model=NotePage)
 def list_notes(
-    q: Optional[str] = None,
+    q: Optional[str] = Query(None, max_length=SEARCH_QUERY_MAX_LENGTH),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     session: Session = Depends(get_session),
