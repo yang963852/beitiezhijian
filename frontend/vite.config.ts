@@ -16,5 +16,8 @@ export default defineConfig({
   test: {
     environment: "jsdom", // 测试环境：浏览器 DOM 模拟
     setupFiles: ["./tests/setup.ts"], // 测试全局设置
+    // Node 26 默认开启内置 Web Storage；未提供 --localstorage-file 时 localStorage
+    // 为 undefined，并会遮蔽 jsdom 注入的同名全局。测试进程关闭该特性，改用 jsdom 实现。
+    execArgv: ["--no-experimental-webstorage"],
   },
 });
