@@ -25,6 +25,7 @@ from app.main import _object_detail, _sources_map, _work_detail, app  # noqa: E4
 from app.models import (  # noqa: E402
     Claim,
     Object as DbObject,
+    Place,
     ProvenanceEvent,
     Source,
     Work,
@@ -214,6 +215,30 @@ def test_sources_map_deduplicates_ids_and_skips_empty_input():
 
 
 # ── 实物详情 ─────────────────────────────────────────────────────────────
+
+
+def test_object_detail_counts_objects_of_its_place_only():
+    obj = _object()
+    obj.collection_place_id = "p1"
+    session = _FakeSession(
+        execute_results=[
+            _Rows(rows=[("p1", 4)]),  # _object_counts：只统计 p1
+            _Rows(scalars_values=[]),  # events
+            _Rows(scalars_values=[]),  # relationships
+            _Rows(scalars_values=[]),  # incoming relationships
+            _Rows(scalars_values=[]),  # media
+            _Rows(scalars_values=[]),  # claims
+            _Rows(scalars_values=[]),  # 实物自身来源
+        ],
+        get_value=Place(id="p1", name_zh="地点p1", kind="institution"),
+    )
+
+    detail = _object_detail(session, obj)
+
+    assert detail.collection_place is not None
+    assert detail.collection_place.object_count == 4
+    assert "objects.collection_place_id IN ('p1')" in _sql(session.statements[0])
+    assert not session.execute_results, "every prepared result must be consumed"
 
 
 def test_object_detail_fills_event_and_claim_sources_with_one_query_each():

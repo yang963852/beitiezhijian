@@ -37,6 +37,28 @@ class _Rows:
         return self._scalars_values
 
 
+class _CountRow:
+    """stats 语句的返回行：`.one()` 给出可按列名取值的一行。"""
+
+    _COLUMNS = (
+        "works",
+        "objects",
+        "places",
+        "sources",
+        "people",
+        "events",
+        "notes",
+        "media",
+    )
+
+    def __init__(self, values):
+        assert len(values) == len(self._COLUMNS)
+        self._row = type("Row", (), dict(zip(self._COLUMNS, values)))()
+
+    def one(self):
+        return self._row
+
+
 class _FakeSession:
     def __init__(self, execute_results=None, scalar_value=0):
         self.execute_results = list(execute_results or [])
@@ -207,22 +229,23 @@ def test_list_notes_rejects_invalid_pagination(client_and_session, params):
 
 def test_stats_notes_counts_only_public_rows(client_and_session):
     client, session = client_and_session
+    # 列顺序：works, objects, places, sources, people, events, notes, media。
+    session.execute_results = [_CountRow((7, 8, 9, 10, 11, 12, 3, 13))]
 
-    def scalar(statement):
-        sql = _sql(statement)
-        return 3 if "FROM notes" in sql else 7
-
-    session.scalar_value = scalar
     response = client.get("/api/stats")
 
     assert response.status_code == 200
-    assert response.json()["notes"] == 3
-    assert response.json()["works"] == 7
-    notes_sql = next(
-        _sql(statement)
-        for statement in session.scalar_statements
-        if "FROM notes" in _sql(statement)
-    )
+    body = response.json()
+    assert body["notes"] == 3
+    assert body["works"] == 7
+    assert body["media"] == 13
+
+    # 八个计数在同一条语句里返回，不再逐表往返。
+    assert len(session.statements) == 1
+    assert session.scalar_statements == []
+    sql = _sql(session.statements[0])
+    assert sql.count("count(*)") == 7
+    notes_sql = sql.split("FROM notes", 1)[1].split(") AS notes", 1)[0]
     assert "notes.visibility = 'public'" in notes_sql
     assert "notes.state = 'reviewed'" in notes_sql
     assert "notes.published_at IS NOT NULL" in notes_sql

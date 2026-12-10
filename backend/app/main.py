@@ -30,6 +30,7 @@ from sqlalchemy import (
     Integer,
     not_,
     or_,
+    ScalarSelect,
     select,
 )
 from sqlalchemy.orm import Session
@@ -193,13 +194,26 @@ def _coords_state(place: Place) -> str:
     return "secondary"
 
 
-def _object_counts(session: Session) -> dict[str, int]:
-    """一次 GROUP BY 统计每地现藏实物数（T14 §9.4），禁止逐地点 count。"""
-    rows = session.execute(
+def _object_counts(
+    session: Session, place_ids: Sequence[str] | None = None
+) -> dict[str, int]:
+    """一次 GROUP BY 统计现藏实物数（T14 §9.4），禁止逐地点 count。
+
+    place_ids 给定时只统计这些地点：实物详情、一页作品或带筛选的列表
+    不必再对整张 objects 表分组，查询走 ix_objects_collection_place。
+    None 表示全量统计（无筛选的地点列表等）。
+    """
+    stmt = (
         select(DbObject.collection_place_id, func.count(DbObject.id))
         .where(DbObject.collection_place_id.is_not(None))
         .group_by(DbObject.collection_place_id)
-    ).all()
+    )
+    if place_ids is not None:
+        wanted = list(dict.fromkeys(place_id for place_id in place_ids if place_id))
+        if not wanted:
+            return {}
+        stmt = stmt.where(DbObject.collection_place_id.in_(wanted))
+    rows = session.execute(stmt).all()
     return {place_id: int(count) for place_id, count in rows if place_id}
 
 
@@ -289,7 +303,7 @@ def _work_collections(
     places = (
         session.execute(select(Place).where(Place.id.in_(place_ids))).scalars().all()
     )
-    object_counts = _object_counts(session)
+    object_counts = _object_counts(session, place_ids)
     by_id = {place.id: _place_summary(session, place, object_counts) for place in places}
     return {
         work_id: [by_id[pid] for pid in entry.collection_place_ids if pid in by_id]
@@ -405,7 +419,7 @@ def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
         place = session.get(Place, obj.collection_place_id)
         if place:
             detail.collection_place = _place_summary(
-                session, place, _object_counts(session)
+                session, place, _object_counts(session, [place.id])
             )
     events = _events(session, obj.id)
     event_sources = _sources_map(session, "event", [event.id for event in events])
@@ -1265,7 +1279,9 @@ def list_objects(
     rows = session.execute(stmt).scalars().all()
     if not rows:
         return []
-    object_counts = _object_counts(session)
+    object_counts = _object_counts(
+        session, [o.collection_place_id for o in rows if o.collection_place_id]
+    )
     out = []
     for o in rows:
         summary = ObjectSummary.model_validate(o)
@@ -1384,7 +1400,7 @@ def list_places(
     places = session.execute(stmt).scalars().all()
     if not places:
         return []
-    object_counts = _object_counts(session)
+    object_counts = _object_counts(session, [place.id for place in places])
     return [_place_summary(session, place, object_counts) for place in places]
 
 
@@ -1554,27 +1570,42 @@ def get_note(note_id: str, session: Session = Depends(get_session)):
     return NoteDetail.model_validate(note)
 
 
+def _table_count(model) -> ScalarSelect:
+    """`SELECT count(*) FROM <table>`，作为 stats 语句里的标量子查询。"""
+    return select(func.count()).select_from(model.__table__).scalar_subquery()
+
+
 @app.get("/api/stats", response_model=Stats)
 def stats(session: Session = Depends(get_session)):
     """统计端点：各表的记录总数，用于首页展示。
 
     notes 只统计满足公开谓词的记录，不得暴露私有笔记行数（T17 §4.3）。
     """
-    def count(model):
-        return int(session.scalar(select(func.count()).select_from(model.__table__)) or 0)
-
+    # 八个计数在同一条语句里作为标量子查询返回，一次往返取齐。
+    public_notes = (
+        select(func.count(Note.id)).where(_note_public_condition()).scalar_subquery()
+    )
+    row = session.execute(
+        select(
+            _table_count(Work).label("works"),
+            _table_count(DbObject).label("objects"),
+            _table_count(Place).label("places"),
+            _table_count(Source).label("sources"),
+            _table_count(Person).label("people"),
+            _table_count(ProvenanceEvent).label("events"),
+            public_notes.label("notes"),
+            _table_count(Media).label("media"),
+        )
+    ).one()
     return Stats(
-        works=count(Work),
-        objects=count(DbObject),
-        places=count(Place),
-        sources=count(Source),
-        people=count(Person),
-        events=count(ProvenanceEvent),
-        notes=int(
-            session.scalar(select(func.count(Note.id)).where(_note_public_condition()))
-            or 0
-        ),
-        media=count(Media),
+        works=int(row.works),
+        objects=int(row.objects),
+        places=int(row.places),
+        sources=int(row.sources),
+        people=int(row.people),
+        events=int(row.events),
+        notes=int(row.notes),
+        media=int(row.media),
     )
 
 
