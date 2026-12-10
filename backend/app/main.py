@@ -32,7 +32,9 @@ from sqlalchemy import (
     or_,
     ScalarSelect,
     select,
+    text,
 )
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .chronology import (
@@ -40,7 +42,7 @@ from .chronology import (
     ChronologyKind, derive_chronology,
 )
 from .config import settings
-from .db import get_session
+from .db import engine, get_session
 from .models import (
     Attribution,
     Claim,
@@ -94,16 +96,23 @@ logger = logging.getLogger("beitiezhijian")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 # 创建 FastAPI 应用实例，API 文档挂在 /api/docs（Swagger UI）
-app = FastAPI(title="碑帖之间 API", version="1.0.0", docs_url="/api/docs")
-
-# CORS 中间件：允许所有来源的 GET 请求（仅开发环境使用）。
-# 生产环境由 Nginx 同源代理，不需要 CORS。
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # dev only; Nginx same-origin in production
-    allow_methods=["GET"],
-    allow_headers=["*"],
+app = FastAPI(
+    title="碑帖之间 API",
+    version="1.0.0",
+    docs_url="/api/docs" if settings.api_docs_enabled else None,
 )
+
+# CORS 中间件：只放行 CORS_ORIGINS 列出的来源，且只允许 GET。
+# 默认列表为空，即不开放跨域：开发时 Vite 把 /api 代理到后端，生产时由
+# Nginx 同源代理，两种部署都不需要跨域。需要直连后端调试时再设置
+# CORS_ORIGINS，例如 http://localhost:5173。
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_methods=["GET"],
+        allow_headers=["*"],
+    )
 
 
 # ================================================================ 辅助函数
@@ -1158,8 +1167,19 @@ def _person_detail(session: Session, person: Person) -> PersonDetail:
 
 @app.get("/api/health")
 def health() -> dict:
-    """健康检查端点，用于部署后验证服务可用性。"""
-    return {"status": "ok"}
+    """健康检查端点，用于部署后验证服务可用性。
+
+    进程存活时始终返回 200；database 字段报告数据库此刻是否可达，
+    供部署检查与排障使用。探测直接取一条连接执行 SELECT 1，不经过请求会话：
+    请求会话在结束时还会提交，数据库断开时那一步会再失败一次。
+    """
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        logger.warning("Health check cannot reach the database: %s", type(exc).__name__)
+        return {"status": "ok", "database": "unreachable"}
+    return {"status": "ok", "database": "ok"}
 
 
 @app.get("/api/dynasties", response_model=list[DynastySchema])

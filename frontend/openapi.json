@@ -8,7 +8,7 @@
     "/api/health": {
       "get": {
         "summary": "Health",
-        "description": "健康检查端点，用于部署后验证服务可用性。",
+        "description": "健康检查端点，用于部署后验证服务可用性。\n\n进程存活时始终返回 200；database 字段报告数据库此刻是否可达，\n供部署检查与排障使用。探测直接取一条连接执行 SELECT 1，不经过请求会话：\n请求会话在结束时还会提交，数据库断开时那一步会再失败一次。",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
