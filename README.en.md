@@ -4,6 +4,17 @@ Steles · Chronology · Calligraphers · Notes
 
 A personal knowledge-sharing platform for calligraphy learners, researchers, and enthusiasts. _Between Steles_ collects representative material survivals from Chinese history — engraved steles, canonical model-calligraphy albums, traced copies, ink rubbings, bamboo and wood slips, and bronze inscriptions — collectively "steles and works" (碑帖). It helps users discover steles near them or along their travels and learn their historical background, transmission stories, and the people connected with them. The project values authenticity: it does not aim at academic research, but at discovery, understanding, and sharing.
 
+## Repository Scope
+
+This repository contains only the project itself, sufficient to run and reproduce it:
+
+- front-end and back-end source, database migrations, tests, and synthetic test fixtures;
+- design/API documentation, the deployment manual, and generic Nginx/systemd configuration.
+
+It does **not** contain the real stele corpus, production database backups, server addresses or DNS records, credentials, or personal deployment/operations notes. The synthetic test data verifies code paths only; it is not real stele content.
+
+To determine whether the project runs, read only "Quick Start", "Verification", and "Deploying to a Server"; the remaining documents are design and contributor documents, not runtime prerequisites. The project is in internal testing.
+
 ## Core Features
 
 The first release is organized around four main sections:
@@ -140,21 +151,18 @@ docs/               # designs, task list, deployment runbook, and acceptance evi
 - Search, filter, and pagination contracts were verified with synthetic data; real-corpus distributions and edge cases still need maintainer review.
 - English interface copy and claim-kind translations have not been human-reviewed; historical fields remain in their source language and are not machine-translated.
 
-Per-task evidence and unverified items are recorded in `docs/DELIVERY-EVIDENCE.md`, `docs/I18N-EVIDENCE.md`, `docs/RUN-BASELINE.md`, and the domain evidence documents.
+Task lists, per-task evidence, local environment baselines, and acceptance screenshots are development records and are not published in this repository; only source, reproduction docs, and design/contributor docs are kept.
 
 ## Documentation Index
 
-- `AGENTS.md` / `AGENTS.en.md`: agent guidance and permission boundaries
+- `AGENTS.md` / `AGENTS.en.md`: agent and contributor guidance
 - `docs/ENGINEERING.md` / `docs/ENGINEERING.en.md`: engineering principles
 - `docs/DEPLOY.md`: internal-test server deployment runbook (Nginx, systemd, database roles, backup and rollback)
 - `docs/CONTENT-RENDERING.md`: Markdown content rendering and mobile overflow notes
-- `docs/FRONTEND-TASKS.md`: front-end task list, acceptance criteria, and evidence
-- `docs/RUN-BASELINE.md`: WSL run baseline and environment limits
-- `docs/DELIVERY-EVIDENCE.md`: T67–T72 quality and delivery evidence
-- `docs/I18N-EVIDENCE.md`: T66 site-wide bilingual evidence
-- `docs/WORKS-EVIDENCE.md`, `docs/CHRONOLOGY-EVIDENCE.md`, `docs/PERSONS-NOTES-EVIDENCE.md`: domain acceptance evidence
-- `docs/MAP-PERFORMANCE.md`: synthetic map-clustering microbenchmark
 - `docs/DESIGN-T09`–`DESIGN-T19`: information architecture, contracts, and technical designs
+- `前端工程方案.md`: front-end information architecture and design-language proposal (design document)
+
+> Task lists, per-task evidence, local environment baselines, and acceptance screenshots are development records and are not published in this repository.
 
 ## Contributions and Feedback
 

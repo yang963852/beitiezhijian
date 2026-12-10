@@ -99,9 +99,9 @@ The goal is to help users discover real stele survivals and learn about them —
 
 **Design and verification:** for architectural or security-sensitive changes, write a design note first and have it confirmed by the maintainer or reviewer before coding; then confirm correctness through automated tests or working examples.
 
-**Working directories and branches:** front end and back end repositories are managed independently, each on its own branch. main is the stable branch; Agents work on personal feature branches and open PRs, and never commit to main before merging.
+**Working directories and branches:** front end and back end repositories are managed independently, each on its own branch. main is the stable branch; the maintainer and Agents do day-to-day work on `dev/wsl` only, committing each meaningful change separately and pushing it to `dev/wsl`; never commit to main before merging. External contributors may use feature branches and open PRs.
 
-**Committing and pushing:** before committing or pushing, pull the latest main and merge (resolving conflicts). Commit messages follow the bilingual convention: a short Chinese title plus a detailed English body, for review and archival. Never commit useless files.
+**Committing and pushing:** before committing or pushing, pull the latest main and merge it into `dev/wsl` (resolving conflicts). Commit messages follow the bilingual convention: a short Chinese title plus a detailed English body, for review and archival. Never commit useless files.
 
 **PR review:** all changes go through a Pull Request, reviewed and merged by the maintainer or another Agent. An Agent must never merge its own PR into main.
 
