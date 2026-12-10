@@ -131,9 +131,10 @@ frontend/
 backend/
   app/              # FastAPI app, models, schemas, settings
   migrations/       # Alembic migrations
+  scripts/          # optional legacy knowledge importer
   tests/            # pytest and synthetic seed fixture
 deploy/             # Nginx and systemd deployment configs
-docs/               # designs, task list, deployment runbook, and acceptance evidence
+docs/               # designs, contributor docs, and deployment runbook
 ```
 
 ## Map and 3D Fallbacks

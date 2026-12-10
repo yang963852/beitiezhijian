@@ -140,9 +140,10 @@ frontend/
 backend/
   app/              # FastAPI 应用、模型、schema、配置
   migrations/       # Alembic 迁移
+  scripts/          # 可选的旧版知识库导入工具
   tests/            # pytest 与合成种子夹具
 deploy/             # Nginx 与 systemd 部署配置
-docs/               # 设计、任务清单、部署手册与验收证据
+docs/               # 设计、贡献者文档与部署手册
 ```
 
 ## 地图与三维回退
