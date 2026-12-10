@@ -1,6 +1,6 @@
 # 部署到服务器（内测）
 
-本文档面向首次把「碑帖之间」部署到内测服务器的维护者。默认支持并推荐 Ubuntu 24.04（自带 Python 3.12 与 PostgreSQL 16）；Ubuntu 22.04 需要额外添加 Python 3.12 源（如 deadsnakes PPA），PostgreSQL 16 从 PGDG 源安装。服务器为 4 核 / 4 GB 内存 / 3 Mbps，Node.js 24 只在构建机使用。
+本文档面向首次把「碑帖之间」部署到内测服务器的维护者。默认支持并推荐 Ubuntu 24.04（自带 Python 3.12 与 PostgreSQL 16）；Ubuntu 22.04 需要额外添加 Python 3.12 源（如 deadsnakes PPA），PostgreSQL 16 从 PGDG 源安装。服务器为 4 核 / 4 GB 内存 / 3 Mbps，Node.js 26 只在构建机使用。
 
 约定：
 
@@ -71,10 +71,10 @@ sudo install -d -m 700 -o beitie -g beitie /var/backups/beitiezhijian
 
 ## 2. 构建前端并上传
 
-在装有 Node.js 24 的构建机上：
+在装有 Node.js 26 的构建机上：
 
 ```bash
-source ~/.nvm/nvm.sh && nvm use 24
+source ~/.nvm/nvm.sh && nvm use 26
 cd frontend
 npm ci
 
@@ -540,7 +540,7 @@ systemctl status beitiezhijian --no-pager
 
 ## 13. 日常更新流程（速查）
 
-1. 构建机：`nvm use 24 && cd frontend && npm ci && npm run build`，上传并切换 `/var/www/beitiezhijian/dist`（保留 `dist.prev`）。
+1. 构建机：`nvm use 26 && cd frontend && npm ci && npm run build`，上传并切换 `/var/www/beitiezhijian/dist`（保留 `dist.prev`）。
 2. 服务器：`sudo -u beitie git -C /srv/beitiezhijian pull`。
 3. 如 `requirements-prod-lock.txt` 有变化：重新安装依赖。
 4. 迁移前用 `beitie_backup` 执行 `pg_dump`（见 9.1），然后按第 5 节以 owner 账号执行 `alembic upgrade head`。

@@ -30,7 +30,7 @@ Separated front end and back end:
 
 ### Prerequisites
 
-- Node.js 24 (see `.nvmrc`), npm
+- Node.js 26 (see `.nvmrc`), npm
 - Python 3.12+, a project-local virtual environment
 - PostgreSQL 16+ (local or an isolated test database)
 
@@ -53,7 +53,7 @@ cp .env.example .env          # fill in DATABASE_URL; never commit real credenti
 ### Front end
 
 ```bash
-source ~/.nvm/nvm.sh && nvm use 24
+source ~/.nvm/nvm.sh && nvm use 26
 cd frontend
 npm ci
 npm run dev
@@ -65,7 +65,7 @@ The map is optional: set `VITE_TIANDITU_KEY=<your Tianditu browser key>` in `fro
 
 ## Verification
 
-Front end (`frontend/`, Node 24):
+Front end (`frontend/`, Node 26):
 
 ```bash
 npm run lint

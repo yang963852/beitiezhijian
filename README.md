@@ -30,7 +30,7 @@
 
 ### 前置条件
 
-- Node.js 24（根目录 `.nvmrc`），npm
+- Node.js 26（根目录 `.nvmrc`），npm
 - Python 3.12+，项目内虚拟环境
 - PostgreSQL 16+（本地或隔离测试库）
 
@@ -53,7 +53,7 @@ cp .env.example .env          # 填入 DATABASE_URL；不要提交真实凭据
 ### 前端
 
 ```bash
-source ~/.nvm/nvm.sh && nvm use 24
+source ~/.nvm/nvm.sh && nvm use 26
 cd frontend
 npm ci
 npm run dev
@@ -65,7 +65,7 @@ npm run dev
 
 ## 验证与测试
 
-前端（`frontend/`，Node 24）：
+前端（`frontend/`，Node 26）：
 
 ```bash
 npm run lint
@@ -100,7 +100,7 @@ npm run gen:api -- http://127.0.0.1:8000/openapi.json
 
 完整步骤见 [`docs/DEPLOY.md`](docs/DEPLOY.md)，可直接使用的配置在 `deploy/nginx/beitiezhijian.conf` 与 `deploy/systemd/beitiezhijian.service`，后端运行依赖的 Linux/Python 3.12 精确版本见 [`backend/requirements-prod-lock.txt`](backend/requirements-prod-lock.txt)。要点：
 
-- 前端用 Node.js 24 构建后上传 `frontend/dist`，Nginx 用 `try_files` 回退到 `index.html`。
+- 前端用 Node.js 26 构建后上传 `frontend/dist`，Nginx 用 `try_files` 回退到 `index.html`。
 - 数据库分两个角色：迁移用 owner，运行用只读账号；先执行 `alembic upgrade head`，再启动服务。
 - systemd 以 2 个 worker 运行 Uvicorn；`API_DOCS_ENABLED=false`，不要设置 `FRONTEND_DIST`。
 - 健康检查必须解析 `/api/health` 的 `database == "ok"`，HTTP 200 不代表数据库可用。

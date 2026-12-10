@@ -80,3 +80,24 @@ source ~/.nvm/nvm.sh && nvm use 24
 - 同一 WSL 环境可按第 2、3 节命令复现依赖安装、前端检查结果与后端跳过行为。
 - 前端构建、Lint、15 项测试可复现通过；格式检查与后端 14 项测试未通过/未执行，原因已列明。
 - 视觉与浏览器运行时未验证，不将 HTTP 探活等同于页面验收。
+
+## 7. 2026-12-10 更新：Node 26 运行基线
+
+根目录 `.nvmrc` 已由 `24` 切换为 `26`，`frontend/package.json` 的
+`engines.node` 要求 `>=26.0.0`。Node 26 默认启用的内置 Web Storage 会在未提供
+`--localstorage-file` 时让 `globalThis.localStorage` 为 `undefined`，并遮蔽
+jsdom 注入的同名全局，导致 Vitest 用例失败；`frontend/vite.config.ts` 已通过
+`test.execArgv` 向测试进程传入 `--no-experimental-webstorage`，改用 jsdom 实现。
+
+Node v26.14.0（npm 11.21.3）实测：
+
+| 命令 | 退出码 | 结果 |
+| --- | --- | --- |
+| `npm ci` | 0 | 安装 402 个包，审计 409 个包，0 漏洞 |
+| `npm run lint` | 0 | 通过 |
+| `npm test` | 0 | 49 个测试文件、424 项用例全部通过 |
+| `npm run build` | 0 | `tsc --noEmit` + Vite 构建通过（约 2.8 s） |
+| `npm run dev -- --host 127.0.0.1 --port 5199` | 运行中 | 首屏 `GET /` 返回 200 |
+
+同一配置在 Node v24.23.0 下运行 `npm test` 同样 424 项通过，便于过渡期双版本并行。
+第 1—6 节保留为 2026-12-09 T20 的历史环境快照，不再代表当前基线。
