@@ -2,6 +2,8 @@
 
 本文档面向首次把「碑帖之间」部署到内测服务器的维护者。默认支持并推荐 Ubuntu 24.04（自带 Python 3.12 与 PostgreSQL 16）；Ubuntu 22.04 需要额外添加 Python 3.12 源（如 deadsnakes PPA），PostgreSQL 16 从 PGDG 源安装。服务器为 4 核 / 4 GB 内存 / 3 Mbps，Node.js 26 只在构建机使用。
 
+> **ICP 备案是大陆服务器的前置条件**：服务器位于中国大陆时，域名必须先完成 ICP 备案，才能通过 80/443 对外提供网页服务。备案审核期间，腾讯云等云厂商会拦截未备案域名的网页访问，HTTP-01 校验、证书签发与 HTTPS 均无法完成；这不是服务器配置问题。实测过程与结论见第 14 节。
+
 约定：
 
 - 示例域名统一写作 `beitie.example.com`，部署时整体替换为真实域名。
@@ -301,6 +303,8 @@ curl -fsS http://127.0.0.1:8000/api/health
 
 ## 7. 安装 Nginx 与 TLS
 
+> **备案前提（腾讯云大陆服务器，2026-12-10 实测）**：ICP 备案通过前，腾讯云会拦截未备案域名的 80 与 443 网页访问，HTTP-01 校验无法完成；此时**不要执行 7.1 的证书签发**。安全组可以提前放行 443——放行后若无进程监听，外网表现为 `Connection refused`，属正常。详细实测与结论见第 14 节。
+
 复制配置并替换域名：
 
 ```bash
@@ -499,7 +503,7 @@ sudo -u beitie env \
 - **`VITE_TIANDITU_KEY` 是构建时变量**：必须在 `npm run build` 前设置（`.env.local` 或环境变量），部署后修改服务器环境变量无效，需要重新构建。Key 应绑定域名并限制配额；无 Key 时地图降级为列表。
 - **API 文档**：`API_DOCS_ENABLED=false` 会关闭 `/api/docs`，但应用没有设置 `openapi_url=None`，`/openapi.json` 仍由 FastAPI 提供。Nginx 配置已为 `location = /openapi.json` 增加反代，使文档中给出的 schema 地址可用；如果 schema 不应公开，删除该 location 并显式 `return 404`（或修改应用设置 `openapi_url=None`）。Swagger UI 开启时会从 jsdelivr CDN 加载资源，访问不了 CDN 时文档页不可用，不影响 API。
 - **`FRONTEND_DIST`**：只适合单进程本地预览，没有 SPA 回退，深链接会 404；生产必须由 Nginx 托管，`backend/.env` 不要设置该变量。
-- **TLS/HSTS**：证书使用 Let's Encrypt webroot 续期；HSTS 在 Nginx 配置中默认注释，确认续期与全站 HTTPS 正常后再启用。
+- **TLS/HSTS**：证书使用 Let's Encrypt webroot 续期；HSTS 在 Nginx 配置中默认注释，确认续期与全站 HTTPS 正常后再启用。**大陆服务器在 ICP 备案通过前，腾讯云会拦截未备案域名的 80/443，不能提前签发证书或启用 HTTPS**；实测见第 14 节。
 - **未包含**：CI、监控/告警、Nginx 限流、严格 CSP。只读公开站可先用内测，但建议上线后补齐。
 
 ## 12. 回滚
@@ -546,3 +550,58 @@ systemctl status beitiezhijian --no-pager
 4. 迁移前用 `beitie_backup` 执行 `pg_dump`（见 9.1），然后按第 5 节以 owner 账号执行 `alembic upgrade head`。
 5. `sudo systemctl restart beitiezhijian`，执行健康检查与深链接冒烟。
 6. 如仅前端变化，无需重启后端，`systemctl reload nginx` 即可（静态文件已替换）。
+
+## 14. 备案前 HTTPS 拦截实测（腾讯云，2026-12-10）
+
+前提：服务器位于腾讯云大陆地域（轻量应用服务器，北京），域名已解析但 ICP 备案尚在审核中。本节回答“备案未通过时能否先上 HTTPS”，结论是**不能**。
+
+### 14.1 测试方法
+
+- **HTTP/80**：直接从公网请求域名，观察状态码与跳转地址。
+- **443 TCP**：用 `check-host.net` 的 TCP 检查，从海外多个节点连接 `域名:443`，确认传输层是否可达。
+- **443 TLS/HTTPS**：用 `check-host.net` 的 HTTP 检查访问 `https://域名/`，并在一台海外代理出口上用 `curl` 复测；同时在服务器上临时启动自签名 443 监听作为对照组。
+- **同机房回环**：在服务器上用 `curl --resolve 域名:443:服务器公网IP https://域名/` 访问自己的公网 IP，区分“服务器自身可用”与“外网可用”。
+
+### 14.2 实测结果
+
+| 检查 | 结果 |
+| --- | --- |
+| HTTP/80 | `302` 到 `https://dnspod.qcloud.com/static/webblock.html?d=<域名>` |
+| 443 TCP（海外 4 节点） | 均能建立 TCP 连接（香港、以色列、瑞典、乌克兰，约 0.3–0.6 s） |
+| 443 TLS/HTTPS（海外检测节点） | `Connection reset by peer`（奥地利、西班牙） |
+| 443 TLS（海外代理出口） | `OpenSSL SSL_connect: SSL_ERROR_SYSCALL` |
+| 同机房回环（临时自签名监听） | 稳定 `200`；这只是腾讯云内部回环，不代表外网可用 |
+
+结论：
+
+1. 腾讯云按 SNI 拦截未备案域名的 443 HTTPS：TCP 能连通，但 TLS/HTTP 请求被重置。
+2. 因此即使通过 DNS-01 或 TLS-ALPN-01 成功签发证书，外网仍无法访问 HTTPS；HTTP-01 依赖 80 端口，同样不可用。**备案通过前不要尝试任何证书签发方式。**
+3. 备案期间只能用 `http://服务器IP` 做内测；备案通过后再执行 7.1/7.2。
+4. 安全组可以提前放行 443；没有监听时外网显示 `Connection refused` 是正常现象。
+
+### 14.3 复现与清理
+
+```bash
+# HTTP/80
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://你的域名/
+
+# 443 TCP/TLS（<服务器IP> 换成域名解析到的公网 IP）
+openssl s_client -connect <服务器IP>:443 -servername 你的域名 </dev/null
+
+# 海外视角：check-host.net 的 TCP / HTTP 检查
+# https://check-host.net/check-tcp?host=<域名>:443
+# https://check-host.net/check-http?host=https://<域名>/
+```
+
+如为诊断临时启动自签名 443 监听：
+
+```bash
+sudo install -d -m 700 /etc/nginx/sni-test
+sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+  -keyout /etc/nginx/sni-test/key.pem -out /etc/nginx/sni-test/cert.pem \
+  -subj "/CN=你的域名" \
+  -addext "subjectAltName=DNS:你的域名,DNS:www.你的域名"
+# 在 Nginx 中临时增加 listen 443 ssl 的 server 块，nginx -t && systemctl reload nginx
+```
+
+测试完必须删除临时 server 块与证书，并 `nginx -t && systemctl reload nginx`。`reload` 后旧 worker 可能短暂保留 443 监听；确认 `ss -lntp | grep ':443'` 无输出，必要时 `systemctl restart nginx`。不要在 443 上长期保留自签名或无证书服务。
