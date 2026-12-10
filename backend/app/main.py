@@ -127,6 +127,29 @@ def _sources(session: Session, entity_type: str, entity_id: str) -> list[SourceS
     return [SourceSchema.model_validate(r) for r in rows]
 
 
+def _sources_map(
+    session: Session, entity_type: str, entity_ids: Sequence[str]
+) -> dict[str, list[SourceSchema]]:
+    """一次查询批量取多个同类实体的文献来源，键为实体 ID。
+
+    与 _sources 同源同值（同一张 source_refs 中间表，同一排序），供详情页
+    给一组事件或考证主张回填来源，避免逐条查询。
+    """
+    unique_ids = list(dict.fromkeys(entity_ids))
+    if not unique_ids:
+        return {}
+    rows = session.execute(
+        select(SourceRef.entity_id, Source)
+        .join(Source, Source.id == SourceRef.source_id)
+        .where(SourceRef.entity_type == entity_type, SourceRef.entity_id.in_(unique_ids))
+        .order_by(SourceRef.entity_id, Source.id)
+    ).all()
+    grouped: dict[str, list[SourceSchema]] = {}
+    for entity_id, source in rows:
+        grouped.setdefault(entity_id, []).append(SourceSchema.model_validate(source))
+    return grouped
+
+
 def _work_sources(session: Session, work_id: str) -> list[SourceSchema]:
     """作品的文献来源 + 导读文章的文献来源，按 source id 去重。
 
@@ -311,9 +334,9 @@ def _work_detail(session: Session, work: Work) -> WorkDetail:
     detail.attributions = [
         AttributionSchema.model_validate(a) for a in _attributions(session, "work", work.id)
     ]
-    detail.claims = [
-        ClaimSchema.model_validate(c) for c in _claims(session, "work", work.id)
-    ]
+    claims = _claims(session, "work", work.id)
+    claim_sources = _sources_map(session, "claim", [claim.id for claim in claims])
+    detail.claims = [_claim_detail(claim, claim_sources.get(claim.id, [])) for claim in claims]
     detail.sources = _work_sources(session, work.id)
     return detail
 
@@ -356,6 +379,22 @@ def _claims(session: Session, owner_type: str, owner_id: str) -> list[Claim]:
     return list(rows)
 
 
+def _claim_detail(claim: Claim, sources: list[SourceSchema]) -> ClaimSchema:
+    """考证主张及其文献来源（source_refs 中 entity_type='claim' 的记录）。"""
+    schema = ClaimSchema.model_validate(claim)
+    schema.sources = sources
+    return schema
+
+
+def _event_detail(
+    event: ProvenanceEvent, sources: list[SourceSchema]
+) -> EventSchema:
+    """流传事件及其文献来源（source_refs 中 entity_type='event' 的记录）。"""
+    schema = EventSchema.model_validate(event)
+    schema.sources = sources
+    return schema
+
+
 def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
     """构建实物详情：馆藏地点、流传事件、关联实物、图像、考证、来源。"""
     detail = ObjectDetail.model_validate(obj)
@@ -367,14 +406,18 @@ def _object_detail(session: Session, obj: DbObject) -> ObjectDetail:
             detail.collection_place = _place_summary(
                 session, place, _object_counts(session)
             )
+    events = _events(session, obj.id)
+    event_sources = _sources_map(session, "event", [event.id for event in events])
     detail.provenance_events = [
-        EventSchema.model_validate(e) for e in _events(session, obj.id)
+        _event_detail(event, event_sources.get(event.id, [])) for event in events
     ]
     detail.relationships = [
         RelSchema.model_validate(r) for r in _relationships(session, obj.id)
     ]
     detail.media = [MediaSchema.model_validate(m) for m in _media(session, obj.id)]
-    detail.claims = [ClaimSchema.model_validate(c) for c in _claims(session, "object", obj.id)]
+    claims = _claims(session, "object", obj.id)
+    claim_sources = _sources_map(session, "claim", [claim.id for claim in claims])
+    detail.claims = [_claim_detail(claim, claim_sources.get(claim.id, [])) for claim in claims]
     detail.sources = _sources(session, "object", obj.id)
     return detail
 

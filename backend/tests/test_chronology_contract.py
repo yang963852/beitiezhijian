@@ -273,6 +273,7 @@ def test_work_detail_copies_chronology_and_keeps_raw():
             _Rows(rows=[]),  # _work_stats
             _Rows(rows=[]),  # attributions
             _Rows(rows=[]),  # claims
+            _Rows(rows=[]),  # claim sources（本测试不构造来源）
             _Rows(rows=[]),  # work sources
             _Rows(rows=[]),  # work-guide sources
         ]
