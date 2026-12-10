@@ -16,7 +16,7 @@ export const enStrings: Strings = {
   settingsLabel: "Settings",
   loading: "Loading…",
   empty: "Nothing here yet.",
-  loadError: (message) => `Data failed to load: ${message}`,
+  loadErrorTitle: "Data failed to load: ",
   routeLoadErrorTitle: "Page resource failed to load",
   routeLoadError: "A page resource failed to load. Reload to try again.",
   backHome: "Back to map",

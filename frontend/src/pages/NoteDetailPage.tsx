@@ -19,7 +19,7 @@ import { ApiError } from "../api/client";
 import { useNote } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { BackLink, ErrorNotice, Loading, Tag } from "../components/ui";
+import { BackLink, ErrorNotice, ArticleSkeleton, Tag } from "../components/ui";
 import { MarkdownNote } from "../components/MarkdownNote";
 import { formatPublishedDate } from "../lib/dates";
 
@@ -35,7 +35,7 @@ export function NoteDetailPage() {
     }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
   }
-  if (!query.data) return <Loading />;
+  if (!query.data) return <ArticleSkeleton />;
   const note = query.data;
 
   const primaryTitle = locale === "en" && note.title_en ? note.title_en : note.title_zh;
@@ -59,19 +59,19 @@ export function NoteDetailPage() {
       <header className="mb-5">
         <h1
           lang={primaryTitle === note.title_zh ? "zh-Hans" : "en"}
-          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+          className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
           {primaryTitle}
         </h1>
         {secondaryTitle && secondaryTitle !== primaryTitle && (
           <p
             lang={secondaryTitle === note.title_zh ? "zh-Hans" : "en"}
-            className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]"
+            className="mt-1 text-ink-3 text-label leading-[1.45]"
           >
             {secondaryTitle}
           </p>
         )}
-        <p className="mt-2 mb-0 font-kai text-xs text-ink-4">
+        <p className="mt-2 mb-0 font-kai text-caption text-ink-4">
           <time dateTime={note.published_at}>{formatPublishedDate(note.published_at, locale)}</time>
         </p>
       </header>
@@ -86,7 +86,7 @@ export function NoteDetailPage() {
           <MarkdownNote markdown={body.text} lang={body.lang} />
         </>
       ) : (
-        <p className="font-kai text-sm text-ink-3">{t.noteNoBody}</p>
+        <p className="font-kai text-body text-ink-3">{t.noteNoBody}</p>
       )}
 
       <BackLink to="/notes" label={t.notesTitle} />

@@ -65,24 +65,26 @@ export default {
 
       /* ── 字体系统 ──────────────────────────────────────────── */
       fontFamily: {
-        // 中文衬线：正文与标题。Noto Serif CJK SC 覆盖 Linux 常见安装。
+        // 中文衬线：正文与标题。首项为自托管思源宋体（main.tsx 引入），
+        // 其后是各平台常见安装，最后才是系统衬线兜底。
         zh: [
+          '"Noto Serif SC"',
           '"Source Han Serif SC"',
           '"Source Han Serif CN"',
           '"Noto Serif CJK SC"',
-          '"Noto Serif SC"',
           '"Songti SC"',
           '"STSong"',
           '"SimSun"',
           "serif",
         ],
-        // 楷体：界面元素与标签；缺失时回退系统衬线，保证可读
+        // 楷体：引子、提示与标签。首项为自托管霞鹜文楷。
         kai: [
+          '"LXGW WenKai"',
           '"Kaiti SC"',
           '"STKaiti"',
           '"KaiTi"',
           '"KaiTi_GB2312"',
-          '"Noto Serif CJK SC"',
+          '"Noto Serif SC"',
           "serif",
         ],
         // 阅读衬线：西文正文 + 中文衬线兜底
@@ -92,9 +94,9 @@ export default {
           "Palatino",
           "Georgia",
           '"Noto Serif"',
+          '"Noto Serif SC"',
           '"Source Han Serif SC"',
           '"Noto Serif CJK SC"',
-          '"Noto Serif SC"',
           "serif",
         ],
         // 等宽：坐标与编号
@@ -137,6 +139,22 @@ export default {
         md: "6px",
         lg: "8px",
         xl: "8px",
+      },
+
+      /* ── 字号令牌：全站只引用这一组，不再散落任意 px/rem ─────
+         只定义字号，不带行高：行高仍由元素自身的 leading-* 决定，
+         避免令牌与局部行高互相覆盖。 */
+      fontSize: {
+        micro: "11.5px",
+        caption: "12.5px",
+        note: "13px",
+        label: "13.5px",
+        body: "14.5px",
+        lead: "15px",
+        title: "15.5px",
+        // 列表页标题与详情页标题
+        heading: "26px",
+        display: "clamp(25px, 2.1vw, 31px)",
       },
 
       /* ── 间距与布局 ────────────────────────────────────────── */

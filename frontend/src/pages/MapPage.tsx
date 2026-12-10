@@ -33,7 +33,7 @@ import {
   useListParams,
   type PlacesParams,
 } from "../lib/url-params";
-import { Empty, ErrorNotice, Loading } from "../components/ui";
+import { Empty, ErrorNotice, ListSkeleton, Select, TextInput } from "../components/ui";
 
 export function MapPage({
   mapConfigured,
@@ -228,7 +228,7 @@ export function MapPage({
       <div
         role="region"
         aria-label={t.mapAttribution}
-        className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[68px] lg:h-[calc(100dvh-78px)]"
+        className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:h-[calc(100dvh-var(--header-h)-24px)]"
       >
         <AtlasMap
           places={places}
@@ -258,12 +258,12 @@ export function MapPage({
           type="button"
           onClick={() => requestLocation(true)}
           disabled={geoState === "locating"}
-          className="absolute right-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-[13px] text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
+          className="absolute right-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
         >
           {geoState === "locating" ? t.locating : t.locateMe}
         </button>
         {geoState === "failed" && (
-          <p className="absolute right-3 top-[60px] z-10 m-0 max-w-[220px] rounded-md border border-draft-line bg-draft-wash px-2 py-1 font-kai text-[12px] leading-[1.5] text-draft">
+          <p className="absolute right-3 top-[60px] z-10 m-0 max-w-[220px] rounded-md border border-draft-line bg-draft-wash px-2 py-1 font-kai text-caption leading-[1.5] text-draft">
             {t.locateFailed}
           </p>
         )}
@@ -271,18 +271,18 @@ export function MapPage({
           <button
             type="button"
             onClick={applyAreaSearch}
-            className="absolute left-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-[13px] text-ink-2 shadow-sm hover:text-accent-strong"
+            className="absolute left-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
           >
             {t.searchThisArea}
           </button>
         )}
         {values.bounds && (
           <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-2 py-1 shadow-sm">
-            <span className="font-kai text-[12px] text-ink-3">{t.areaSearchActive}</span>
+            <span className="font-kai text-caption text-ink-3">{t.areaSearchActive}</span>
             <button
               type="button"
               onClick={clearAreaSearch}
-              className="min-h-[36px] font-kai text-[12px] text-accent-strong hover:underline"
+              className="min-h-[36px] font-kai text-caption text-accent-strong hover:underline"
             >
               {t.clearAreaSearch}
             </button>
@@ -293,32 +293,33 @@ export function MapPage({
       {/* ── 地点列表：桌面右栏，窄屏可折叠 ─────────────────── */}
       <section
         aria-labelledby="places-heading"
-        className="order-2 flex min-w-0 flex-col rounded-lg border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[68px] lg:h-[calc(100dvh-78px)] lg:overflow-hidden"
+        className="order-2 flex min-w-0 flex-col rounded-lg border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
       >
         <header className="px-4 pt-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="places-heading" className="m-0 font-zh text-base font-semibold text-ink">
               {t.placesTitle}
             </h2>
-            <Link to="/works" className="font-kai text-[13px] text-accent-strong hover:underline">
+            <Link to="/works" className="font-kai text-note text-accent-strong hover:underline">
               {t.navWorks} →
             </Link>
           </div>
-          <p className="mt-1 font-kai text-[12.5px] leading-[1.6] text-ink-4">{t.mapHint}</p>
+          <p className="mt-1 font-kai text-caption leading-[1.6] text-ink-4">{t.mapHint}</p>
 
           <button
             type="button"
             aria-expanded={listOpen}
             aria-controls="place-list"
             onClick={() => setListOpen((open) => !open)}
-            className="mt-2 mb-1 min-h-[44px] w-full rounded-md border border-line bg-surface-sunken px-3 font-kai text-[13px] text-ink-2 lg:hidden"
+            className="mt-2 mb-1 min-h-[44px] w-full rounded-md border border-line bg-surface-sunken px-3 font-kai text-note text-ink-2 lg:hidden"
           >
             {listOpen ? t.hidePlaces : t.showPlaces}
           </button>
         </header>
 
         <div className="space-y-2 px-4 pb-3">
-          <input
+          <TextInput
+            variant="sunken"
             value={q}
             onChange={(e) => {
               const next = e.target.value || undefined;
@@ -339,15 +340,14 @@ export function MapPage({
             }}
             placeholder={t.searchPlaces}
             aria-label={t.searchPlaces}
-            className="focus-accent w-full min-h-[44px] lg:min-h-[38px] px-3 rounded-sm bg-surface-sunken border border-transparent text-sm font-zh transition-all"
+            className="w-full lg:min-h-[38px]"
           />
 
           <div className="grid grid-cols-2 gap-2">
-            <select
+            <Select
               value={province}
               onChange={(e) => changeProvince(e.target.value)}
               aria-label={t.provinceLabel}
-              className="min-h-[44px] lg:min-h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh"
             >
               <option value="">{t.provinceAll}</option>
               {provinces.map((name) => (
@@ -355,13 +355,12 @@ export function MapPage({
                   {provinceLabel(name, locale)}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               value={city}
               onChange={(e) => changeCity(e.target.value)}
               aria-label={t.cityLabel}
               disabled={!province || cities.length === 0}
-              className="min-h-[44px] lg:min-h-[34px] min-w-0 px-2 rounded-sm bg-surface border border-line text-sm font-zh disabled:opacity-50"
             >
               <option value="">
                 {province && regionsQuery.isSuccess && !cities.length
@@ -373,14 +372,14 @@ export function MapPage({
                   {name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
-          <select
+          <Select
             value={kind}
             onChange={(e) => changeKind(e.target.value)}
             aria-label={t.kindLabel}
-            className="w-full min-h-[44px] lg:min-h-[34px] px-2 rounded-sm bg-surface border border-line text-sm font-zh"
+            className="w-full"
           >
             <option value="">{t.kindAll}</option>
             {["institution", "historical-site", "district", "city", "region"].map((k) => (
@@ -388,7 +387,7 @@ export function MapPage({
                 {labelOf(locale === "zh" ? placeKindsZh : placeKindsEn, k)}
               </option>
             ))}
-          </select>
+          </Select>
 
           {regionsQuery.isError && (
             <ErrorNotice
@@ -406,7 +405,7 @@ export function MapPage({
             listOpen ? "block" : "hidden lg:block"
           }`}
         >
-          {query.isLoading && <Loading />}
+          {query.isLoading && <ListSkeleton rows={6} />}
           {query.isError && (
             <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
           )}

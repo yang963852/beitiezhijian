@@ -14,7 +14,17 @@ import { ApiError } from "../api/client";
 import { useDynasties, useObjects, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { Badge, BackLink, Empty, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import {
+  Badge,
+  BackLink,
+  Empty,
+  ErrorNotice,
+  Fact,
+  ArticleSkeleton,
+  Loading,
+  Section,
+  Tag,
+} from "../components/ui";
 import {
   attributionRolesEn,
   attributionRolesZh,
@@ -59,7 +69,7 @@ export function WorkDetailPage() {
     }
     return <ErrorNotice message={String(workQuery.error)} onRetry={() => workQuery.refetch()} />;
   }
-  if (!workQuery.data) return <Loading />;
+  if (!workQuery.data) return <ArticleSkeleton />;
   const work = workQuery.data;
 
   const dynasties = dynastiesQuery.data;
@@ -113,12 +123,12 @@ export function WorkDetailPage() {
         </p>
         <h1
           lang="zh-Hans"
-          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+          className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
           {work.title_zh}
         </h1>
         {work.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">
+          <p lang="en" className="mt-1 text-ink-3 text-label leading-[1.45]">
             {work.title_en}
           </p>
         )}
@@ -129,13 +139,13 @@ export function WorkDetailPage() {
         <Fact term={t.workDateLabel}>
           <span>{dateText}</span>
           {dateDetail && (
-            <span className="block mt-0.5 font-kai text-xs text-ink-3">{dateDetail}</span>
+            <span className="block mt-0.5 font-kai text-caption text-ink-3">{dateDetail}</span>
           )}
           {chronologyLink && (
             <span className="block mt-0.5">
               <Link
                 to={chronologyLink.to}
-                className="font-kai text-xs text-accent no-underline hover:underline"
+                className="font-kai text-caption text-accent no-underline hover:underline"
               >
                 {chronologyLink.kind === "year" && chronologyLink.year !== null
                   ? chronologyInfo.kind === "approximate"
@@ -153,7 +163,7 @@ export function WorkDetailPage() {
         <Section title={t.backgroundLabel}>
           <p
             lang={background.lang}
-            className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]"
+            className="mt-2 max-w-[72ch] text-ink-2 text-body leading-[1.75]"
           >
             {background.value}
           </p>
@@ -167,10 +177,7 @@ export function WorkDetailPage() {
 
       {guide && (
         <Section title={t.guideLabel}>
-          <p
-            lang={guide.lang}
-            className="mt-2 max-w-[72ch] text-ink-2 text-[14.5px] leading-[1.75]"
-          >
+          <p lang={guide.lang} className="mt-2 max-w-[72ch] text-ink-2 text-body leading-[1.75]">
             {guide.text}
           </p>
           {guide.missing && (
@@ -201,31 +208,33 @@ export function WorkDetailPage() {
                   key={`${attribution.role}-${attribution.name_zh}-${index}`}
                   className="flex flex-wrap items-baseline gap-1"
                 >
-                  <span className="min-w-[5em] text-ink-4 text-[11.5px] tracking-[0.04em] font-kai">
+                  <span className="min-w-[5em] text-ink-4 text-micro tracking-[0.04em] font-kai">
                     [{labelOf(roleLabels, attribution.role)}]
                   </span>
                   {attribution.person_id ? (
                     <Link
                       to={`/persons/${attribution.person_id}`}
                       lang={primaryLang}
-                      className="font-zh text-[15px] text-accent no-underline hover:underline"
+                      className="font-zh text-lead text-accent no-underline hover:underline"
                     >
                       {primary}
                     </Link>
                   ) : (
-                    <span lang={primaryLang} className="font-zh text-[15px] text-ink">
+                    <span lang={primaryLang} className="font-zh text-lead text-ink">
                       {primary}
                     </span>
                   )}
                   {secondary && secondary !== primary && (
-                    <span lang={secondaryLang} className="text-xs text-ink-4">
+                    <span lang={secondaryLang} className="text-caption text-ink-4">
                       · {secondary}
                     </span>
                   )}
                   <Tag variant={certaintyVariant(attribution.certainty)}>
                     {labelOf(certaintyLabels, attribution.certainty, attribution.certainty)}
                   </Tag>
-                  {note && <span className="basis-full font-kai text-xs text-ink-3">{note}</span>}
+                  {note && (
+                    <span className="basis-full font-kai text-caption text-ink-3">{note}</span>
+                  )}
                 </li>
               );
             })}
@@ -239,7 +248,7 @@ export function WorkDetailPage() {
             {work.claims.map((c) => (
               <li key={c.id} className="border-l-2 border-line pl-3">
                 <p className="m-[3px_0] font-reading text-ink">{c.value}</p>
-                <span className="block mt-1 font-kai text-xs text-ink-3">
+                <span className="block mt-1 font-kai text-caption text-ink-3">
                   [{labelOf(claimKindLabels, c.kind, c.kind)}] · {c.voice ?? "—"} · {c.locator}
                 </span>
               </li>
@@ -280,15 +289,15 @@ export function WorkDetailPage() {
                     to={`/objects/${object.id}`}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                   >
-                    <span lang="zh-Hans" className="block text-[15px] text-ink">
+                    <span lang="zh-Hans" className="block text-lead text-ink">
                       {object.title_zh}
                     </span>
                     {object.title_en && (
-                      <span lang="en" className="block font-sans text-xs text-ink-3">
+                      <span lang="en" className="block font-sans text-caption text-ink-3">
                         {object.title_en}
                       </span>
                     )}
-                    <span className="block mt-0.5 font-kai text-[0.78rem] text-ink-3">
+                    <span className="block mt-0.5 font-kai text-caption text-ink-3">
                       {meta.join(" · ")}
                     </span>
                   </Link>
@@ -303,7 +312,7 @@ export function WorkDetailPage() {
         <Section title={t.sourcesLabel}>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {work.sources.map((source) => (
-              <li key={source.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
+              <li key={source.id} className="text-ink-2 text-caption leading-[1.55]">
                 <span className="text-ink">{source.title}</span>
                 {source.publisher && <span> · {source.publisher}</span>}
                 {source.locator && <span> · {source.locator}</span>}
@@ -318,7 +327,7 @@ export function WorkDetailPage() {
                       {source.url}
                     </a>
                   ) : (
-                    <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
+                    <span className="ml-1 font-mono text-micro text-ink-4">{source.url}</span>
                   ))}
                 <span className="block text-ink-4">
                   {t.accessedAtLabel}
@@ -332,8 +341,8 @@ export function WorkDetailPage() {
       )}
 
       {(reviewNote || notes) && (
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
+        <details className="disclosure mt-3.5">
+          <summary className="text-accent font-kai text-caption">
             {t.reviewNoteLabel} / {t.notesLabel}
           </summary>
           {reviewMissingLabel && (
@@ -344,13 +353,13 @@ export function WorkDetailPage() {
           {reviewNote && (
             <p
               lang={reviewNote.lang}
-              className="mt-2 text-sm text-ink-2 bg-accent-wash p-2.5 rounded-sm"
+              className="mt-2 text-body text-ink-2 bg-accent-wash p-2.5 rounded-sm"
             >
               {reviewNote.value}
             </p>
           )}
           {notes && (
-            <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
+            <ul className="mt-2 pl-[18px] text-label text-ink-2 font-reading leading-[1.62] space-y-2">
               {notes.value.map((note, index) => (
                 <li key={index} lang={notes.lang}>
                   {note}

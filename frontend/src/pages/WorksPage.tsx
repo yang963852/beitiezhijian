@@ -20,7 +20,8 @@ import {
 } from "../lib/url-params";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, Loading } from "../components/ui";
+import { Button, Empty, ErrorNotice, ListSkeleton, Select, TextInput } from "../components/ui";
+import { CloseIcon } from "../components/icons";
 
 // CJK 数字用于目录行编号，超过二十条后回退为阿拉伯数字
 const CJK_NUMS = [
@@ -102,10 +103,10 @@ export function WorksPage() {
 
   return (
     <div className="max-w-[920px] mx-auto">
-      <h1 className="font-zh text-[26px] font-semibold tracking-[0.03em] mt-0 mb-1">
+      <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
         {t.worksTitle}
       </h1>
-      <p className="font-kai text-sm text-ink-3 mb-4">{t.worksHint}</p>
+      <p className="font-kai text-body text-ink-3 mb-4">{t.worksHint}</p>
 
       {/* ── 碑 / 帖 切换标签 ──────────────────────────────── */}
       <div className="flex gap-[1.3rem] -mb-px border-b border-line-soft mb-4">
@@ -127,11 +128,10 @@ export function WorksPage() {
 
       {/* ── 朝代 + 搜索 ───────────────────────────────────── */}
       <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <select
+        <Select
           value={dynasty}
           onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
           aria-label={t.dynastyLabel}
-          className="min-h-[44px] lg:min-h-[34px] px-2 rounded-sm border border-line bg-surface text-sm font-zh"
         >
           <option value="">{t.dynastyAll}</option>
           {dynastiesQuery.data?.map((d) => (
@@ -139,8 +139,8 @@ export function WorksPage() {
               {locale === "zh" ? d.zh : d.en}
             </option>
           ))}
-        </select>
-        <input
+        </Select>
+        <TextInput
           value={q}
           onChange={(e) => {
             const next = e.target.value || undefined;
@@ -162,7 +162,7 @@ export function WorksPage() {
           }}
           placeholder={t.searchWorks}
           aria-label={t.searchWorks}
-          className="flex-1 min-w-0 min-h-[44px] lg:min-h-[34px] px-3 rounded-sm border border-line bg-surface text-sm font-zh"
+          className="flex-1"
         />
       </div>
 
@@ -174,10 +174,10 @@ export function WorksPage() {
               type="button"
               aria-label={t.clearFilterFor(t.personTitle, personName)}
               onClick={() => set({ person: undefined }, { history: "push" })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-[13px] text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
             >
               <span>{personLabel}</span>
-              <span aria-hidden>×</span>
+              <CloseIcon className="text-[0.85em] opacity-70" />
             </button>
           )}
           {placeLabel && placeName && (
@@ -185,17 +185,17 @@ export function WorksPage() {
               type="button"
               aria-label={t.clearFilterFor(t.placesTitle, placeName)}
               onClick={() => set({ place: undefined }, { history: "push" })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-[13px] text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
             >
               <span>{placeLabel}</span>
-              <span aria-hidden>×</span>
+              <CloseIcon className="text-[0.85em] opacity-70" />
             </button>
           )}
         </div>
       )}
 
       {/* ── 状态 ─────────────────────────────────────────── */}
-      {query.isLoading && <Loading />}
+      {query.isLoading && <ListSkeleton rows={8} />}
       {query.isError && (
         <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
       )}
@@ -207,7 +207,7 @@ export function WorksPage() {
       )}
       {data && items.length === 0 && page > 1 && total > 0 && (
         <div role="status" className="py-3">
-          <p className="m-0 font-kai text-[13px] text-ink-3">{t.emptyPage}</p>
+          <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
           <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
             {t.backToFirstPage}
           </Button>

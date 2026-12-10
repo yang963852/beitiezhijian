@@ -11,7 +11,15 @@ import { ApiError } from "../api/client";
 import { useObject, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { Badge, BackLink, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import {
+  Badge,
+  BackLink,
+  ErrorNotice,
+  Fact,
+  ArticleSkeleton,
+  Section,
+  Tag,
+} from "../components/ui";
 import { MediaFigure } from "../components/MediaFigure";
 import { APPROVED_MEDIA_IDS } from "../config/media";
 import {
@@ -42,7 +50,7 @@ export function ObjectDetailPage() {
     }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
   }
-  if (!query.data) return <Loading />;
+  if (!query.data) return <ArticleSkeleton />;
   const obj = query.data;
   const labels = locale === "zh" ? objectTypesZh : objectTypesEn;
   const survival = locale === "zh" ? survivalZh : survivalEn;
@@ -76,12 +84,12 @@ export function ObjectDetailPage() {
         </p>
         <h1
           lang="zh-Hans"
-          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+          className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
           {obj.title_zh}
         </h1>
         {obj.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">
+          <p lang="en" className="mt-1 text-ink-3 text-label leading-[1.45]">
             {obj.title_en}
           </p>
         )}
@@ -94,7 +102,7 @@ export function ObjectDetailPage() {
             {workQuery.data?.title_zh ?? t.belongsToWorkLabel}
           </Link>
           {workQuery.data?.title_en && (
-            <span lang="en" className="ml-1 text-xs text-ink-4">
+            <span lang="en" className="ml-1 text-caption text-ink-4">
               · {workQuery.data.title_en}
             </span>
           )}
@@ -120,7 +128,7 @@ export function ObjectDetailPage() {
                 obj.collection_kind !== "unknown" && (
                   <Link
                     to={`/?place=${obj.collection_place.id}`}
-                    className="font-kai text-[12.5px] text-accent no-underline hover:underline"
+                    className="font-kai text-caption text-accent no-underline hover:underline"
                   >
                     {t.viewOnMap} →
                   </Link>
@@ -131,17 +139,17 @@ export function ObjectDetailPage() {
         {obj.dimensions_raw && <Fact term={t.dimensionsLabel}>{obj.dimensions_raw}</Fact>}
         {obj.catalog_number && (
           <Fact term={t.catalogLabel}>
-            <span className="font-mono text-xs">{obj.catalog_number}</span>
+            <span className="font-mono text-caption">{obj.catalog_number}</span>
           </Fact>
         )}
         <Fact term={t.typeLabel}>{labelOf(labels, obj.object_type)}</Fact>
       </dl>
 
       {obj.dimensions_note && (
-        <p className="mt-2 font-kai text-xs text-ink-3">{obj.dimensions_note}</p>
+        <p className="mt-2 font-kai text-caption text-ink-3">{obj.dimensions_note}</p>
       )}
       {collectionNote && (
-        <p lang={collectionNote.lang} className="mt-1 font-kai text-xs text-ink-3">
+        <p lang={collectionNote.lang} className="mt-1 font-kai text-caption text-ink-3">
           {collectionNote.value}
         </p>
       )}
@@ -182,15 +190,12 @@ export function ObjectDetailPage() {
                 >
                   <span className="timeline__marker absolute left-[-4px] top-[6px] w-[7px] h-[7px] rounded-full bg-accent" />
                   <span className="flex flex-wrap items-baseline gap-1">
-                    <span lang="zh-Hans" className="font-semibold text-[13.5px] tabular-nums">
+                    <span lang="zh-Hans" className="font-semibold text-label tabular-nums">
                       {e.short_label ?? e.type}
                     </span>
                   </span>
                   {summary && (
-                    <p
-                      lang={summary.lang}
-                      className="mt-1.5 text-[14px] leading-[1.62] font-reading"
-                    >
+                    <p lang={summary.lang} className="mt-1.5 text-body leading-[1.62] font-reading">
                       {summary.value}
                     </p>
                   )}
@@ -200,7 +205,7 @@ export function ObjectDetailPage() {
                     </p>
                   )}
                   {(e.place_id || e.place_wording) && (
-                    <p className="mt-1 font-kai text-xs text-ink-3">
+                    <p className="mt-1 font-kai text-caption text-ink-3">
                       {t.historicalPlaceLabel}
                       {t.labelSeparator}
                       {e.place_id ? (
@@ -231,7 +236,7 @@ export function ObjectDetailPage() {
               <li key={r.to_object_id}>
                 <Link
                   to={`/objects/${r.to_object_id}`}
-                  className="block py-[9px] px-1 text-[15px] hover:bg-surface-hover rounded-sm"
+                  className="block py-[9px] px-1 text-lead hover:bg-surface-hover rounded-sm"
                 >
                   {r.type}
                 </Link>
@@ -248,7 +253,7 @@ export function ObjectDetailPage() {
             {obj.claims.map((c) => (
               <li key={c.id} className="border-l-2 border-line pl-3">
                 <p className="m-[3px_0] font-reading text-ink">{c.value}</p>
-                <span className="block mt-1 font-kai text-xs text-ink-3">
+                <span className="block mt-1 font-kai text-caption text-ink-3">
                   [{labelOf(claimKinds, c.kind, c.kind)}] · {c.locator}
                 </span>
               </li>
@@ -259,16 +264,14 @@ export function ObjectDetailPage() {
 
       {/* ── 待考 ────────────────────────────────────────── */}
       {notes && (
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
-            {t.notesLabel}
-          </summary>
+        <details className="disclosure mt-3.5">
+          <summary className="text-accent font-kai text-caption">{t.notesLabel}</summary>
           {notesMissing && (
             <p className="mt-2">
               <Tag variant="warn">{notesMissing}</Tag>
             </p>
           )}
-          <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
+          <ul className="mt-2 pl-[18px] text-label text-ink-2 font-reading leading-[1.62] space-y-2">
             {notes.value.map((n, i) => (
               <li key={i} lang={notes.lang}>
                 {n}
@@ -280,13 +283,11 @@ export function ObjectDetailPage() {
 
       {/* ── 文献来源 ────────────────────────────────────── */}
       {obj.sources.length > 0 && (
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
-            {t.sourcesLabel}
-          </summary>
+        <details className="disclosure mt-3.5">
+          <summary className="text-accent font-kai text-caption">{t.sourcesLabel}</summary>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {obj.sources.map((s) => (
-              <li key={s.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
+              <li key={s.id} className="text-ink-2 text-caption leading-[1.55]">
                 <span className="text-ink">{s.title}</span>
                 {s.url &&
                   (isSafeSourceUrl(s.url) ? (
@@ -299,7 +300,7 @@ export function ObjectDetailPage() {
                       {s.url}
                     </a>
                   ) : (
-                    <span className="ml-1 font-mono text-[11px] text-ink-4">{s.url}</span>
+                    <span className="ml-1 font-mono text-micro text-ink-4">{s.url}</span>
                   ))}
               </li>
             ))}

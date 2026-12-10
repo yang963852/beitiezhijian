@@ -17,7 +17,16 @@ import { ApiError, type AttributionRef } from "../api/client";
 import { useDynasties, usePerson } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { Badge, BackLink, Empty, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import {
+  Badge,
+  BackLink,
+  Empty,
+  ErrorNotice,
+  Fact,
+  ArticleSkeleton,
+  Section,
+  Tag,
+} from "../components/ui";
 import { WorkCard } from "../components/WorkCard";
 import { formatPersonLifeDates } from "../lib/dates";
 import { isSafeSourceUrl } from "../lib/url-safety";
@@ -50,7 +59,7 @@ export function PersonDetailPage() {
     }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
   }
-  if (!query.data) return <Loading />;
+  if (!query.data) return <ArticleSkeleton />;
   const person = query.data;
 
   const dynastyName = (() => {
@@ -111,7 +120,7 @@ export function PersonDetailPage() {
       {links.map((link) => (
         <li key={link.work.id}>
           <WorkCard work={link.work} locale={locale} showDate />
-          <p className="mt-0.5 mb-2 font-kai text-xs text-ink-3">
+          <p className="mt-0.5 mb-2 font-kai text-caption text-ink-3">
             {attributionText(link.attributions)}
           </p>
         </li>
@@ -139,20 +148,20 @@ export function PersonDetailPage() {
         </p>
         <h1
           lang={primaryName === person.title_zh ? "zh-Hans" : "en"}
-          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+          className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
           {primaryName}
         </h1>
         {secondaryName && (
           <p
             lang={secondaryName === person.title_zh ? "zh-Hans" : "en"}
-            className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]"
+            className="mt-1 text-ink-3 text-label leading-[1.45]"
           >
             {secondaryName}
           </p>
         )}
         {person.aliases.length > 0 && (
-          <p className="mt-1 font-kai text-sm text-ink-3">
+          <p className="mt-1 font-kai text-body text-ink-3">
             {t.personAliasLabel}
             {t.labelSeparator}
             <span lang="zh-Hans">{person.aliases.join(" · ")}</span>
@@ -179,7 +188,7 @@ export function PersonDetailPage() {
             <span className="block mt-0.5">
               <Link
                 to={`/chronology?dynasty=${encodeURIComponent(person.dynasty_id)}`}
-                className="font-kai text-xs text-accent no-underline hover:underline"
+                className="font-kai text-caption text-accent no-underline hover:underline"
               >
                 {t.chronologyViewDynasty}
               </Link>
@@ -211,7 +220,7 @@ export function PersonDetailPage() {
               <p
                 key={entry.lang}
                 lang={entry.lang}
-                className={`mt-2 max-w-[72ch] text-[14.5px] leading-[1.75] ${entry.className}`}
+                className={`mt-2 max-w-[72ch] text-body leading-[1.75] ${entry.className}`}
               >
                 {entry.text}
               </p>
@@ -257,20 +266,20 @@ export function PersonDetailPage() {
                     to={`/objects/${item.object.id}`}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                   >
-                    <span lang="zh-Hans" className="block text-[15px] text-ink">
+                    <span lang="zh-Hans" className="block text-lead text-ink">
                       {item.object.title_zh}
                     </span>
                     {item.object.title_en && (
-                      <span lang="en" className="block font-sans text-xs text-ink-3">
+                      <span lang="en" className="block font-sans text-caption text-ink-3">
                         {item.object.title_en}
                       </span>
                     )}
-                    <span className="block mt-0.5 font-kai text-[0.78rem] text-ink-3">
+                    <span className="block mt-0.5 font-kai text-caption text-ink-3">
                       {meta.join(" · ")}
                     </span>
                   </Link>
                   {item.attributions.length > 0 && (
-                    <p className="mt-0.5 mb-2 font-kai text-xs text-ink-3">
+                    <p className="mt-0.5 mb-2 font-kai text-caption text-ink-3">
                       {attributionText(item.attributions)}
                     </p>
                   )}
@@ -285,7 +294,7 @@ export function PersonDetailPage() {
         <Section title={t.sourcesLabel}>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {sources.map((source) => (
-              <li key={source.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
+              <li key={source.id} className="text-ink-2 text-caption leading-[1.55]">
                 <span className="text-ink">{source.title}</span>
                 {source.publisher && <span> · {source.publisher}</span>}
                 {source.locator && <span> · {source.locator}</span>}
@@ -300,7 +309,7 @@ export function PersonDetailPage() {
                       {source.url}
                     </a>
                   ) : (
-                    <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
+                    <span className="ml-1 font-mono text-micro text-ink-4">{source.url}</span>
                   ))}
                 <span className="block text-ink-4">
                   {t.accessedAtLabel}

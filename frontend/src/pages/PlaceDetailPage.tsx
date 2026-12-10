@@ -15,7 +15,15 @@ import { ApiError } from "../api/client";
 import { usePlace } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NotFoundPage } from "./NotFoundPage";
-import { BackLink, Empty, ErrorNotice, Fact, Loading, Section, Tag } from "../components/ui";
+import {
+  BackLink,
+  Empty,
+  ErrorNotice,
+  Fact,
+  ArticleSkeleton,
+  Section,
+  Tag,
+} from "../components/ui";
 import {
   collectionKindsEn,
   collectionKindsZh,
@@ -55,7 +63,7 @@ export function PlaceDetailPage() {
     }
     return <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />;
   }
-  if (!query.data) return <Loading />;
+  if (!query.data) return <ArticleSkeleton />;
   const place = query.data;
   const kinds = locale === "zh" ? placeKindsZh : placeKindsEn;
   const objectTypes = locale === "zh" ? objectTypesZh : objectTypesEn;
@@ -83,12 +91,12 @@ export function PlaceDetailPage() {
         </p>
         <h1
           lang="zh-Hans"
-          className="font-zh font-semibold text-[clamp(25px,2.1vw,31px)] leading-[1.28] tracking-[0.015em] m-0"
+          className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
           {place.name_zh}
         </h1>
         {place.name_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-[13.5px] leading-[1.45]">
+          <p lang="en" className="mt-1 text-ink-3 text-label leading-[1.45]">
             {place.name_en}
           </p>
         )}
@@ -100,13 +108,13 @@ export function PlaceDetailPage() {
           {stateTag}
           <Link
             to={`/?place=${place.id}`}
-            className="font-kai text-[13px] text-accent no-underline hover:underline"
+            className="font-kai text-note text-accent no-underline hover:underline"
           >
             {t.viewOnMap} →
           </Link>
         </div>
       ) : (
-        <p className="mt-3 font-kai text-xs text-ink-3">
+        <p className="mt-3 font-kai text-caption text-ink-3">
           {t.coordinateLabel}
           {t.labelSeparator}
           {t.noCoordinatesLabel}
@@ -116,7 +124,7 @@ export function PlaceDetailPage() {
       <p className="mt-3">
         <Link
           to={`/works?place=${place.id}`}
-          className="font-kai text-[13px] text-accent no-underline hover:underline"
+          className="font-kai text-note text-accent no-underline hover:underline"
         >
           {t.relatedWorksLabel} →
         </Link>
@@ -124,21 +132,19 @@ export function PlaceDetailPage() {
 
       {/* ── 坐标元数据（溯源详情原样展示） ──────────────── */}
       {hasCoords && (
-        <details className="mt-3 p-2.5 border border-line rounded-sm bg-surface-sunken">
-          <summary className="cursor-pointer text-ink-2 text-[12.5px] font-medium">
-            {t.coordinateLabel}
-          </summary>
+        <details className="disclosure mt-3 p-2.5 border border-line rounded-sm bg-surface-sunken">
+          <summary className="text-ink-2 text-caption font-medium">{t.coordinateLabel}</summary>
           <div className="grid gap-1.5 pt-2">
-            <p className="m-0 flex flex-wrap items-center gap-1.5 text-ink-2 text-[12.5px]">
-              <span className="font-mono text-xs">
+            <p className="m-0 flex flex-wrap items-center gap-1.5 text-ink-2 text-caption">
+              <span className="font-mono text-caption">
                 {place.longitude!.toFixed(4)}, {place.latitude!.toFixed(4)}
               </span>
             </p>
             {place.coordinate_meta && (
               <div className="grid gap-1">
-                <p className="m-0 text-ink-4 text-[11.5px]">{t.coordinateMetaLabel}</p>
+                <p className="m-0 text-ink-4 text-micro">{t.coordinateMetaLabel}</p>
                 {Object.entries(place.coordinate_meta).map(([key, value]) => (
-                  <p key={key} className="m-0 font-kai text-[12px] text-ink-3">
+                  <p key={key} className="m-0 font-kai text-caption text-ink-3">
                     <span className="text-ink-4">{key}</span>
                     {t.labelSeparator}
                     {metaText(value)}
@@ -176,15 +182,15 @@ export function PlaceDetailPage() {
                   to={`/objects/${object.id}`}
                   className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                 >
-                  <span lang="zh-Hans" className="block text-[15px] text-ink">
+                  <span lang="zh-Hans" className="block text-lead text-ink">
                     {object.title_zh}
                   </span>
                   {object.title_en && (
-                    <span lang="en" className="block font-sans text-xs text-ink-3">
+                    <span lang="en" className="block font-sans text-caption text-ink-3">
                       {object.title_en}
                     </span>
                   )}
-                  <span className="block mt-0.5 font-kai text-[0.78rem] text-ink-3">
+                  <span className="block mt-0.5 font-kai text-caption text-ink-3">
                     {labelOf(objectTypes, object.object_type)} ·{" "}
                     {labelOf(survival, object.survival_status)} ·{" "}
                     {labelOf(collectionKinds, object.collection_kind)}
@@ -198,16 +204,14 @@ export function PlaceDetailPage() {
 
       {/* ── 待考 ────────────────────────────────────────── */}
       {notes && (
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
-            {t.notesLabel}
-          </summary>
+        <details className="disclosure mt-3.5">
+          <summary className="text-accent font-kai text-caption">{t.notesLabel}</summary>
           {notesMissing && (
             <p className="mt-2">
               <Tag variant="warn">{notesMissing}</Tag>
             </p>
           )}
-          <ul className="mt-2 pl-[18px] text-[13.5px] text-ink-2 font-reading leading-[1.62] space-y-2">
+          <ul className="mt-2 pl-[18px] text-label text-ink-2 font-reading leading-[1.62] space-y-2">
             {notes.value.map((note, index) => (
               <li key={index} lang={notes.lang}>
                 {note}
@@ -219,13 +223,11 @@ export function PlaceDetailPage() {
 
       {/* ── 文献来源 ────────────────────────────────────── */}
       {place.sources.length > 0 && (
-        <details className="mt-3.5">
-          <summary className="cursor-pointer text-accent font-kai text-[12.5px]">
-            {t.sourcesLabel}
-          </summary>
+        <details className="disclosure mt-3.5">
+          <summary className="text-accent font-kai text-caption">{t.sourcesLabel}</summary>
           <ul className="list-none mt-2 p-0 grid gap-2.5">
             {place.sources.map((source) => (
-              <li key={source.id} className="text-ink-2 text-[12.5px] leading-[1.55]">
+              <li key={source.id} className="text-ink-2 text-caption leading-[1.55]">
                 <span className="text-ink">{source.title}</span>
                 {source.url &&
                   (isSafeSourceUrl(source.url) ? (
@@ -238,7 +240,7 @@ export function PlaceDetailPage() {
                       {source.url}
                     </a>
                   ) : (
-                    <span className="ml-1 font-mono text-[11px] text-ink-4">{source.url}</span>
+                    <span className="ml-1 font-mono text-micro text-ink-4">{source.url}</span>
                   ))}
               </li>
             ))}

@@ -31,27 +31,27 @@ export function PlaceRow({
   const body = (
     <>
       <span className="flex flex-wrap items-baseline gap-2">
-        <span lang="zh-Hans" className="font-zh text-[15.5px] font-medium text-ink">
+        <span lang="zh-Hans" className="font-zh text-title font-medium text-ink">
           {place.name_zh}
         </span>
         {place.name_en && (
-          <span lang="en" className="font-sans text-[11.5px] text-ink-4">
+          <span lang="en" className="font-sans text-micro text-ink-4">
             {place.name_en}
           </span>
         )}
       </span>
 
-      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-kai text-[12.5px] text-ink-2">
+      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-kai text-caption text-ink-2">
         {admin && <span>{admin}</span>}
         <span className="ml-auto text-ink-3">{kindLabel}</span>
       </span>
 
-      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-3">
+      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-ink-3">
         <span className="font-kai">{t.objectCountLabel(place.object_count)}</span>
         {hasCoords ? (
           <>
             {showCoords && (
-              <span className="font-mono text-[11.5px]">
+              <span className="font-mono text-micro">
                 {place.longitude!.toFixed(4)}, {place.latitude!.toFixed(4)}
               </span>
             )}
@@ -84,13 +84,13 @@ export function PlaceRow({
           className="block w-full text-left"
         >
           {body}
-          <span className="mt-2 block font-kai text-[13px] text-accent-strong">
+          <span className="mt-2 block font-kai text-note text-accent-strong">
             {t.explorePlace} →
           </span>
         </button>
         <Link
           to={`/places/${place.id}`}
-          className="absolute right-3 bottom-2 font-kai text-[12px] text-ink-3 hover:text-accent-strong hover:underline"
+          className="absolute right-3 bottom-2 font-kai text-caption text-ink-3 hover:text-accent-strong hover:underline"
         >
           {t.detailLabel}
         </Link>
@@ -101,7 +101,7 @@ export function PlaceRow({
   return (
     <Link to={`/places/${place.id}`} className={className}>
       {body}
-      <span className="mt-2 block font-kai text-[13px] text-accent-strong">{t.explorePlace} →</span>
+      <span className="mt-2 block font-kai text-note text-accent-strong">{t.explorePlace} →</span>
     </Link>
   );
 }

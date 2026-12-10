@@ -60,6 +60,31 @@ function persistTheme(theme: Theme): void {
   }
 }
 
+/**
+ * 应用主题变更。浏览器支持 View Transitions 时用它做整屏交叉淡入，
+ * 避免浅深切换时颜色硬切；不支持或用户要求减少动效时直接切换。
+ */
+function applyTheme(commit: () => void): void {
+  const startViewTransition = (
+    document as Document & {
+      startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+    }
+  ).startViewTransition;
+  const reduceMotion =
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof startViewTransition === "function" && !reduceMotion) {
+    try {
+      void startViewTransition.call(document, commit).finished.catch(() => {
+        // 过渡被中断时状态已提交，忽略即可。
+      });
+      return;
+    } catch {
+      // 个别实现会在不支持的环境抛错，退回直接切换。
+    }
+  }
+  commit();
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(resolveInitialTheme);
 
@@ -73,13 +98,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       theme,
       setTheme: (next: Theme) => {
-        setThemeState(next);
-        persistTheme(next);
+        applyTheme(() => {
+          setThemeState(next);
+          persistTheme(next);
+        });
       },
       toggleTheme: () => {
         const next: Theme = theme === "light" ? "dark" : "light";
-        setThemeState(next);
-        persistTheme(next);
+        applyTheme(() => {
+          setThemeState(next);
+          persistTheme(next);
+        });
       },
     }),
     [theme]

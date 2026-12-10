@@ -18,7 +18,13 @@ export const ATLAS_SLOT_HEIGHT = 64;
 export const ATLAS_PADDING = 8;
 export const ATLAS_MAX_SLOT_WIDTH = 512;
 export const ATLAS_MIN_SLOT_WIDTH = 96;
-export const ATLAS_FONT = "500 30px serif";
+/** 标签字体与全站衬线保持一致；否则三维里的字会与页面判若两套字体。 */
+export const ATLAS_FONT_FAMILY =
+  '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
+export const ATLAS_FONT_SIZE = 30;
+export const ATLAS_FONT = `500 ${ATLAS_FONT_SIZE}px ${ATLAS_FONT_FAMILY}`;
+/** 图集按设备像素比放大，上限 2，避免高分屏上标签发虚。 */
+export const ATLAS_MAX_PIXEL_RATIO = 2;
 export const ATLAS_WORLD_HEIGHT = 0.16;
 export const MAX_LABELS = 120;
 
@@ -66,6 +72,8 @@ export interface AtlasPlanOptions {
   createCanvas?: () => HTMLCanvasElement;
   /** 标签主文本语言：中文优先 title，英文优先 titleEn（缺译回退中文）。 */
   locale?: Locale;
+  /** 设备像素比：字号、槽位与图集尺寸按比例放大（默认 1）。 */
+  pixelRatio?: number;
 }
 
 /** 派生标签排序：区间优先（跨度语义），再确年、约年；同级按锚点与 ID。 */
@@ -140,14 +148,19 @@ export function planLabelAtlas(
   options: AtlasPlanOptions = {}
 ): AtlasPlan {
   const maxLabels = options.maxLabels ?? MAX_LABELS;
-  const width = options.width ?? ATLAS_WIDTH;
-  const slotHeight = options.slotHeight ?? ATLAS_SLOT_HEIGHT;
-  const padding = options.padding ?? ATLAS_PADDING;
-  const maxSlotWidth = options.maxSlotWidth ?? ATLAS_MAX_SLOT_WIDTH;
+  // 像素比只放大图集与字号，不改变世界尺寸：标签在场景中的大小保持不变。
+  const ratio = Math.min(Math.max(options.pixelRatio ?? 1, 1), ATLAS_MAX_PIXEL_RATIO);
+  const width = Math.round((options.width ?? ATLAS_WIDTH) * ratio);
+  const maxHeight = Math.round(ATLAS_MAX_HEIGHT * ratio);
+  const slotHeight = Math.round((options.slotHeight ?? ATLAS_SLOT_HEIGHT) * ratio);
+  const padding = Math.round((options.padding ?? ATLAS_PADDING) * ratio);
+  const maxSlotWidth = Math.round((options.maxSlotWidth ?? ATLAS_MAX_SLOT_WIDTH) * ratio);
+  const minSlotWidth = Math.round(ATLAS_MIN_SLOT_WIDTH * ratio);
   const worldHeight = options.worldHeight ?? ATLAS_WORLD_HEIGHT;
+  const font = `500 ${Math.round(ATLAS_FONT_SIZE * ratio)}px ${ATLAS_FONT_FAMILY}`;
 
   const createCanvas = options.createCanvas ?? (() => document.createElement("canvas"));
-  const measure = options.measureText ?? canvasMeasure(createCanvas, ATLAS_FONT);
+  const measure = options.measureText ?? canvasMeasure(createCanvas, font);
 
   const sorted = sortMarkersForLabels(markers);
   const allowed = sorted.slice(0, maxLabels);
@@ -165,14 +178,14 @@ export function planLabelAtlas(
     const maxTextWidth = maxSlotWidth - padding * 2;
     const truncated = truncateText(label, maxTextWidth, measure);
     const slotWidth = Math.max(
-      ATLAS_MIN_SLOT_WIDTH,
+      minSlotWidth,
       Math.min(maxSlotWidth, Math.ceil(truncated.width) + padding * 2)
     );
     if (cursorX + slotWidth + padding > width) {
       cursorX = padding;
       cursorY += slotHeight + padding;
     }
-    if (cursorY + slotHeight + padding > ATLAS_MAX_HEIGHT) {
+    if (cursorY + slotHeight + padding > maxHeight) {
       // 空间不足时宁可少画，也不把图集扩到上限之外。
       hiddenByCap += allowed.length - slots.length;
       break;
@@ -188,9 +201,9 @@ export function planLabelAtlas(
       width: slotWidth,
       height: slotHeight,
       u0: cursorX / width,
-      v0: 1 - (cursorY + slotHeight) / ATLAS_MAX_HEIGHT,
+      v0: 1 - (cursorY + slotHeight) / maxHeight,
       u1: (cursorX + slotWidth) / width,
-      v1: 1 - cursorY / ATLAS_MAX_HEIGHT,
+      v1: 1 - cursorY / maxHeight,
       worldWidth: worldHeight * (slotWidth / slotHeight),
       worldHeight,
       marker,
@@ -199,7 +212,7 @@ export function planLabelAtlas(
     usedHeight = Math.max(usedHeight, cursorY + slotHeight + padding);
   }
 
-  const height = Math.min(ATLAS_MAX_HEIGHT, nextPowerOfTwo(Math.max(usedHeight, 256)));
+  const height = Math.min(maxHeight, nextPowerOfTwo(Math.max(usedHeight, 256)));
   // 实际图集高度通常小于上限；按真实高度重算 v，避免纹理拉伸。
   for (const slot of slots) {
     slot.v0 = 1 - (slot.y + slot.height) / height;
@@ -212,7 +225,7 @@ export function planLabelAtlas(
     slots,
     hiddenByCap,
     truncatedCount,
-    font: ATLAS_FONT,
+    font,
     padding,
   };
 }

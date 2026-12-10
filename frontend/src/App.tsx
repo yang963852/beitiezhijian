@@ -12,7 +12,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { LocaleProvider } from "./i18n";
-import { useLocale } from "./i18n/use-locale";
 import { ThemeProvider } from "./theme";
 import { routes } from "./router";
 import { RouteErrorView } from "./components/RouteErrorView";
@@ -36,13 +35,11 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
-/** 各路由 chunk 的加载占位：报头骨架 + 加载提示。 */
+/** 各路由 chunk 的加载占位：居中的加载提示。 */
 function RouteFallback() {
-  const { t } = useLocale();
   return (
     <div className="py-12 text-center">
       <Loading />
-      <p className="mt-1 font-kai text-xs text-ink-4">{t.loading}</p>
     </div>
   );
 }

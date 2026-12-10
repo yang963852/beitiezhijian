@@ -56,31 +56,29 @@ export function PersonCard({
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <Link
           to={`/persons/${person.id}`}
-          className="font-zh font-medium text-[15.5px] text-ink no-underline hover:text-accent hover:underline"
+          className="font-zh font-medium text-title text-ink no-underline hover:text-accent hover:underline"
         >
           <span lang="zh-Hans">{person.title_zh}</span>
           {person.title_en && (
-            <span lang="en" className="ml-2 font-sans text-xs text-ink-3">
+            <span lang="en" className="ml-2 font-sans text-caption text-ink-3">
               {person.title_en}
             </span>
           )}
         </Link>
-        <span className="inline-block px-[7px] py-px border border-line-soft rounded-md text-[11.5px] text-ink-3">
-          {labelOf(stateLabels, person.calligrapher_state)}
-        </span>
+        <Tag>{labelOf(stateLabels, person.calligrapher_state)}</Tag>
         {person.state === "draft" && <Tag variant="warn">{t.draftLabel}</Tag>}
       </div>
 
       {person.aliases.length > 0 && (
-        <p className="mt-0.5 mb-0 font-kai text-xs text-ink-3">{person.aliases.join(" · ")}</p>
+        <p className="mt-0.5 mb-0 font-kai text-caption text-ink-3">{person.aliases.join(" · ")}</p>
       )}
 
       {meta.length > 0 && (
-        <p className="mt-0.5 mb-0 font-kai text-[0.78rem] text-ink-3">{meta.join(" · ")}</p>
+        <p className="mt-0.5 mb-0 font-kai text-caption text-ink-3">{meta.join(" · ")}</p>
       )}
 
       {worksPreview.length > 0 && (
-        <div className="mt-1 font-kai text-[0.78rem] text-ink-3">
+        <div className="mt-1 font-kai text-caption text-ink-3">
           <span className="text-ink-4">
             {t.personWorksPreviewLabel}
             {t.labelSeparator}
@@ -118,7 +116,7 @@ export function PersonCard({
       )}
 
       {worksPreview.length === 0 && objectCount > 0 && (
-        <p className="mt-1 mb-0 font-kai text-[0.78rem] text-ink-3">
+        <p className="mt-1 mb-0 font-kai text-caption text-ink-3">
           {t.personObjectCount(objectCount)}
         </p>
       )}

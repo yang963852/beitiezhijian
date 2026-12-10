@@ -56,12 +56,12 @@ export function MediaFigure({
       ) : (
         <p
           role="status"
-          className="m-0 p-3 border border-line-soft rounded-sm bg-surface-sunken font-kai text-[13px] text-ink-3"
+          className="m-0 p-3 border border-line-soft rounded-sm bg-surface-sunken font-kai text-note text-ink-3"
         >
           {approved && !failed ? t.mediaNotPublic : failed ? t.mediaLoadFailed : t.mediaNotApproved}
         </p>
       )}
-      <figcaption className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1.5 text-ink-3 text-xs leading-[1.5]">
+      <figcaption className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1.5 text-ink-3 text-caption leading-[1.5]">
         {media.creator && (
           <span>
             {t.mediaCreditLabel}

@@ -11,6 +11,7 @@ import { usePlace } from "../../api/queries";
 import { useLocale } from "../../i18n/use-locale";
 import { provinceLabel } from "../../lib/labels";
 import { ErrorNotice, Loading, Tag } from "../../components/ui";
+import { CloseIcon } from "../../components/icons";
 
 export function PlacePreview({
   placeId,
@@ -37,14 +38,14 @@ export function PlacePreview({
     return (
       <section className="mx-4 mb-3 space-y-1" aria-label={t.selectedPlaceLabel}>
         {notFound ? (
-          <p className="font-kai text-[13px] text-ink-3">{t.notFoundTitle}</p>
+          <p className="font-kai text-note text-ink-3">{t.notFoundTitle}</p>
         ) : (
           <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
         )}
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[44px] font-kai text-[13px] text-accent-strong hover:underline"
+          className="min-h-[44px] font-kai text-note text-accent-strong hover:underline"
         >
           {t.closePreviewLabel}
         </button>
@@ -63,25 +64,25 @@ export function PlacePreview({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="m-0 font-zh text-[15px] font-semibold text-ink">{place.name_zh}</h3>
+          <h3 className="m-0 font-zh text-lead font-semibold text-ink">{place.name_zh}</h3>
           {place.name_en && (
-            <p lang="en" className="m-0 font-sans text-[11.5px] text-ink-4">
+            <p lang="en" className="m-0 font-sans text-micro text-ink-4">
               {place.name_en}
             </p>
           )}
-          {admin && <p className="mt-1 font-kai text-xs text-ink-3">{admin}</p>}
+          {admin && <p className="mt-1 font-kai text-caption text-ink-3">{admin}</p>}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label={t.closePreviewLabel}
-          className="min-h-[44px] min-w-[44px] font-kai text-[13px] text-ink-3 hover:text-accent-strong"
+          className="grid place-items-center min-h-[44px] min-w-[44px] text-ink-3 hover:text-accent-strong"
         >
-          ×
+          <CloseIcon className="text-[0.95rem]" />
         </button>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 font-kai text-[12px] text-ink-3">
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 font-kai text-caption text-ink-3">
         <span>{t.objectCountLabel(place.object_count)}</span>
         {place.coords_state === "unknown" ? (
           <Tag variant="warn">{t.noCoordinatesLabel}</Tag>
@@ -94,8 +95,8 @@ export function PlacePreview({
 
       {place.objects.length > 0 && (
         <div className="mt-2">
-          <p className="m-0 font-kai text-[11.5px] text-ink-4">{t.placeObjects}</p>
-          <ul className="mt-1 list-none space-y-0.5 p-0 font-zh text-[13px] text-ink-2">
+          <p className="m-0 font-kai text-micro text-ink-4">{t.placeObjects}</p>
+          <ul className="mt-1 list-none space-y-0.5 p-0 font-zh text-note text-ink-2">
             {place.objects.slice(0, 5).map((object) => {
               // 中文专名保留；英文界面优先英文题名，缺译回退中文。
               const title = locale === "en" && object.title_en ? object.title_en : object.title_zh;
@@ -111,7 +112,7 @@ export function PlacePreview({
 
       <Link
         to={`/places/${place.id}`}
-        className="mt-2 inline-block font-kai text-[13px] text-accent-strong hover:underline"
+        className="mt-2 inline-block font-kai text-note text-accent-strong hover:underline"
       >
         {t.detailLabel} →
       </Link>

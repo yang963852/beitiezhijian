@@ -21,6 +21,7 @@ import {
 } from "three";
 import type { Locale } from "../../i18n/use-locale";
 import {
+  ATLAS_MAX_PIXEL_RATIO,
   drawLabelAtlas,
   MAX_LABELS,
   planLabelAtlas,
@@ -299,6 +300,11 @@ export class TimelineLabels {
       createCanvas: this.createCanvas,
       measureText: this.measureText,
       maxLabels: this.maxLabels,
+      // 高分屏按设备像素比放大图集，标签文字不再发虚。
+      pixelRatio:
+        typeof window !== "undefined"
+          ? Math.min(window.devicePixelRatio || 1, ATLAS_MAX_PIXEL_RATIO)
+          : 1,
     });
   }
 

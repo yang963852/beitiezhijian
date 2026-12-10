@@ -6,24 +6,64 @@
  *
  * 窄屏（<640px）：品牌与设置一行，四栏目导航独占第二行；
  * 桌面：品牌、导航、设置一行。玻璃效果在 index.css 有 @supports 不透明回退。
+ *
+ * 报头高度实测后写入 --header-h，供 sticky 定位与地图高度引用，
+ * 不再在页面里写死魔法数字。
  */
 
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Link, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { useLocale } from "../../i18n/use-locale";
 import { useTheme } from "../../theme/use-theme";
 import { activeNavItem, NAV_ITEMS } from "../../config/navigation";
 import { LOCALE_OPTIONS } from "../../config/locales";
+import { MoonIcon, SunIcon } from "../icons";
 
 export function Shell() {
   const { t, locale, setLocale } = useLocale();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const active = activeNavItem(location.pathname);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // 报头高度随语言与换行变化：实测后写入 CSS 变量，页面只用 var(--header-h)。
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const apply = () => {
+      document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+    };
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(apply);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
+  // 滚动位置：前进到新页面回到顶部；后退/前进恢复离开时的位置。
+  // 用 layout effect，保证先于页面自身的定位 effect（如编年按年份聚焦）。
+  const positions = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const scroller = document.scrollingElement ?? document.documentElement;
+    const saved = navigationType === "POP" ? positions.current.get(location.key) : undefined;
+    scroller.scrollTop = saved ?? 0;
+  }, [location.key, navigationType]);
+  useEffect(() => {
+    const key = location.key;
+    const scroller = document.scrollingElement ?? document.documentElement;
+    const remember = () => positions.current.set(key, scroller.scrollTop);
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, [location.key]);
 
   return (
     <div className="flex min-h-screen flex-col">
       {/* ── 报头 ─────────────────────────────────────────────── */}
-      <header className="glass sticky top-0 z-40 border-b-[3px] border-line border-double">
+      <header
+        ref={headerRef}
+        className="glass sticky top-0 z-40 border-b-[3px] border-line border-double"
+      >
         <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-x-4 px-4 sm:px-6 lg:px-8 pt-[0.45rem]">
           {/* 品牌：印章方块 + 站名 */}
           <Link
@@ -93,21 +133,25 @@ export function Shell() {
               onClick={toggleTheme}
               className="grid place-items-center min-h-[44px] min-w-[44px] border-l border-line text-ink-3 hover:text-accent transition-colors cursor-pointer bg-transparent"
             >
-              <span aria-hidden className="text-[1.05rem] leading-none">
-                {theme === "dark" ? "☀" : "☾"}
-              </span>
+              {theme === "dark" ? (
+                <SunIcon className="text-[1.1rem]" />
+              ) : (
+                <MoonIcon className="text-[1.1rem]" />
+              )}
             </button>
           </div>
         </div>
       </header>
 
-      {/* ── 主区域 ──────────────────────────────────────────── */}
+      {/* ── 主区域：按路径重新进场，内容轻微浮现 ─────────────── */}
       <main className="flex-1 w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-8">
-        <Outlet />
+        <div key={location.pathname} className="page-enter">
+          <Outlet />
+        </div>
       </main>
 
       {/* ── 页脚 ────────────────────────────────────────────── */}
-      <footer className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 py-4 border-t-[3px] border-line border-double text-ink-4 font-kai text-[0.78rem] leading-[1.7] tracking-[0.04em] text-center">
+      <footer className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 py-4 border-t-[3px] border-line border-double text-ink-4 font-kai text-caption leading-[1.7] tracking-[0.04em] text-center">
         <p className="m-0 max-w-[96ch] mx-auto">{t.colophon}</p>
       </footer>
     </div>
