@@ -281,11 +281,13 @@ if ($http_user_agent ~* "(libredtail|zgrab|masscan|sqlmap)") { return 444; }
 
 ## 附录 B：robots.txt（放在 `frontend/public/robots.txt`）
 
+把 `beitie.example.com` 换成实际域名：
+
 ```text
 User-agent: *
 Disallow: /api/
 
-Sitemap: https://beitiezhijian.cn/sitemap.xml
+Sitemap: https://beitie.example.com/sitemap.xml
 ```
 
 如果决定阻止 AI 训练爬虫，再按内容策略追加：
