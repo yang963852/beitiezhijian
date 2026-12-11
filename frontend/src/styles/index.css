@@ -149,45 +149,165 @@ figcaption {
   color: var(--color-ink);
 }
 
-/* ── 导航链接：报头四个入口的统一样式 ──────────────────────────────── */
-.nav-link {
-  display: flex;
+/* ── 悬浮报头 ────────────────────────────────────────────────────── */
+.site-header {
+  pointer-events: none;
+}
+
+.site-header-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "brand tools" "nav nav";
   align-items: center;
-  min-height: 44px;
-  padding: 0 0.1rem;
-  border-bottom: 2px solid transparent;
-  color: var(--color-ink-3);
-  font-family:
-    "Source Han Serif SC", "Source Han Serif CN", "Noto Serif CJK SC", "Noto Serif SC", "Songti SC",
-    "STSong", "SimSun", serif;
-  font-size: 0.98rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    color 160ms cubic-bezier(0.22, 0.61, 0.24, 1),
-    border-color 160ms cubic-bezier(0.22, 0.61, 0.24, 1);
+  gap: 7px 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 9px) clamp(8px, 2vw, 28px) 6px;
 }
 
-.nav-link:hover {
-  border-bottom-color: var(--color-line);
-  color: var(--color-accent);
-}
-
-/* 窄屏英文栏目名较长：收紧字号与字距，保证四入口在 360px 内可见；
-   仍保留横向滚动作为极窄屏兜底。 */
-@media (max-width: 639px) {
-  .nav-link {
-    font-size: 0.86rem;
-    letter-spacing: 0.02em;
+@media (min-width: 900px) {
+  .site-header-layout {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "brand nav tools";
+    column-gap: 16px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
   }
 }
 
-.nav-link.active,
-.nav-link[aria-current="page"] {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-accent);
+.site-capsule {
+  pointer-events: auto;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 13%, transparent);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.72),
+    0 6px 16px rgb(27 41 31 / 0.1);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-capsule {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-surface) 91%, transparent),
+      color-mix(in srgb, var(--color-surface) 78%, transparent)
+    );
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+    backdrop-filter: blur(14px) saturate(125%);
+  }
+}
+
+[data-theme="dark"] .site-capsule {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 6px 16px rgb(0 0 0 / 0.22);
+}
+
+.site-brand {
+  grid-area: brand;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-width: 0;
+  min-height: 52px;
+  max-width: 100%;
+  padding: 4px clamp(7px, 1.5vw, 20px);
+  color: var(--color-ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.site-brand-label {
+  font-size: clamp(0.92rem, 2vw, 1.25rem);
+  line-height: 1.17;
+  letter-spacing: 0.08em;
+  text-wrap: balance;
+}
+
+.site-brand-label:lang(en) {
+  letter-spacing: 0.015em;
+}
+
+.site-nav,
+.site-tools {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+}
+
+.site-nav {
+  grid-area: nav;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.nav-link,
+.site-tool {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  color: var(--color-ink-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav-link {
+  flex: 1 0 auto;
+  padding-inline: clamp(7px, 2.25vw, 24px);
+  font-size: clamp(0.83rem, 1.75vw, 1rem);
+  white-space: nowrap;
+}
+
+.site-tools {
+  grid-area: tools;
+  justify-self: end;
+}
+
+.site-languages {
+  display: flex;
+  align-items: center;
+  margin-right: 2px;
+  padding-right: 2px;
+  border-right: 1px solid var(--color-line);
+}
+
+.site-tool {
+  cursor: pointer;
+  background: transparent;
+}
+
+.site-language {
+  padding-inline: 7px;
+  font-size: 0.83rem;
+  white-space: nowrap;
+}
+
+.nav-link:hover,
+.site-tool:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-ink);
+}
+
+.nav-link[aria-current="page"],
+.site-tool[aria-pressed="true"].site-language {
+  background: var(--color-surface-active);
+  color: var(--color-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+.site-brand:focus-visible,
+.nav-link:focus-visible,
+.site-tool:focus-visible {
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: -3px;
+}
+
+@media (forced-colors: active) {
+  .nav-link[aria-current="page"],
+  .site-tool[aria-pressed="true"].site-language {
+    border: 1px solid Highlight;
+  }
 }
 
 /* ── 玻璃效果：仅辅助层；不支持时回退为不透明面板 ──────────────────── */
