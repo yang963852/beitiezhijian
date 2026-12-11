@@ -679,6 +679,34 @@ figcaption {
   color: var(--color-canvas);
 }
 
+.timeline-reader {
+  --scene-height: clamp(24rem, 64dvh, 40rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: var(--scene-height);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.timeline-directory {
+  overflow-y: auto;
+  scroll-padding-top: 4rem;
+  border-left: 1px solid var(--color-line);
+}
+
+@media (max-width: 720px) {
+  .timeline-reader {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--scene-height) auto;
+  }
+  .timeline-directory {
+    border-left: none;
+    max-height: 55dvh;
+  }
+}
+
 .dynasty-index {
   position: sticky;
   top: var(--header-h);

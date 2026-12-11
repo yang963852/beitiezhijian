@@ -178,6 +178,19 @@ describe("CataloguePage 3D entry", () => {
     expect(timelineImportState.count).toBe(before);
   });
 
+  it("provides a dynasty shortcut and a keyboard-accessible alternative to picking labels", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology"]);
+    await userEvent.click(screen.getByRole("button", { name: "三维视图" }));
+    expect(screen.queryByRole("button", { name: "开放" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "唐" }));
+    expect(param("dynasty")).toBe("tang");
+    const title = await screen.findByRole("button", { name: /九成宫醴泉铭/ });
+    title.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/works/w1"));
+  });
+
   it("uses the selected dynasty range as the 3D window", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology?dynasty=tang"]);

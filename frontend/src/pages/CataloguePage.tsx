@@ -34,6 +34,7 @@ import {
 } from "../lib/chronology";
 import { numericMarkers, type TimelineWindow } from "../features/chronology/timeline-data";
 import { supportsWebgl2 } from "../features/chronology/webgl-support";
+import { formatCompositionDate } from "../lib/dates";
 import { formatAxisYear } from "../features/chronology/cylinder-texture";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
@@ -291,6 +292,12 @@ export function CataloguePage() {
     () => (timelineWindow ? numericMarkers(timelineItems, timelineWindow) : []),
     [timelineItems, timelineWindow]
   );
+
+  // 侧栏与圆柱共用可上轴范围，仍用完整原始纪年，不把裁剪后的区间当作创作年代。
+  const timelineWorks = useMemo(() => {
+    const ids = new Set(markers.map((marker) => marker.workId));
+    return timelineItems.filter((work) => ids.has(work.id));
+  }, [markers, timelineItems]);
 
   // T19 §6 / T56：三维窗口确定后预取前后相邻窗口的数据，仅写缓存。
   // 纹理/标签只属于当前窗口；迟到响应不会覆盖当前查询键。
@@ -550,65 +557,115 @@ export function CataloguePage() {
       {view === "3d" ? (
         <section aria-label={t.chronologyView3D} className="min-w-0">
           {!timelineWindow ? (
-            <Empty
-              label={
-                year === undefined && selectedDynasty && selectedDynasty.end_year == null
-                  ? t.chronology3DOpenEnded
-                  : t.chronology3DNoWindow
-              }
-            />
+            <>
+              <Empty
+                label={
+                  year === undefined && selectedDynasty && selectedDynasty.end_year == null
+                    ? t.chronology3DOpenEnded
+                    : t.chronology3DNoWindow
+                }
+              />
+              <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2">
+                {dynasties
+                  .filter((entry) => entry.end_year != null)
+                  .map((entry) => (
+                    <button
+                      type="button"
+                      key={entry.id}
+                      className="min-h-12 cursor-pointer rounded-md border border-line bg-surface px-2 font-zh text-body hover:border-accent hover:text-accent"
+                      onClick={() => set({ dynasty: entry.id }, { history: "push" })}
+                    >
+                      {locale === "zh" ? entry.zh : entry.en}
+                    </button>
+                  ))}
+              </div>
+            </>
           ) : (
             <>
-              <div className="relative h-[min(70vh,640px)] min-h-[360px] cursor-grab overflow-hidden rounded-xl border border-line-soft bg-surface active:cursor-grabbing">
-                <Timeline3DBoundary
-                  key={timelineAttempt}
-                  fallback={
-                    <div className="p-4">
-                      <Loading label={t.chronology3DLoading} />
-                    </div>
-                  }
-                  onError={(error) => {
-                    setTimelineError(error.message || String(error));
-                    setView("list");
-                  }}
-                >
-                  <Suspense
+              <div className="timeline-reader">
+                <div className="relative min-w-0 cursor-grab overflow-hidden bg-surface active:cursor-grabbing">
+                  <Timeline3DBoundary
+                    key={timelineAttempt}
                     fallback={
                       <div className="p-4">
                         <Loading label={t.chronology3DLoading} />
                       </div>
                     }
+                    onError={(error) => {
+                      setTimelineError(error.message || String(error));
+                      setView("list");
+                    }}
                   >
-                    <Timeline3DView
-                      window={timelineWindow}
-                      dynasties={dynasties}
-                      works={timelineItems}
-                      locale={locale}
-                      theme={theme}
-                      label={t.chronology3DLabel}
-                      onSelectWork={openWork}
-                      onFailure={(error) => {
-                        setTimelineError(error.message || String(error));
-                        setView("list");
-                      }}
+                    <Suspense
+                      fallback={
+                        <div className="p-4">
+                          <Loading label={t.chronology3DLoading} />
+                        </div>
+                      }
+                    >
+                      <Timeline3DView
+                        window={timelineWindow}
+                        dynasties={dynasties}
+                        works={timelineItems}
+                        locale={locale}
+                        theme={theme}
+                        label={t.chronology3DLabel}
+                        onSelectWork={openWork}
+                        onFailure={(error) => {
+                          setTimelineError(error.message || String(error));
+                          setView("list");
+                        }}
+                      />
+                    </Suspense>
+                  </Timeline3DBoundary>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
+                  >
+                    {t.chronology3DLate} ↑
+                  </span>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
+                  >
+                    {t.chronology3DEarly} ↓
+                  </span>
+                </div>
+                <div className="timeline-directory">
+                  <h2 className="sticky top-0 bg-surface-sunken px-4 py-3 font-kai text-body text-ink-2">
+                    {t.chronology3DWorks(markers.length, timelineItems.length)}
+                  </h2>
+                  {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
+                  {timelineQuery.isError && (
+                    <ErrorNotice
+                      message={String(timelineQuery.error)}
+                      onRetry={() => timelineQuery.refetch()}
                     />
-                  </Suspense>
-                </Timeline3DBoundary>
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
-                >
-                  {t.chronology3DLate} ↑
-                </span>
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
-                >
-                  {t.chronology3DEarly} ↓
-                </span>
+                  )}
+                  {timelineQuery.data && markers.length === 0 && (
+                    <Empty label={t.chronology3DNoNumeric} />
+                  )}
+                  <ol>
+                    {timelineWorks.map((work) => (
+                      <li key={work.id}>
+                        <button
+                          type="button"
+                          onClick={() => openWork(work.id)}
+                          className="flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft px-4 py-3 text-left wrap-anywhere hover:bg-surface-hover hover:text-accent focus-visible:-outline-offset-2"
+                        >
+                          <span className="font-zh font-semibold">
+                            {(locale === "en" && work.title_en) || work.title_zh}
+                          </span>
+                          <span className="font-kai text-note text-ink-3">
+                            {formatCompositionDate(work.composition_date, locale, work.chronology)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-caption text-ink-3">
-                <span>{t.chronology3DWorks(markers.length, timelineItems.length)}</span>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-note text-ink-3">
                 <span>{t.chronology3DCaption}</span>
                 <button
                   type="button"
@@ -618,16 +675,6 @@ export function CataloguePage() {
                   {t.chronologyBackToList}
                 </button>
               </div>
-              {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
-              {timelineQuery.isError && (
-                <ErrorNotice
-                  message={String(timelineQuery.error)}
-                  onRetry={() => timelineQuery.refetch()}
-                />
-              )}
-              {timelineQuery.data && markers.length === 0 && (
-                <Empty label={t.chronology3DNoNumeric} />
-              )}
             </>
           )}
         </section>
