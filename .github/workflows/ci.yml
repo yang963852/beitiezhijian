@@ -96,7 +96,7 @@ jobs:
       group: production-frontend
       cancel-in-progress: false
     runs-on: ubuntu-24.04
-    # 跨境 rsync 上传约 21MB 静态资源（其中 18MB 为字体），链路慢时 20 分钟传不完。
+    # 首次上传或更换字体时仍可能传输整套资源，给跨境链路保留时间。
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -152,7 +152,11 @@ jobs:
 
           destination="beitie-frontend@$DEPLOY_HOST"
           release="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          releases_dir=/var/www/beitiezhijian/frontend-releases
           publisher=/usr/local/bin/beitie-frontend-release
+          # 固定比对目录；即使手动回滚切换 current，传输也继续使用同一版本。
+          basis="$(ssh "${ssh_options[@]}" "$destination" "readlink -- $releases_dir/current")"
+          [[ "$basis" == baseline || "$basis" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
           ssh "${ssh_options[@]}" "$destination" "$publisher prepare $release"
           cleanup() {
             ssh "${ssh_options[@]}" "$destination" "$publisher discard $release" || true
@@ -160,8 +164,9 @@ jobs:
           }
           trap cleanup EXIT
           printf -v rsync_ssh '%q ' ssh "${ssh_options[@]}"
-          rsync -rt --chmod=D755,F644 -e "$rsync_ssh" frontend/dist/ \
-            "$destination:/var/www/beitiezhijian/frontend-releases/$release/"
+          # 构建会刷新时间戳。校验内容后在服务器内复制相同文件，保留独立的发布目录。
+          rsync -rt --checksum --copy-dest="$releases_dir/$basis" --stats \
+            --chmod=D755,F644 -e "$rsync_ssh" frontend/dist/ "$destination:$releases_dir/$release/"
           if [[ "$(current_main)" != "$GITHUB_SHA" ]]; then
             echo 'A newer main commit exists. Skipping stale deployment.'
             exit 0

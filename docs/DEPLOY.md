@@ -562,6 +562,8 @@ systemctl status beitiezhijian --no-pager
 
 发布产物用提交 SHA、运行 ID 和重试次数标识。服务端先验证数据库健康和 API 契约，再一次性切换 `current` 软链接，切换时无需重载 Nginx。发布脚本检查 `revision.txt` 和作品深链接，探测失败会恢复原链接。手动回滚可运行 `sudo -u beitie-frontend /usr/local/bin/beitie-frontend-release rollback`。需要临时手动发布前端时，应先停用自动发布。启用后的 Nginx 读取 `frontend-releases/current`，旧 `dist` 目录仅供接入前版本恢复。
 
+上传时，rsync 以任务开始时的线上发布目录为比对基准，按内容校验。相同文件直接在服务器内复制到新的发布目录，新增或有变化的文件通过 SSH 传输。Actions 日志里的 `Literal data` 显示实际发送的文件内容大小；首次上传或大批静态资源发生变化时，传输仍可能接近全量。
+
 后端发布、数据库迁移和数据库备份继续走本节人工流程。若新前端的 OpenAPI 快照与线上契约不同，应先按第 5 节及本节完成后端发布，再以取消勾选 `verify_only` 的方式从 `main` 手动重跑前端发布。
 
 ## 14. 备案前 HTTPS 拦截实测（腾讯云，2026-12-10）
