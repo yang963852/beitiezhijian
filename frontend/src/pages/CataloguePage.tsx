@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
 import { prefetchWorks, useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -81,6 +81,80 @@ interface DynastyGroup {
   dynasty: Dynasty;
   works: WorkSummary[];
   pending: WorkSummary[];
+}
+
+/** 只索引本页已有区段，朝代筛选仍由全量下拉框负责。 */
+function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
+  const { t, locale } = useLocale();
+  const { search, hash, key } = useLocation();
+  const navigation = useNavigationType();
+  const bar = useRef<HTMLElement>(null);
+  const [current, setCurrent] = useState(groups[0].dynasty.id);
+
+  useEffect(() => {
+    const nav = bar.current;
+    if (!nav) return;
+    const sections = groups.map(({ dynasty }) => ({
+      id: dynasty.id,
+      element: document.getElementById(`chronology-${dynasty.id}`),
+    }));
+    // 列表异步到达时补做片段定位。历史后退若已恢复阅读位置，不再拉回段首。
+    const target = sections.find(({ element }) => element && hash === "#" + element.id)?.element;
+    if (target && !(navigation === "POP" && window.scrollY > 0)) {
+      target.scrollIntoView?.({ block: "start" });
+      target.focus({ preventScroll: true });
+    }
+
+    const update = () => {
+      const threshold = nav.getBoundingClientRect().bottom + 32;
+      let visible = sections[0];
+      for (const section of sections) {
+        if (!section.element || section.element.getBoundingClientRect().top > threshold) break;
+        visible = section;
+      }
+      // 末段很短时，页面可能已到底，段首仍够不到吸顶标尺。
+      const atEnd =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      setCurrent(atEnd ? sections[sections.length - 1].id : visible.id);
+    };
+    const frame = requestAnimationFrame(update);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [groups, hash, key, navigation]);
+
+  useEffect(() => {
+    const nav = bar.current;
+    const link = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !link) return;
+    // 仅移动标尺自身，避免 scrollIntoView 抢走正文的纵向滚动。
+    if (
+      link.offsetLeft < nav.scrollLeft ||
+      link.offsetLeft + link.offsetWidth > nav.scrollLeft + nav.clientWidth
+    ) {
+      nav.scrollLeft = link.offsetLeft + (link.offsetWidth - nav.clientWidth) / 2;
+    }
+  }, [current, locale]);
+
+  return (
+    <nav ref={bar} aria-label={t.chronologyIndex} className="dynasty-index">
+      {groups.map(({ dynasty: entry }) => (
+        <Link
+          key={entry.id}
+          to={{ search, hash: `#chronology-${entry.id}` }}
+          aria-current={current === entry.id ? "location" : undefined}
+          className="font-zh text-body"
+        >
+          {locale === "zh" ? entry.zh : entry.en}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 /** 未知朝代 ID 的展示回退：不隐藏作品，也不臆造名称。 */
@@ -291,7 +365,7 @@ export function CataloguePage() {
 
   useEffect(() => {
     // 三维视图不渲染列表行；回到列表时重新定位同一作品。
-    if (view !== "list" || !focusMatch) {
+    if (view !== "list" || !focusMatch || location.hash.startsWith("#chronology-")) {
       focusedKeyRef.current = null;
       return;
     }
@@ -305,7 +379,7 @@ export function CataloguePage() {
     // 滚动到可视区中部，并让键盘焦点落到作品行；sticky 导航不会遮挡。
     element.scrollIntoView?.({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     element.focus({ preventScroll: true });
-  }, [focusMatch, focusKey, view]);
+  }, [focusMatch, focusKey, view, location.hash]);
 
   // T10 §9.2：空态回显当前生效条件，不做年份专属文案。
   const activeFilterDetail = [
@@ -576,21 +650,7 @@ export function CataloguePage() {
 
           {groups.length > 0 && (
             <>
-              {/* 朝代标尺：只列出当前页实际出现的朝代，点击跳到该区段。 */}
-              <nav
-                aria-label={t.dynastyLabel}
-                className="glass hidden lg:flex sticky top-[calc(var(--header-h)+14px)] z-30 items-center gap-1 overflow-x-auto px-2 py-2 mb-3 rounded-lg border border-line"
-              >
-                {groups.map(({ dynasty: entry }) => (
-                  <a
-                    key={entry.id}
-                    href={`#chronology-${entry.id}`}
-                    className="shrink-0 px-3 py-1 font-zh text-note text-ink-3 border border-line-soft rounded-full bg-surface no-underline hover:text-accent"
-                  >
-                    {locale === "zh" ? entry.zh : entry.en}
-                  </a>
-                ))}
-              </nav>
+              <DynastyIndex groups={groups} />
 
               <div className="grid gap-6">
                 {groups.map(({ dynasty: entry, works, pending }) => (
@@ -599,6 +659,7 @@ export function CataloguePage() {
                     id={`chronology-${entry.id}`}
                     role="group"
                     aria-label={locale === "zh" ? entry.zh : entry.en}
+                    tabIndex={-1}
                     className="chronology-group"
                   >
                     <header className="dynasty-caption">

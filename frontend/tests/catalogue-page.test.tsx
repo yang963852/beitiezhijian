@@ -326,6 +326,17 @@ describe("CataloguePage", () => {
     });
   });
 
+  it("jumps within the current page without replacing the search or stealing focus for a year", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?q=碑&year=632"]);
+    const link = await screen.findByRole("link", { name: "汉" });
+    expect(link.getAttribute("href")).toContain("#chronology-han");
+    await userEvent.click(link);
+    await waitFor(() => expect(screen.getByRole("group", { name: "汉" })).toHaveFocus());
+    expect(param("q")).toBe("碑");
+    expect(param("year")).toBe("632");
+  });
+
   it("filters by dynasty and resets the page", async () => {
     const fetchMock = mockApi();
     vi.stubGlobal("fetch", fetchMock);

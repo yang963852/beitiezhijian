@@ -410,18 +410,6 @@ figcaption {
   }
 }
 
-/* ── 玻璃效果：仅辅助层；不支持时回退为不透明面板 ──────────────────── */
-.glass {
-  background-color: color-mix(in srgb, var(--color-surface) 92%, transparent);
-  backdrop-filter: blur(6px);
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-  .glass {
-    background-color: var(--color-surface);
-  }
-}
-
 /* 图录页的题头山水不承载内容，窄屏只保留题名右侧的远景。 */
 .collection-heading {
   position: relative;
@@ -691,6 +679,63 @@ figcaption {
   color: var(--color-canvas);
 }
 
+.dynasty-index {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 20;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  background: var(--color-canvas);
+  margin-bottom: 0.5rem;
+}
+
+.dynasty-index a {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-width: 4rem;
+  padding: 0.45rem 0.75rem 1.45rem;
+  color: var(--color-ink-2);
+  outline-offset: -3px;
+}
+
+.dynasty-index a::before,
+.dynasty-index a::after {
+  content: "";
+  position: absolute;
+  bottom: 0.75rem;
+}
+
+.dynasty-index a::before {
+  width: 100%;
+  border-top: 1px solid var(--color-line);
+}
+
+.dynasty-index a::after {
+  width: 7px;
+  height: 7px;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-ink-3);
+  transform: translateY(3px) rotate(45deg);
+}
+
+.dynasty-index a:hover,
+.dynasty-index a[aria-current] {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.dynasty-index a[aria-current]::after {
+  border-color: currentColor;
+  background: currentColor;
+  box-shadow:
+    0 0 0 3px var(--color-canvas),
+    0 0 0 4px currentColor;
+}
+
 .chronology-group {
   display: grid;
   grid-template-columns: var(--lane-width) minmax(0, 1fr);
@@ -699,7 +744,8 @@ figcaption {
 }
 
 .chronology-group,
-.chronology-group li {
+.chronology-group li,
+.chronology-group .work-row {
   scroll-margin-top: calc(var(--header-h) + 5rem);
 }
 
