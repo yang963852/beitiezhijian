@@ -37,7 +37,7 @@ describe("AtlasMap fallback", () => {
       </LocaleProvider>
     );
 
-    expect(screen.getByText("未配置地图密钥，地点列表仍可浏览。")).toBeInTheDocument();
+    expect(screen.getByText("未配置地图密钥，碑帖列表仍可浏览。")).toBeInTheDocument();
     expect(screen.getByText("天地图")).toBeInTheDocument();
   });
 
@@ -55,7 +55,7 @@ describe("AtlasMap fallback", () => {
     );
 
     expect(
-      screen.getByText("No map key is configured; the place list remains available.")
+      screen.getByText("No map key is configured; the object list remains available.")
     ).toBeInTheDocument();
     expect(screen.getByText("Tianditu")).toBeInTheDocument();
   });
@@ -85,7 +85,7 @@ describe("AtlasMap fallback", () => {
       </LocaleProvider>
     );
 
-    expect(await screen.findByText("无坐标地点，地图不可用。")).toBeInTheDocument();
+    expect(await screen.findByText("当前结果暂无可在地图上显示的收藏地点。")).toBeInTheDocument();
   });
 
   it("keeps the SDK failure and retry visible when there are no drawable places", async () => {
@@ -115,7 +115,7 @@ describe("AtlasMap fallback", () => {
 
     expect(await screen.findByText("地图脚本加载失败。")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "重新加载" })).toBeInTheDocument();
-    expect(screen.queryByText("无坐标地点，地图不可用。")).not.toBeInTheDocument();
+    expect(screen.queryByText("当前结果暂无可在地图上显示的收藏地点。")).not.toBeInTheDocument();
   });
 
   it("offers a user-triggered retry after a script failure, once per click", async () => {

@@ -106,7 +106,6 @@ export const api = {
     // GET /api/places?province=&city=&kind=&q=&west=&south=&east=&north=
     fetchJson<PlaceSummary[]>(withQuery("/api/places", params)),
   place: (id: string) => fetchJson<PlaceDetail>(`/api/places/${id}`), // GET /api/places/{id}
-  placeObjects: (id: string) => fetchJson<ObjectSummary[]>(`/api/places/${id}/objects`),
   people: (params: Record<string, string | number> = {}) =>
     // GET /api/people?q=&dynasty=&scope=&page=&limit=
     // 不传 page 时后端返回裸数组；传 page 时返回 {items,total,page,limit}。

@@ -80,9 +80,11 @@ describe("PLACES_PARAM_SPEC", () => {
     }
   });
 
-  it("cleans invalid bounds while preserving other filters", () => {
+  it("cleans retired visit filters and invalid bounds while preserving other filters", () => {
     const cleaned = cleanListParams<PlacesParams>(
-      params("province=%E9%99%95%E8%A5%BF&bounds=1,2,3&tag=keep"),
+      params(
+        "province=%E9%99%95%E8%A5%BF&bounds=1,2,3&city=xian&kind=institution&q=stone&tag=keep"
+      ),
       PLACES_PARAM_SPEC
     );
     expect(cleaned.toString()).toBe("province=%E9%99%95%E8%A5%BF&tag=keep");
@@ -90,14 +92,13 @@ describe("PLACES_PARAM_SPEC", () => {
 
   it("builds API params without place and expands bounds", () => {
     const result = placesQueryParams({
-      province: "陕西",
-      city: "西安",
+      country: "JP",
+      object_type: "rubbing",
       place: "p1",
       bounds: [108, 30, 110, 35],
     });
     expect(result).toEqual({
-      province: "陕西",
-      city: "西安",
+      province: "overseas",
       west: 108,
       south: 30,
       east: 110,

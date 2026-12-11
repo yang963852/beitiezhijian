@@ -1,6 +1,6 @@
 /** T35：双栏地图页、地图容器非零结构、窄屏列表折叠。 */
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
@@ -64,7 +64,7 @@ const detailNoCoords = {
 };
 
 const regions = {
-  provinces: ["陕西"],
+  provinces: ["陕西", "overseas"],
   cities: { 陕西: ["西安"] },
 };
 
@@ -92,6 +92,33 @@ const places = [
     latitude: null,
     object_count: 0,
     coords_state: "unknown",
+  },
+  {
+    ...detailNoCoords,
+    id: "place-kyoto-national-museum",
+    name_zh: "京都国立博物馆",
+    province: "overseas",
+    object_count: 1,
+  },
+  {
+    ...detail,
+    id: "place-met-museum",
+    name_zh: "大都会艺术博物馆",
+    province: "overseas",
+    object_count: 1,
+  },
+];
+
+const objects = [
+  ...detail.objects.map((object) => ({ ...object, collection_place: places[0] })),
+  { ...detailNoCoords.objects[0], collection_place: places[1] },
+  { ...detail.objects[0], id: "o4", title_zh: "日本所藏拓本", collection_place: places[2] },
+  {
+    ...detail.objects[0],
+    id: "o5",
+    title_zh: "美国所藏摹本",
+    object_type: "manuscript-copy",
+    collection_place: places[3],
   },
 ];
 
@@ -142,7 +169,13 @@ function renderPage(
 function mockMapApi(options: { detail404?: boolean } = {}) {
   return vi.fn((url: string) => {
     if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
-    if (url === "/api/places/p1/objects") return Promise.resolve(jsonResponse(detail.objects));
+    const params = new URL(url, "http://test").searchParams;
+    if (url.startsWith("/api/objects")) {
+      const type = params.get("object_type");
+      return Promise.resolve(
+        jsonResponse(type ? objects.filter((object) => object.object_type === type) : objects)
+      );
+    }
     if (/\/api\/places\/[^?]+/.test(url)) {
       if (options.detail404) {
         return Promise.resolve(
@@ -155,7 +188,12 @@ function mockMapApi(options: { detail404?: boolean } = {}) {
       if (url.includes("/api/places/p2")) return Promise.resolve(jsonResponse(detailNoCoords));
       return Promise.resolve(jsonResponse(detail));
     }
-    if (url.includes("/api/places")) return Promise.resolve(jsonResponse(places));
+    if (url.includes("/api/places")) {
+      const province = params.get("province");
+      return Promise.resolve(
+        jsonResponse(province ? places.filter((place) => place.province === province) : places)
+      );
+    }
     return Promise.reject(new Error(`unexpected ${url}`));
   });
 }
@@ -194,10 +232,10 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage();
 
-    expect(await screen.findByText("西安碑林博物馆")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /曹全碑拓本/ })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "天地图" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "访碑" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "收藏地点" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "碑帖实物" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /碑帖作品/ })).toHaveAttribute("href", "/works");
     expect(screen.getByTestId("atlas-map")).toBeInTheDocument();
   });
@@ -205,14 +243,14 @@ describe("MapPage layout", () => {
   it("collapses and expands the list on narrow screens without losing the toggle", async () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage();
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
 
-    const toggle = screen.getByRole("button", { name: "收起地点列表" });
+    const toggle = screen.getByRole("button", { name: "收起碑帖列表" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     await userEvent.click(toggle);
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "展开地点列表" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: "展开碑帖列表" })).toHaveAttribute(
         "aria-expanded",
         "false"
       );
@@ -230,82 +268,61 @@ describe("MapPage layout", () => {
     renderPage(["/?province=shaanxi"]);
     expect(await screen.findByRole("option", { name: "陕西" })).toHaveValue("shaanxi");
     expect(screen.getByRole("option", { name: "山西" })).toHaveValue("shanxi");
-    expect(screen.getByLabelText("城市")).toBeDisabled();
-    expect(screen.getByText("暂无城市资料")).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    expect(screen.queryByLabelText("城市")).not.toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent("province=shaanxi");
   });
 
-  it("cascades province and city options and shows object counts", async () => {
+  it("ignores old city, place-kind and search filters but still applies the province", async () => {
     vi.stubGlobal("fetch", mockMapApi());
-    renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
-
-    expect(await screen.findByText("西安碑林博物馆")).toBeInTheDocument();
-    expect(screen.getByLabelText("省份")).toHaveValue("陕西");
-    const citySelect = screen.getByLabelText("城市");
-    expect(citySelect).not.toBeDisabled();
-    expect(screen.getByRole("option", { name: "西安" })).toBeInTheDocument();
-    expect(screen.getByText("2 件实物")).toBeInTheDocument();
-    expect(screen.getByText("无坐标")).toBeInTheDocument();
+    renderPage(["/?province=陕西&city=西安&kind=institution&q=旧筛选"]);
+    expect(await screen.findByRole("link", { name: /曹全碑拓本/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /日本所藏拓本/ })).not.toBeInTheDocument();
+    expect(Object.fromEntries(new URLSearchParams(locationSearch()))).toEqual({ province: "陕西" });
   });
 
-  it("clears the city when the province changes and keeps other filters", async () => {
+  it("filters the same object list by country and type even if a place has no coordinates", async () => {
     vi.stubGlobal("fetch", mockMapApi());
-    renderPage(["/?province=%E9%99%95%E8%A5%BF&city=%E8%A5%BF%E5%AE%89&q=%E7%A2%91"]);
-
-    await screen.findByRole("heading", { name: "西安的碑帖" });
-    await userEvent.selectOptions(screen.getByLabelText("省份"), "");
-
-    await waitFor(() => {
-      const params = new URLSearchParams(locationSearch());
-      expect(params.get("province")).toBeNull();
-      expect(params.get("city")).toBeNull();
-      expect(params.get("q")).toBe("碑");
-      expect(screen.getByLabelText("城市")).toBeDisabled();
+    renderPage();
+    await screen.findByRole("option", { name: "日本" });
+    await userEvent.selectOptions(screen.getByLabelText("省份或国家"), "country:JP");
+    await userEvent.selectOptions(screen.getByLabelText("碑帖类型"), "rubbing");
+    expect(await screen.findByRole("link", { name: /日本所藏拓本/ })).toHaveAttribute(
+      "href",
+      "/objects/o4"
+    );
+    expect(screen.queryByRole("link", { name: /曹全碑拓本|美国所藏摹本/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("京都国立博物馆")).not.toBeInTheDocument();
+    expect(Object.fromEntries(new URLSearchParams(locationSearch()))).toEqual({
+      country: "JP",
+      object_type: "rubbing",
     });
   });
 
-  it("clears only the city and keeps the province", async () => {
+  it("restores a country and object type from the URL, then switches to a province", async () => {
     vi.stubGlobal("fetch", mockMapApi());
-    renderPage(["/?province=%E9%99%95%E8%A5%BF&city=%E8%A5%BF%E5%AE%89"]);
-
-    await screen.findByRole("heading", { name: "西安的碑帖" });
-    await userEvent.selectOptions(screen.getByLabelText("城市"), "");
-
-    await waitFor(() => {
-      const params = new URLSearchParams(locationSearch());
-      expect(params.get("province")).toBe("陕西");
-      expect(params.get("city")).toBeNull();
+    renderPage(["/?country=US&object_type=manuscript-copy"]);
+    expect(await screen.findByRole("link", { name: /美国所藏摹本/ })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("省份或国家"), "陕西");
+    expect(await screen.findByText("当前筛选下暂无收录的碑帖。")).toBeInTheDocument();
+    expect(Object.fromEntries(new URLSearchParams(locationSearch()))).toEqual({
+      province: "陕西",
+      object_type: "manuscript-copy",
     });
+    await userEvent.selectOptions(screen.getByLabelText("碑帖类型"), "");
+    expect(await screen.findByRole("link", { name: /曹全碑拓本/ })).toBeInTheDocument();
   });
-
-  it("shows linked holdings in place of museum names when a city is selected", async () => {
-    const api = mockMapApi();
-    vi.stubGlobal("fetch", api);
-    renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
-
-    await screen.findByText("西安碑林博物馆");
-    expect(api).not.toHaveBeenCalledWith("/api/places/p1/objects", expect.anything());
-    await userEvent.selectOptions(screen.getByLabelText("城市"), "西安");
-
-    expect(await screen.findByRole("link", { name: "曹全碑拓本" })).toHaveAttribute(
-      "href",
-      "/objects/o1"
-    );
-    expect(screen.getByRole("link", { name: "多宝塔碑拓本" })).toHaveAttribute(
-      "href",
-      "/objects/o2"
-    );
-    expect(screen.queryByText("西安碑林博物馆")).not.toBeInTheDocument();
-    expect(new URLSearchParams(locationSearch()).get("city")).toBe("西安");
-  });
-
   it("restores a selected place from a deep link and shows its holdings", async () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/?place=p1"]);
 
     expect(await screen.findByRole("heading", { name: "西安碑林博物馆" })).toBeInTheDocument();
-    expect(screen.getByText("曹全碑拓本")).toBeInTheDocument();
-    expect(screen.getAllByText("2 件实物")).toHaveLength(2);
+    expect(
+      within(screen.getByRole("region", { name: "已选地点" })).getByText("曹全碑拓本")
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "已选地点" })).getByText("2 件实物")
+    ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "已选地点" })).toBeInTheDocument();
   });
 
@@ -313,15 +330,18 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage();
 
-    await screen.findByText("西安碑林博物馆");
-    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
+    await userEvent.click(screen.getByRole("button", { name: "查看曹全碑拓本的藏地" }));
 
     await waitFor(() => {
       expect(new URLSearchParams(locationSearch()).get("place")).toBe("p1");
       expect(screen.getByRole("region", { name: "已选地点" })).toBeInTheDocument();
-      expect(screen.getByText("曹全碑拓本")).toBeInTheDocument();
-      // 列表行与预览显示同一 object_count（fixture 中均为 2）。
-      expect(screen.getAllByText("2 件实物")).toHaveLength(2);
+      expect(
+        within(screen.getByRole("region", { name: "已选地点" })).getByText("曹全碑拓本")
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("region", { name: "已选地点" })).getByText("2 件实物")
+      ).toBeInTheDocument();
     });
   });
 
@@ -345,9 +365,9 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/"], { mapConfigured: true, mapAdapterFactory: factory });
 
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
     await waitFor(() => expect(adapter.setMarkers).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+    await userEvent.click(screen.getByRole("button", { name: "查看曹全碑拓本的藏地" }));
     expect(adapter.focus).toHaveBeenCalledWith("p1");
 
     const focusCalls = adapter.focus.mock.calls.length;
@@ -379,9 +399,9 @@ describe("MapPage layout", () => {
       mapAdapterFactory: factory,
     });
 
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
     await waitFor(() => expect(adapter.setMarkers).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
+    await userEvent.click(screen.getByRole("button", { name: "查看曹全碑拓本的藏地" }));
     await waitFor(() => {
       expect(new URLSearchParams(locationSearch()).get("place")).toBe("p1");
     });
@@ -435,7 +455,7 @@ describe("MapPage layout", () => {
     await userEvent.click(screen.getByRole("button", { name: "定位我的位置" }));
     await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(2));
     await screen.findByRole("option", { name: "陕西" });
-    await userEvent.selectOptions(screen.getByLabelText("省份"), "陕西");
+    await userEvent.selectOptions(screen.getByLabelText("省份或国家"), "陕西");
     const setViewCalls = adapter.setView.mock.calls.length;
     await act(async () => {
       resolvePosition?.(successPosition(121.5, 31.2));
@@ -455,6 +475,7 @@ describe("MapPage layout", () => {
     });
     const fetchMock = vi.fn((url: string) => {
       if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+      if (url.includes("/api/objects")) return Promise.resolve(jsonResponse(objects));
       if (url.includes("/api/places/p1")) return delayedP1;
       if (url.includes("/api/places/p2")) return Promise.resolve(jsonResponse(detailNoCoords));
       if (url.includes("/api/places")) return Promise.resolve(jsonResponse(places));
@@ -463,13 +484,15 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderPage();
 
-    await screen.findByText("西安碑林博物馆");
-    await userEvent.click(screen.getByRole("button", { name: /西安碑林博物馆/ }));
-    await userEvent.click(screen.getByRole("button", { name: /无坐标遗址/ }));
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
+    await userEvent.click(screen.getByRole("button", { name: "查看曹全碑拓本的藏地" }));
+    await userEvent.click(screen.getByRole("button", { name: "查看残石拓片的藏地" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "无坐标遗址" })).toBeInTheDocument();
-      expect(screen.getByText("残石拓片")).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("region", { name: "已选地点" })).getByText("残石拓片")
+      ).toBeInTheDocument();
     });
 
     resolveP1?.(
@@ -489,7 +512,7 @@ describe("MapPage layout", () => {
     renderPage(["/?place=missing"]);
 
     expect(await screen.findByText("未找到该记录")).toBeInTheDocument();
-    expect(screen.getByText("西安碑林博物馆")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /曹全碑拓本/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "关闭预览" }));
 
     await waitFor(() => {
@@ -497,7 +520,7 @@ describe("MapPage layout", () => {
     });
   });
 
-  it("restores a valid last province/city with replace when the URL has no map intent", async () => {
+  it("restores the province from old preferences with replace when the URL has no map intent", async () => {
     localStorage.setItem("beitie.map.region", JSON.stringify({ province: "陕西", city: "西安" }));
     const getCurrentPosition = vi.fn();
     stubGeolocation(getCurrentPosition);
@@ -507,7 +530,7 @@ describe("MapPage layout", () => {
     await waitFor(() => {
       const params = new URLSearchParams(locationSearch());
       expect(params.get("province")).toBe("陕西");
-      expect(params.get("city")).toBe("西安");
+      expect(params.get("city")).toBeNull();
       expect(getCurrentPosition).not.toHaveBeenCalled();
     });
   });
@@ -551,7 +574,7 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
 
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
@@ -631,6 +654,7 @@ describe("MapPage layout", () => {
     let resolveUnfiltered: ((value: Response) => void) | undefined;
     const fetchMock = vi.fn((url: string) => {
       if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+      if (url.includes("/api/objects")) return Promise.resolve(jsonResponse(objects));
       if (/\/api\/places\/[^?]+/.test(url)) return Promise.resolve(jsonResponse(detail));
       if (url.includes("/api/places")) {
         if (url.includes("west=")) return Promise.resolve(jsonResponse(places));
@@ -702,7 +726,7 @@ describe("MapPage layout", () => {
       mapAdapterFactory: factory,
     });
 
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
     expect(screen.getByText("当前显示区域搜索结果")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("west=108"))).toBe(true);
     await waitFor(() =>

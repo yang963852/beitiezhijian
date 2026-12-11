@@ -171,7 +171,7 @@ export const claimKindsEn: Record<string, string> = {
 };
 
 // 实物类型 → 中文标签
-export const objectTypesZh: Record<string, string> = {
+export const objectTypesZh = {
   "original-stele": "原碑",
   "ink-manuscript": "墨迹稿本",
   "manuscript-copy": "稿本",
@@ -181,9 +181,10 @@ export const objectTypesZh: Record<string, string> = {
   "cliff-inscription": "摩崖石刻",
   fragment: "残石",
 };
+export type ObjectType = keyof typeof objectTypesZh;
 
 // 实物类型 → 英文标签
-export const objectTypesEn: Record<string, string> = {
+export const objectTypesEn: Record<ObjectType, string> = {
   "original-stele": "Original stele",
   "ink-manuscript": "Ink manuscript",
   "manuscript-copy": "Manuscript copy",

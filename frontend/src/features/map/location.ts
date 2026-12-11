@@ -1,16 +1,16 @@
 /**
- * 定位与上次省市偏好（T41）。
+ * 定位与上次省份或国家偏好（T41）。
  *
  * 隐私边界：
- * - 只把上次选择的省/市名称写入 localStorage；绝不存经纬度。
+ * - 只把上次选择的区域写入 localStorage；绝不存经纬度。
  * - 定位结果只用于地图视野，不写 URL、不入日志、不持久化坐标。
  * - 拒绝/失败后记录“不再自动请求”标记；手动按钮仍可再次请求。
  */
 
-export interface StoredRegion {
-  province: string;
-  city?: string;
-}
+import { overseasCountries, type OverseasCountry } from "../../config/overseas-places";
+
+type StoredRegion =
+  { province: string; country?: never } | { country: OverseasCountry; province?: never };
 
 export interface LocatedPoint {
   longitude: number;
@@ -21,7 +21,7 @@ const REGION_KEY = "beitie.map.region";
 const GEOLOCATION_KEY = "beitie.map.geolocation";
 const DENIED_VALUE = "denied";
 
-/** 读取上次省市；缺失、非法或存储受限时返回 null。 */
+/** 旧的省市偏好只恢复省份。 */
 export function readStoredRegion(): StoredRegion | null {
   try {
     if (typeof localStorage === "undefined") return null;
@@ -29,18 +29,18 @@ export function readStoredRegion(): StoredRegion | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
-    const value = parsed as { province?: unknown; city?: unknown };
-    if (typeof value.province !== "string" || !value.province.trim()) return null;
-    return {
-      province: value.province,
-      ...(typeof value.city === "string" && value.city.trim() ? { city: value.city } : {}),
-    };
+    const value = parsed as { province?: unknown; country?: unknown };
+    const country = overseasCountries.find((code) => code === value.country);
+    if (country) return { country };
+    return typeof value.province === "string" && value.province.trim()
+      ? { province: value.province }
+      : null;
   } catch {
     return null;
   }
 }
 
-/** 保存上次省市；region 为 null 时清除。只写名称，不写坐标。 */
+/** 保存上次区域；region 为 null 时清除。 */
 export function writeStoredRegion(region: StoredRegion | null): void {
   try {
     if (typeof localStorage === "undefined") return;
@@ -48,10 +48,7 @@ export function writeStoredRegion(region: StoredRegion | null): void {
       localStorage.removeItem(REGION_KEY);
       return;
     }
-    localStorage.setItem(
-      REGION_KEY,
-      JSON.stringify({ province: region.province, ...(region.city ? { city: region.city } : {}) })
-    );
+    localStorage.setItem(REGION_KEY, JSON.stringify(region));
   } catch {
     // 存储受限只影响下次恢复。
   }
