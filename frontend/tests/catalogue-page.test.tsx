@@ -333,6 +333,7 @@ describe("CataloguePage", () => {
     expect(link.getAttribute("href")).toContain("#chronology-han");
     await userEvent.click(link);
     await waitFor(() => expect(screen.getByRole("group", { name: "汉" })).toHaveFocus());
+    await waitFor(() => expect(link).toHaveAttribute("aria-current", "location"));
     expect(param("q")).toBe("碑");
     expect(param("year")).toBe("632");
   });

@@ -100,24 +100,31 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
       element: document.getElementById(`chronology-${dynasty.id}`),
     }));
     // 列表异步到达时补做片段定位。历史后退若已恢复阅读位置，不再拉回段首。
-    const target = sections.find(({ element }) => element && hash === "#" + element.id)?.element;
+    const destination = sections.find(({ element }) => element && hash === "#" + element.id);
+    const target = destination?.element;
     if (target && !(navigation === "POP" && window.scrollY > 0)) {
       target.scrollIntoView?.({ block: "start" });
       target.focus({ preventScroll: true });
     }
 
     const update = () => {
-      const threshold = nav.getBoundingClientRect().bottom + 32;
+      const barBottom = nav.getBoundingClientRect().bottom;
+      // 结果不足一屏或页面已到底时，目标段落可能无法贴到标尺下方。
+      // 此时尊重读者选中的可见标题，继续向上滚动后恢复按位置判断。
+      const atEnd =
+        Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
+      if (atEnd && destination && target && target.getBoundingClientRect().top >= barBottom - 1) {
+        setCurrent(destination.id);
+        return;
+      }
+      const threshold = barBottom + 32;
       let visible = sections[0];
       for (const section of sections) {
         if (!section.element || section.element.getBoundingClientRect().top > threshold) break;
         visible = section;
       }
       // 末段很短时，页面可能已到底，段首仍够不到吸顶标尺。
-      const atEnd =
-        window.scrollY > 0 &&
-        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
-      setCurrent(atEnd ? sections[sections.length - 1].id : visible.id);
+      setCurrent(atEnd && window.scrollY > 0 ? sections[sections.length - 1].id : visible.id);
     };
     const frame = requestAnimationFrame(update);
     window.addEventListener("scroll", update, { passive: true });
