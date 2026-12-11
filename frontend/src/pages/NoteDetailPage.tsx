@@ -55,7 +55,7 @@ export function NoteDetailPage() {
   })();
 
   return (
-    <article className="max-w-[920px] mx-auto">
+    <article className="page">
       <header className="mb-5">
         <h1
           lang={primaryTitle === note.title_zh ? "zh-Hans" : "en"}

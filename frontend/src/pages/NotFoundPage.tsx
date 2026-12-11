@@ -16,7 +16,7 @@ export function NotFoundPage({
 } = {}) {
   const { t } = useLocale();
   return (
-    <article className="max-w-[920px] mx-auto py-16 text-center">
+    <article className="page py-16 text-center">
       <p className="m-0 font-mono text-caption tracking-[0.32em] text-ink-4">404</p>
       <h1 className="mt-3 font-zh text-display font-semibold tracking-[0.04em] text-ink">
         {t.notFoundTitle}

@@ -73,7 +73,7 @@ export function ObjectDetailPage() {
     obj.collection_place && locale === "en" && obj.collection_place.name_en ? "en" : "zh-Hans";
 
   return (
-    <article className="max-w-[920px] mx-auto">
+    <article className="page">
       {/* ── 页眉 ────────────────────────────────────────── */}
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
@@ -96,7 +96,7 @@ export function ObjectDetailPage() {
       </header>
 
       {/* ── 事实表 ────────────────────────────────────── */}
-      <dl className="mt-5 pt-4 border-t border-line-soft">
+      <dl className="rule-above">
         <Fact term={t.belongsToWorkLabel}>
           <Link to={`/works/${obj.work_id}`} className="text-accent no-underline hover:underline">
             {workQuery.data?.title_zh ?? t.belongsToWorkLabel}

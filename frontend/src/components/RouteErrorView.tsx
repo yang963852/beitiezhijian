@@ -12,7 +12,7 @@ import { useLocale } from "../i18n/use-locale";
 export function RouteErrorView() {
   const { t } = useLocale();
   return (
-    <div className="max-w-[920px] mx-auto py-12 text-center">
+    <div className="page py-12 text-center">
       <h1 className="font-zh text-2xl text-accent mb-2">{t.routeLoadErrorTitle}</h1>
       <p className="font-kai text-ink-2 mb-4">{t.routeLoadError}</p>
       <button
