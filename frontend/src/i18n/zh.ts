@@ -30,7 +30,8 @@ export interface Strings {
   notFoundHint: string;
 
   placesTitle: string;
-  mapHint: string;
+  cityObjectsTitle: (city: string) => string;
+  noCityObjects: string;
   mapSelectHint: string;
   mapLoading: string;
   mapMissingKey: string;
@@ -224,7 +225,8 @@ export const zhStrings: Strings = {
   notFoundHint: "它可能已被移除，或链接有误。",
 
   placesTitle: "收藏地点",
-  mapHint: "点击地图标记或列表查看馆藏实物。",
+  cityObjectsTitle: (city) => `${city}的碑帖`,
+  noCityObjects: "当前筛选下暂无收录的碑帖。",
   mapSelectHint: "点击左侧地点或地图标记查看馆藏实物。",
   mapLoading: "地图加载中…",
   mapMissingKey: "未配置地图密钥",

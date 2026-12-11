@@ -26,7 +26,8 @@ export const enStrings: Strings = {
   notFoundHint: "It may have been removed, or the link is wrong.",
 
   placesTitle: "Collection places",
-  mapHint: "Click a map marker or a list entry to see the holding.",
+  cityObjectsTitle: (city) => `Steles and rubbings in ${city}`,
+  noCityObjects: "No catalogued steles or rubbings match the filters.",
   mapSelectHint: "Select a place from the list or map to see its holdings.",
   mapLoading: "Map loading…",
   mapMissingKey: "Map key is not configured",
