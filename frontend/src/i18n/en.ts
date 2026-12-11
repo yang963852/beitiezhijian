@@ -7,7 +7,6 @@ export const enStrings: Strings = {
   navMap: "Steles",
   navWorks: "Works",
   navLabel: "Main navigation",
-  colophon: "Between Steles · Stele visits",
   localeLabel: "Interface language",
   labelSeparator: ": ",
   themeLabel: "Theme",

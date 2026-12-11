@@ -9,7 +9,6 @@ export interface Strings {
   navMap: string;
   navWorks: string;
   navLabel: string;
-  colophon: string;
   localeLabel: string;
   /** 标签与值之间的分隔符：中文用全角冒号，英文用 ":"。 */
   labelSeparator: string;
@@ -206,7 +205,6 @@ export const zhStrings: Strings = {
   navMap: "访碑",
   navWorks: "碑帖作品",
   navLabel: "主导航",
-  colophon: "碑帖之间 · 访碑",
   localeLabel: "界面语言",
   labelSeparator: "：",
   themeLabel: "主题",
