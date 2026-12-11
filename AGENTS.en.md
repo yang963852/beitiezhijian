@@ -78,7 +78,7 @@ The goal is to help users discover real stele survivals and learn about them —
 - **Naming:** all variables, functions, components, and modules should describe business meaning clearly; avoid cryptic abbreviations or pinyin.
 - **Module responsibilities:** keep each function or component single-purpose; avoid enormous blocks of mixed responsibility.
 - **Type safety:** front-end TypeScript checking should minimize any; back-end Pydantic models should cover every field thoroughly.
-- **Comments:** add necessary comments at complex logic and key decisions, explaining *why* — not annotating every line or stating the obvious. Comments prefer Chinese or bilingual Chinese–English.
+- **Comments** explain why complex logic, key design decisions, and non-obvious business constraints exist. Record edge cases, compatibility requirements, or ordering that callers need to know. Update or remove stale comments when changing the logic. Prefer Chinese or bilingual Chinese–English and omit line-by-line restatements.
 - **Dependencies:** reuse existing code and common libraries first; justify every new dependency with its reason and necessity, and avoid packages unsuited to the project's scale.
 - **Error handling:** back-end code must never swallow exceptions — log them and return meaningful errors to the front end. The front end should present friendly messages on request failures and network errors.
 - **Minimal change:** keep each task's diffs inside the module they concern; unrelated edits do not belong in the same change. Keep every PR focused for easy review.
@@ -95,15 +95,25 @@ The goal is to help users discover real stele survivals and learn about them —
 - **Propose first:** cross-module refactors, performance work, interface changes, or new dependencies require a design proposal accepted by the maintainer before execution.
 - **Approval required:** core architecture changes, database migrations, and production deploys must be approved in advance by the maintainer.
 
-**Task execution:** routine tasks may be executed directly: analyze the problem → write the code → write and run tests → open a PR. On completion, the Agent should state briefly what was done, why, and how it was verified (see "Testing and Acceptance").
+Routine tasks can proceed directly through analysis and implementation, followed by the verification and delivery steps below. On completion, the Agent should state what changed, why, and how it was verified.
 
 **Design and verification:** for architectural or security-sensitive changes, write a design note first and have it confirmed by the maintainer or reviewer before coding; then confirm correctness through automated tests or working examples.
 
-**Working directories and branches:** front end and back end repositories are managed independently, each on its own branch. main is the stable branch; the maintainer and Agents do day-to-day work on `dev/wsl` only, committing each meaningful change separately and pushing it to `dev/wsl`; never commit to main before merging. External contributors may use feature branches and open PRs.
+### Working environments and long-lived branches
 
-**Committing and pushing:** before committing or pushing, pull the latest main and merge it into `dev/wsl` (resolving conflicts). Commit messages follow the bilingual convention: a short Chinese title plus a detailed English body, for review and archival. Never commit useless files.
+| Environment | Branch | How we work |
+| --- | --- | --- |
+| Windows | `dev/windows` | The maintainer delegates implementation in this environment to Agents, who commit their work on this branch. |
+| WSL | `dev/wsl` | The maintainer writes code directly here and may also delegate work to Agents. Agents check the worktree first and preserve work in progress by the maintainer and other collaborators. |
 
-**PR review:** all changes go through a Pull Request, reviewed and merged by the maintainer or another Agent. An Agent must never merge its own PR into main.
+Both long-lived branches synchronize through the stable `main` branch on GitHub. Fetch the latest `origin/main` and sync it into the branch for the current environment before starting a task and before pushing. External contributors can open PRs from their own feature branches.
+
+### From commit to release
+
+1. **Commit each meaningful change.** As each change that can be explained independently is completed, commit it separately on the appropriate development branch. Use a short Chinese title and a detailed English body. Check that the relevant code has the comments it needs before committing.
+2. **Open one PR after local verification.** Run the applicable tests and practical checks in Section 9. When the task is ready, push the development branch and gather the task's commits in one PR targeting `main`. Describe the changes and how they were verified. Put follow-up fixes in the same PR.
+3. **Merge after review.** Wait for applicable CI checks and review to pass. The maintainer merges the PR or explicitly authorizes an Agent to do so. Use GitHub's **Create a merge commit** to preserve the individual commits and keep the long-lived development branches.
+4. **Release and verify after merging.** The existing GitHub Actions workflow deploys the frontend from `main`. The Agent follows the run and verifies the version actually served. An authorized Agent performs and verifies manual operations, including backend releases and database migrations, using the [deployment runbook](docs/DEPLOY.md).
 
 **Permission boundaries:** when an Agent hits a permission limit, say so promptly; higher permissions require the maintainer's authorization. Where a requirement or proposal has obvious flaws, the Agent is obligated to point them out and suggest alternatives rather than comply blindly.
 
