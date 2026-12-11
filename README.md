@@ -170,6 +170,7 @@ docs/               # 设计、贡献者文档与部署手册
 - `docs/DEPLOY.md`：内测服务器部署手册（Nginx、systemd、数据库角色、备份与回滚）
 - `docs/CONTENT-RENDERING.md`：Markdown 内容渲染与移动端溢出的实现说明
 - `docs/DESIGN-T09`–`DESIGN-T19`：信息架构、契约与技术设计
+- `docs/REFERENCE-zero-to-fullstack.md`：《零到全栈》课程技术对照与借鉴清单（外部参考，中文）
 - `前端工程方案.md`：前端信息架构与设计语言提案（设计文档）
 
 > 任务清单、逐任务证据、本地环境基线与验收截图属于开发过程记录，不在本仓库发布。
