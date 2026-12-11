@@ -10,7 +10,7 @@
  * 令牌一览：
  * - 颜色：canvas / surface / ink / line / accent（点缀）/ draft（待考）/ ok（已核验）
  * - 字体：zh（中文衬线）/ kai（楷体）/ reading（阅读衬线）/ mono（等宽）/ sans（无衬线）
- * - 圆角：xs 2 / sm 4 / md 6 / lg 8；新组件默认使用 md/lg
+ * - 圆角：xs / sm / md 用于小元素与内嵌表面，lg / xl 用于卡片与大面板
  */
 
 import type { Config } from "tailwindcss";
@@ -132,13 +132,13 @@ export default {
         lg: "0 26px 50px -24px rgba(30,40,32,0.22)",
       },
 
-      /* ── 圆角：方案 6–8px 区间 ─────────────────────────────── */
+      /* ── 圆角：与原生 CSS 共用令牌 ─────────────────────────── */
       borderRadius: {
-        xs: "2px",
-        sm: "4px",
-        md: "6px",
-        lg: "8px",
-        xl: "8px",
+        xs: "var(--radius-xs)",
+        sm: "var(--radius-sm)",
+        md: "var(--radius-md)",
+        lg: "var(--radius-lg)",
+        xl: "var(--radius-xl)",
       },
 
       /* ── 字号令牌：全站只引用这一组，不再散落任意 px/rem ─────

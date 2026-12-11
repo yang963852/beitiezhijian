@@ -51,12 +51,12 @@ export function MediaFigure({
           decoding="async"
           fetchPriority="low"
           onError={() => setFailed(true)}
-          className="object-media__image block w-full h-auto max-h-[70vh] object-contain border border-line-soft rounded-sm bg-surface-sunken"
+          className="object-media__image block w-full h-auto max-h-[70vh] object-contain border border-line-soft rounded-md bg-surface-sunken"
         />
       ) : (
         <p
           role="status"
-          className="m-0 p-3 border border-line-soft rounded-sm bg-surface-sunken font-kai text-note text-ink-3"
+          className="m-0 p-3 border border-line-soft rounded-md bg-surface-sunken font-kai text-note text-ink-3"
         >
           {approved && !failed ? t.mediaNotPublic : failed ? t.mediaLoadFailed : t.mediaNotApproved}
         </p>

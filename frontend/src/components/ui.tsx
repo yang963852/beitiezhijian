@@ -28,7 +28,7 @@ export function Button({
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const base =
     "inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-[34px] px-[15px] " +
-    "rounded-md border font-medium text-label cursor-pointer " +
+    "rounded-full border font-medium text-label cursor-pointer " +
     "transition-all duration-150 ease-[cubic-bezier(0.22,0.61,0.24,1)] " +
     "active:translate-y-[0.5px] disabled:opacity-50 disabled:pointer-events-none";
   const variants = {
@@ -124,7 +124,7 @@ export function Tag({
   };
   return (
     <span
-      className={`inline-block px-[7px] py-px border rounded-md text-micro whitespace-nowrap ${variants[variant]} ${className}`}
+      className={`inline-block px-[7px] py-px border rounded-full text-micro whitespace-nowrap ${variants[variant]} ${className}`}
     >
       {children}
     </span>
