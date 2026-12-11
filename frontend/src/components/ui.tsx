@@ -3,7 +3,7 @@
  * 所有样式通过 Tailwind 工具类 + 自定义令牌实现，保持原始设计系统的一致性。
  * 每个组件都标注了在原始 beitie-atlas 中对应的 CSS 类名，便于审查对照。
  *
- * 组件一览：Button / LinkButton / Select / TextInput / Tag / Badge / Mono / Muted /
+ * 组件一览：Button / LinkButton / CollectionHeading / Select / TextInput / SearchInput / Tag / Badge / Mono / Muted /
  * Pane / Section / Fact / Loading / ListSkeleton / ArticleSkeleton / Empty /
  * ErrorNotice / BackLink
  */
@@ -62,6 +62,27 @@ export function LinkButton({
   );
 }
 
+/** 图录类页面共用页题，作品数量与题名分开，便于读屏按标题跳转。 */
+export function CollectionHeading({
+  title,
+  hint,
+  count,
+}: {
+  title: string;
+  hint: string;
+  count?: string;
+}) {
+  return (
+    <header className="collection-heading">
+      <div className="flex flex-wrap items-baseline gap-x-4">
+        <h1 className="font-zh text-heading font-semibold leading-tight">{title}</h1>
+        {count && <span className="font-kai text-body text-ink-3">{count}</span>}
+      </div>
+      <p className="mt-2 font-kai text-body text-ink-2">{hint}</p>
+    </header>
+  );
+}
+
 /* ── 表单控件 ─────────────────────────────────────────────────────────── */
 
 /**
@@ -76,7 +97,7 @@ export function Select({
   return (
     <span className="relative inline-flex min-w-0">
       <select
-        className={`focus-accent min-h-[44px] lg:min-h-[34px] w-full min-w-0 appearance-none rounded-md border border-line bg-surface pl-2.5 pr-8 font-zh text-body text-ink transition-colors disabled:opacity-50 ${className}`}
+        className={`focus-accent min-h-[44px] lg:min-h-[40px] w-full min-w-0 appearance-none rounded-md border border-line bg-surface pl-2.5 pr-8 font-zh text-body text-ink transition-colors disabled:opacity-50 ${className}`}
         {...props}
       >
         {children}
@@ -102,6 +123,33 @@ export function TextInput({
       className={`focus-accent min-h-[44px] lg:min-h-[34px] min-w-0 rounded-md border px-3 font-zh text-body text-ink transition-colors ${surface} ${className}`}
       {...props}
     />
+  );
+}
+
+/** 搜索图标仅为视觉提示，输入名称仍由各页本地化文案提供。 */
+export function SearchInput({
+  className = "",
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <span className="relative flex min-w-0 flex-1 items-center">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        className="pointer-events-none absolute left-3 size-[18px] text-ink-3"
+      >
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </svg>
+      <TextInput
+        {...props}
+        className={`w-full pl-10 lg:min-h-[40px] placeholder:text-ink-4 ${className}`}
+      />
+    </span>
   );
 }
 

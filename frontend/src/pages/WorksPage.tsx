@@ -20,7 +20,15 @@ import {
 } from "../lib/url-params";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, ListSkeleton, Select, TextInput } from "../components/ui";
+import {
+  Button,
+  Empty,
+  ErrorNotice,
+  CollectionHeading,
+  ListSkeleton,
+  Select,
+  SearchInput,
+} from "../components/ui";
 import { CloseIcon } from "../components/icons";
 
 // CJK 数字用于目录行编号，超过二十条后回退为阿拉伯数字
@@ -103,73 +111,69 @@ export function WorksPage() {
 
   return (
     <div className="page">
-      <header className="mb-[var(--stack-4)]">
-        <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
-          {t.worksTitle}
-        </h1>
-        <p className="m-0 font-kai text-body text-ink-3">{t.worksHint}</p>
-      </header>
+      <CollectionHeading title={t.worksTitle} hint={t.worksHint} />
 
-      {/* 标签栏留空：筛选、列表与分页统一挂在正文栏，与详情页正文同一条竖线。 */}
-      <div className="lanes">
-        {/* ── 碑 / 帖 切换标签 ──────────────────────────────── */}
-        <div className="flex gap-[1.3rem] -mb-px border-b border-line-soft mb-4">
-          {(["bei", "tie"] as const).map((c) => (
-            <button
-              key={c}
-              aria-pressed={category === c}
-              onClick={() => set({ category: category === c ? undefined : c }, { history: "push" })}
-              className={`min-h-[44px] px-[0.1rem] border-b-2 border-transparent font-zh font-medium text-[0.95rem] tracking-[0.12em] cursor-pointer transition-colors ${
-                category === c
-                  ? "border-accent text-accent font-semibold bg-transparent"
-                  : "border-transparent text-ink-3 hover:text-accent"
-              }`}
-            >
-              {c === "bei" ? t.studyBei : t.studyTie}
-            </button>
-          ))}
-        </div>
-
-        {/* ── 朝代 + 搜索 ───────────────────────────────────── */}
-        <div className="flex flex-wrap gap-2 py-3 mb-2">
-          <Select
-            value={dynasty}
-            onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
-            aria-label={t.dynastyLabel}
-          >
-            <option value="">{t.dynastyAll}</option>
-            {dynastiesQuery.data?.map((d) => (
-              <option key={d.id} value={d.id}>
-                {locale === "zh" ? d.zh : d.en}
-              </option>
+      <div>
+        <div className="lanes items-start">
+          {/* ── 碑 / 帖 切换标签 ──────────────────────────────── */}
+          <div className="lane-label flex gap-5 mb-4">
+            {(["bei", "tie"] as const).map((c) => (
+              <button
+                key={c}
+                aria-pressed={category === c}
+                onClick={() =>
+                  set({ category: category === c ? undefined : c }, { history: "push" })
+                }
+                className={`min-h-[44px] min-w-[44px] lg:min-h-[40px] px-[0.1rem] border-b-2 font-zh font-medium text-[0.95rem] tracking-[0.12em] cursor-pointer transition-colors ${
+                  category === c
+                    ? "border-accent text-accent font-semibold bg-transparent"
+                    : "border-transparent text-ink-3 hover:text-accent"
+                }`}
+              >
+                {c === "bei" ? t.studyBei : t.studyTie}
+              </button>
             ))}
-          </Select>
-          <TextInput
-            value={q}
-            onChange={(e) => {
-              const next = e.target.value || undefined;
-              if (!editPushed.current) {
-                editPushed.current = true;
-                set({ q: next }, { history: "push" });
-              } else {
-                set({ q: next });
-              }
-            }}
-            onFocus={() => {
-              editPushed.current = false;
-            }}
-            onKeyDown={(e) => {
-              // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                e.currentTarget.blur();
-              }
-            }}
-            placeholder={t.searchWorks}
-            aria-label={t.searchWorks}
-            className="flex-1"
-          />
-        </div>
+          </div>
 
+          {/* ── 朝代 + 搜索 ───────────────────────────────────── */}
+          <div className="collection-search">
+            <Select
+              value={dynasty}
+              onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
+              aria-label={t.dynastyLabel}
+            >
+              <option value="">{t.dynastyAll}</option>
+              {dynastiesQuery.data?.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {locale === "zh" ? d.zh : d.en}
+                </option>
+              ))}
+            </Select>
+            <SearchInput
+              value={q}
+              onChange={(e) => {
+                const next = e.target.value || undefined;
+                if (!editPushed.current) {
+                  editPushed.current = true;
+                  set({ q: next }, { history: "push" });
+                } else {
+                  set({ q: next });
+                }
+              }}
+              onFocus={() => {
+                editPushed.current = false;
+              }}
+              onKeyDown={(e) => {
+                // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder={t.searchWorks}
+              aria-label={t.searchWorks}
+            />
+          </div>
+        </div>
         {/* ── 书家 / 地点筛选回显（来自深链接或跨栏目跳转） ── */}
         {(personLabel || placeLabel) && (
           <div role="group" aria-label={t.filtersActiveLabel} className="flex flex-wrap gap-2 mb-3">

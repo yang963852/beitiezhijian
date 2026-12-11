@@ -422,6 +422,97 @@ figcaption {
   }
 }
 
+/* 图录页的题头山水不承载内容，窄屏只保留题名右侧的远景。 */
+.collection-heading {
+  position: relative;
+  isolation: isolate;
+  padding-block: 10px 24px;
+  margin-bottom: var(--stack-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.collection-heading h1:lang(zh) {
+  letter-spacing: 0.14em;
+}
+
+.collection-heading::before,
+.map-offline::before {
+  content: "";
+  background: url("../assets/river-hills.svg") right bottom / contain no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 26%, black 89%, transparent);
+}
+
+.collection-heading::before {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 55%;
+  z-index: -1;
+}
+
+[data-theme="dark"] :is(.collection-heading, .map-offline)::before {
+  filter: brightness(1.65) saturate(0.75);
+}
+
+.collection-heading p {
+  max-width: 49%;
+}
+
+.collection-search {
+  display: flex;
+  gap: 10px;
+  margin-bottom: var(--stack-2);
+}
+
+.collection-search select {
+  max-width: min(36vw, 15rem);
+}
+
+@media (max-width: 760px) {
+  .collection-heading {
+    padding-block: 0 14px;
+    margin-bottom: var(--stack-2);
+  }
+  .collection-heading::before {
+    top: -10px;
+    bottom: auto;
+    width: min(55%, calc(100% - 145px));
+    height: 46px;
+  }
+  .collection-heading:lang(en)::before {
+    width: max(0px, calc(100% - 270px));
+  }
+  .collection-heading p {
+    max-width: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .collection-search:lang(en) {
+    flex-direction: column;
+  }
+  .collection-search:lang(en) select {
+    max-width: none;
+  }
+}
+
+.map-offline {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: center;
+  color: var(--color-ink-2);
+  background-color: var(--color-canvas);
+}
+
+.map-offline::before {
+  width: min(90%, 620px);
+  aspect-ratio: 620/120;
+}
+
 /* ── 地图面板：容器必须有非零高度，否则 SDK 不绘制 ─────────────────── */
 .map-panel {
   position: relative;
