@@ -30,9 +30,14 @@ export interface Strings {
   notFoundHint: string;
 
   placesTitle: string;
-  cityObjectsTitle: (city: string) => string;
-  noCityObjects: string;
-  mapSelectHint: string;
+  visitObjectsTitle: string;
+  noVisitObjects: string;
+  visitRegionLabel: string;
+  overseasCountriesLabel: string;
+  visitObjectTypeLabel: string;
+  visitObjectTypeAll: string;
+  visitShowPlace: string;
+  visitShowPlaceFor: (title: string) => string;
   mapLoading: string;
   mapMissingKey: string;
   mapMissingCoordinates: string;
@@ -42,16 +47,12 @@ export interface Strings {
   mapTimeout: string;
   mapSdkError: string;
   mapAttribution: string;
-  showPlaces: string;
-  hidePlaces: string;
-  searchPlaces: string;
+  showVisitObjects: string;
+  hideVisitObjects: string;
   kindLabel: string;
-  kindAll: string;
   provinceLabel: string;
   provinceAll: string;
   cityLabel: string;
-  cityAll: string;
-  cityUnavailable: string;
   lifeDatesUnrecorded: string;
   objectCountLabel: (count: number) => string;
   noCoordinatesLabel: string;
@@ -65,7 +66,6 @@ export interface Strings {
   searchThisArea: string;
   clearAreaSearch: string;
   areaSearchActive: string;
-  noPlaces: string;
 
   worksTitle: string;
   worksHint: string;
@@ -117,7 +117,6 @@ export interface Strings {
   catalogLabel: string;
   typeLabel: string;
   unverifiedLabel: string;
-  explorePlace: string;
   coordinateLabel: string;
   eventsLabel: string;
   dimensionsLabel: string;
@@ -225,28 +224,29 @@ export const zhStrings: Strings = {
   notFoundHint: "它可能已被移除，或链接有误。",
 
   placesTitle: "收藏地点",
-  cityObjectsTitle: (city) => `${city}的碑帖`,
-  noCityObjects: "当前筛选下暂无收录的碑帖。",
-  mapSelectHint: "点击左侧地点或地图标记查看馆藏实物。",
+  visitObjectsTitle: "碑帖实物",
+  noVisitObjects: "当前筛选下暂无收录的碑帖。",
+  visitRegionLabel: "省份或国家",
+  overseasCountriesLabel: "海外国家",
+  visitObjectTypeLabel: "碑帖类型",
+  visitObjectTypeAll: "全部类型",
+  visitShowPlace: "查看藏地",
+  visitShowPlaceFor: (title) => `查看${title}的藏地`,
   mapLoading: "地图加载中…",
   mapMissingKey: "未配置地图密钥",
   mapMissingCoordinates: "无坐标地点",
-  mapNoCoordinatesHint: "无坐标地点，地图不可用。",
-  mapMissingKeyHint: "未配置地图密钥，地点列表仍可浏览。",
+  mapNoCoordinatesHint: "当前结果暂无可在地图上显示的收藏地点。",
+  mapMissingKeyHint: "未配置地图密钥，碑帖列表仍可浏览。",
   mapScriptError: "地图脚本加载失败。",
   mapTimeout: "地图服务响应超时。",
   mapSdkError: "地图暂时不可用。",
   mapAttribution: "天地图",
-  showPlaces: "展开地点列表",
-  hidePlaces: "收起地点列表",
-  searchPlaces: "搜索地点",
+  showVisitObjects: "展开碑帖列表",
+  hideVisitObjects: "收起碑帖列表",
   kindLabel: "地点类型",
-  kindAll: "全部类型",
   provinceLabel: "省份",
   provinceAll: "全部省份",
   cityLabel: "城市",
-  cityAll: "全部城市",
-  cityUnavailable: "暂无城市资料",
   lifeDatesUnrecorded: "生卒未单列，参见下方小传",
   objectCountLabel: (count) => `${count} 件实物`,
   noCoordinatesLabel: "无坐标",
@@ -260,7 +260,6 @@ export const zhStrings: Strings = {
   searchThisArea: "搜索此区域",
   clearAreaSearch: "退出区域搜索",
   areaSearchActive: "当前显示区域搜索结果",
-  noPlaces: "没有符合条件的地点。",
 
   worksTitle: "碑帖作品",
   worksHint: "按朝代与类别浏览现存碑帖。",
@@ -312,7 +311,6 @@ export const zhStrings: Strings = {
   catalogLabel: "登录号",
   typeLabel: "类别",
   unverifiedLabel: "二手来源",
-  explorePlace: "查看地点",
   coordinateLabel: "坐标信息",
   eventsLabel: "流传",
   dimensionsLabel: "尺寸",

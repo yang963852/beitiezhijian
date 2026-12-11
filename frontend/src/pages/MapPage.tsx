@@ -1,10 +1,10 @@
 /**
- * 访碑地图首页：地图 + 地点列表双栏布局（T35/T36）。
+ * 访碑地图首页：地图与碑帖实物列表。
  *
  * 桌面（lg）：列表在左、地图在右，两栏各自 sticky 并独立滚动。
- * 窄屏：地图全宽置顶（最小高度 320px），地点列表可折叠，默认展开。
+ * 窄屏：地图全宽置顶，碑帖列表可折叠，默认展开。
  * 筛选状态由 URL search params 管理，可分享、可恢复、可前进后退：
- *   ?province=&city=&kind=&q=&place=&bounds=
+ *   ?province=&country=&object_type=&place=&bounds=
  * place 只驱动选中/预览，不进 API 查询键；bounds 拆成四个 API 参数。
  *
  * 地图组件只回调，不写 URL（T11/T18）；T39 起点标记不再直接导航。
@@ -13,8 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AtlasMap } from "../features/map/AtlasMap";
-import { PlaceRow } from "../features/map/PlaceRow";
-import { CityObjects } from "../features/map/CityObjects";
+import { VisitObjects } from "../features/map/VisitObjects";
 import { PlacePreview } from "../features/map/PlacePreview";
 import type { MapBounds } from "../features/map/types";
 import type { createTiandituAdapter } from "../features/map/tianditu";
@@ -25,16 +24,17 @@ import {
   requestCityLocation,
   writeStoredRegion,
 } from "../features/map/location";
-import { usePlaces, useRegions } from "../api/queries";
+import { useObjects, usePlaces, useRegions } from "../api/queries";
+import { overseasCountries, overseasCountryByPlace } from "../config/overseas-places";
 import { useLocale } from "../i18n/use-locale";
-import { labelOf, placeKindsEn, placeKindsZh, provinceLabel } from "../lib/labels";
+import { objectTypesEn, objectTypesZh, provinceLabel, type ObjectType } from "../lib/labels";
 import {
   PLACES_PARAM_SPEC,
   placesQueryParams,
   useListParams,
   type PlacesParams,
 } from "../lib/url-params";
-import { Empty, ErrorNotice, ListSkeleton, Select, TextInput } from "../components/ui";
+import { Empty, ErrorNotice, ListSkeleton, Select } from "../components/ui";
 
 export function MapPage({
   mapConfigured,
@@ -64,18 +64,33 @@ export function MapPage({
   const [fitNonce, setFitNonce] = useState(0);
   const [pendingClearFit, setPendingClearFit] = useState(false);
 
-  const q = values.q ?? "";
-  const province = values.province ?? "";
-  const city = values.city ?? "";
-  const kind = values.kind ?? "";
+  const { province, country, object_type: objectType, bounds, place: selectedPlace } = values;
+  const objectTypes =
+    locale === "zh"
+      ? { ...objectTypesZh, "original-stele": "碑石", "manuscript-copy": "摹本" }
+      : objectTypesEn;
+  const regionNames = useMemo(() => new Intl.DisplayNames([locale], { type: "region" }), [locale]);
 
-  const params = useMemo(() => placesQueryParams(values), [values]);
-  const query = usePlaces(params);
+  const placesQuery = usePlaces(placesQueryParams(values));
+  const objectsQuery = useObjects(objectType ? { object_type: objectType } : {});
   const regionsQuery = useRegions();
-  const places = useMemo(() => query.data ?? [], [query.data]);
-
-  // 文本输入：首键建立返回点，其后 replace（T10/T27）。
-  const editPushed = useRef(false);
+  const geographicallyFiltered = Boolean(province || country || bounds);
+  const { objects, places } = useMemo(() => {
+    // 地点接口已应用省份与视野范围。用实物的馆藏地 ID 与该结果对齐，
+    // 让列表和地图显示同一批结果，且无需为每个收藏地点另发请求。
+    const scopedPlaces = (placesQuery.data ?? []).filter(
+      (place) => !country || overseasCountryByPlace.get(place.id) === country
+    );
+    const scopedIds = new Set(scopedPlaces.map((place) => place.id));
+    const objects = (objectsQuery.data ?? []).filter(
+      (object) =>
+        !geographicallyFiltered ||
+        (object.collection_place && scopedIds.has(object.collection_place.id))
+    );
+    const objectPlaceIds = new Set(objects.map((object) => object.collection_place?.id));
+    return { objects, places: scopedPlaces.filter((place) => objectPlaceIds.has(place.id)) };
+  }, [country, geographicallyFiltered, objectsQuery.data, placesQuery.data]);
+  const isLoading = placesQuery.isLoading || objectsQuery.isLoading;
 
   // 定位：只移动视野，不写 URL/存储坐标；用户已改变筛选时丢弃迟到结果。
   const intentSignature = useMemo(() => JSON.stringify(values), [values]);
@@ -121,11 +136,9 @@ export function MapPage({
       });
   }, []);
 
-  const hasMapIntent = Boolean(
-    values.province || values.city || values.kind || values.q || values.place || values.bounds
-  );
+  const hasMapIntent = Boolean(province || country || objectType || selectedPlace || bounds);
 
-  // 初始视野优先级（T18 §2.1）：明确链接 > 上次省市 > 首次定位 > 全国。
+  // 初始视野优先级（T18 §2.1）：明确链接 > 上次区域 > 首次定位 > 全国。
   useEffect(() => {
     if (initRef.current) return;
     if (hasMapIntent) {
@@ -135,15 +148,8 @@ export function MapPage({
     if (regionsQuery.data) {
       initRef.current = true;
       const stored = readStoredRegion();
-      if (stored && regionsQuery.data.provinces.includes(stored.province)) {
-        const cities = regionsQuery.data.cities?.[stored.province] ?? [];
-        set(
-          {
-            province: stored.province,
-            city: stored.city && cities.includes(stored.city) ? stored.city : undefined,
-          },
-          { history: "replace" }
-        );
+      if (stored && (stored.country || regionsQuery.data.provinces.includes(stored.province))) {
+        set(stored, { history: "replace" });
         return;
       }
       if (!geolocationDenied()) {
@@ -161,28 +167,13 @@ export function MapPage({
     }
   }, [hasMapIntent, regionsQuery.data, regionsQuery.isError, requestLocation, set]);
 
-  // 城市必须属于当前省份；共享链接中的无效组合静默删除城市，保留其他条件。
-  useEffect(() => {
-    if (!city || !regionsQuery.data) return;
-    const valid = province && (regionsQuery.data.cities?.[province] ?? []).includes(city);
-    if (!valid) set({ city: undefined });
-  }, [city, province, regionsQuery.data, set]);
-
-  function changeProvince(next: string) {
-    if (next) writeStoredRegion({ province: next });
-    else writeStoredRegion(null);
-    set({ province: next || undefined, city: undefined }, { history: "push" });
-  }
-
-  function changeCity(next: string) {
-    if (province) {
-      writeStoredRegion(next ? { province, city: next } : { province });
-    }
-    set({ city: next || undefined }, { history: "push" });
-  }
-
-  function changeKind(next: string) {
-    set({ kind: (next || undefined) as PlacesParams["kind"] }, { history: "push" });
+  function changeRegion(next: string) {
+    const nextCountry = overseasCountries.find((code) => next === `country:${code}`);
+    const nextProvince = nextCountry ? undefined : next || undefined;
+    writeStoredRegion(
+      nextCountry ? { country: nextCountry } : nextProvince ? { province: nextProvince } : null
+    );
+    set({ province: nextProvince, country: nextCountry, place: undefined }, { history: "push" });
   }
 
   function selectFromList(placeId: string) {
@@ -210,16 +201,16 @@ export function MapPage({
   }
 
   useEffect(() => {
-    if (!pendingClearFit || query.isLoading || !query.data) return;
+    if (!pendingClearFit || isLoading || !placesQuery.data) return;
     const timer = window.setTimeout(() => {
       setFitNonce((nonce) => nonce + 1);
       setPendingClearFit(false);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [pendingClearFit, query.isLoading, query.data]);
+  }, [pendingClearFit, isLoading, placesQuery.data]);
 
   const provinces = regionsQuery.data?.provinces ?? [];
-  const cities = province ? (regionsQuery.data?.cities?.[province] ?? []) : [];
+  const showCountries = provinces.includes("overseas") || Boolean(country);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[clamp(300px,30%,360px)_minmax(0,1fr)] lg:items-start">
@@ -249,7 +240,7 @@ export function MapPage({
                 }
               : null
           }
-          loading={query.isLoading}
+          loading={isLoading}
           onSelectPlace={(id) => set({ place: id })}
           onViewChange={handleViewChange}
           configured={mapConfigured}
@@ -291,7 +282,7 @@ export function MapPage({
         )}
       </div>
 
-      {/* ── 地点列表：桌面左栏，窄屏可折叠 ─────────────────── */}
+      {/* ── 碑帖实物列表：桌面左栏，窄屏可折叠 ─────────────── */}
       <section
         aria-labelledby="places-heading"
         className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
@@ -299,7 +290,7 @@ export function MapPage({
         <header className="px-3.5 pt-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="places-heading" className="m-0 font-zh text-note font-semibold text-ink">
-              {t.placesTitle}
+              {t.visitObjectsTitle}
             </h2>
             <Link to="/works" className="font-kai text-note text-accent-strong hover:underline">
               {t.navWorks} →
@@ -312,81 +303,58 @@ export function MapPage({
             onClick={() => setListOpen((open) => !open)}
             className="mt-2 mb-1 min-h-[44px] w-full rounded-full border border-line bg-surface-sunken px-3 font-kai text-note text-ink-2 lg:hidden"
           >
-            {listOpen ? t.hidePlaces : t.showPlaces}
+            {listOpen ? t.hideVisitObjects : t.showVisitObjects}
           </button>
         </header>
 
         <div className="mt-2 space-y-2 px-3.5 pb-3">
-          <TextInput
-            variant="sunken"
-            value={q}
-            onChange={(e) => {
-              const next = e.target.value || undefined;
-              if (!editPushed.current) {
-                editPushed.current = true;
-                set({ q: next }, { history: "push" });
-              } else {
-                set({ q: next });
-              }
-            }}
-            onFocus={() => {
-              editPushed.current = false;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                e.currentTarget.blur();
-              }
-            }}
-            placeholder={t.searchPlaces}
-            aria-label={t.searchPlaces}
-            className="w-full lg:min-h-[38px]"
-          />
-
           <div className="grid grid-cols-2 gap-2">
             <Select
-              value={province}
-              onChange={(e) => changeProvince(e.target.value)}
-              aria-label={t.provinceLabel}
+              value={country ? `country:${country}` : (province ?? "")}
+              onChange={(e) => changeRegion(e.target.value)}
+              aria-label={t.visitRegionLabel}
+              className="min-w-0"
             >
               <option value="">{t.provinceAll}</option>
-              {provinces.map((name) => (
-                <option key={name} value={name}>
-                  {provinceLabel(name, locale)}
-                </option>
-              ))}
+              {provinces
+                .filter((name) => name !== "overseas" || (province === "overseas" && !country))
+                .map((name) => (
+                  <option key={name} value={name}>
+                    {provinceLabel(name, locale)}
+                  </option>
+                ))}
+              {showCountries && (
+                <optgroup label={t.overseasCountriesLabel}>
+                  {overseasCountries.map((code) => (
+                    <option key={code} value={`country:${code}`}>
+                      {regionNames.of(code)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </Select>
             <Select
-              value={city}
-              onChange={(e) => changeCity(e.target.value)}
-              aria-label={t.cityLabel}
-              disabled={!province || cities.length === 0}
+              value={objectType ?? ""}
+              onChange={(e) =>
+                set(
+                  {
+                    object_type: (e.target.value || undefined) as ObjectType | undefined,
+                    place: undefined,
+                  },
+                  { history: "push" }
+                )
+              }
+              aria-label={t.visitObjectTypeLabel}
+              className="min-w-0"
             >
-              <option value="">
-                {province && regionsQuery.isSuccess && !cities.length
-                  ? t.cityUnavailable
-                  : t.cityAll}
-              </option>
-              {cities.map((name) => (
-                <option key={name} value={name}>
-                  {name}
+              <option value="">{t.visitObjectTypeAll}</option>
+              {Object.entries(objectTypes).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </Select>
           </div>
-
-          <Select
-            value={kind}
-            onChange={(e) => changeKind(e.target.value)}
-            aria-label={t.kindLabel}
-            className="w-full"
-          >
-            <option value="">{t.kindAll}</option>
-            {["institution", "historical-site", "district", "city", "region"].map((k) => (
-              <option key={k} value={k}>
-                {labelOf(locale === "zh" ? placeKindsZh : placeKindsEn, k)}
-              </option>
-            ))}
-          </Select>
 
           {regionsQuery.isError && (
             <ErrorNotice
@@ -404,28 +372,32 @@ export function MapPage({
             listOpen ? "block" : "hidden lg:block"
           }`}
         >
-          {query.isLoading && <ListSkeleton rows={6} />}
-          {query.isError && (
-            <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
+          {isLoading && <ListSkeleton rows={6} />}
+          {placesQuery.isError && (
+            <ErrorNotice
+              message={String(placesQuery.error)}
+              onRetry={() => placesQuery.refetch()}
+            />
           )}
-          {!city && !query.isLoading && !query.isError && places.length === 0 && (
-            <Empty label={t.noPlaces} />
+          {objectsQuery.isError && (
+            <ErrorNotice
+              message={String(objectsQuery.error)}
+              onRetry={() => objectsQuery.refetch()}
+            />
           )}
-
-          {city && query.isSuccess && <CityObjects city={city} places={places} />}
-
-          {!city && places.length > 0 && (
-            <div className="space-y-2">
-              {places.map((place) => (
-                <PlaceRow
-                  key={place.id}
-                  place={place}
-                  selected={values.place === place.id}
-                  onSelect={selectFromList}
-                />
-              ))}
-            </div>
-          )}
+          {!isLoading &&
+            !placesQuery.isError &&
+            !objectsQuery.isError &&
+            (objects.length ? (
+              <VisitObjects
+                objects={objects}
+                objectTypes={objectTypes}
+                selectedPlace={selectedPlace}
+                onShowPlace={selectFromList}
+              />
+            ) : (
+              <Empty label={t.noVisitObjects} />
+            ))}
         </div>
       </section>
     </div>

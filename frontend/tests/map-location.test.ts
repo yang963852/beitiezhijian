@@ -16,9 +16,11 @@ afterEach(() => {
 });
 
 describe("stored region", () => {
-  it("round-trips province and city names", () => {
-    writeStoredRegion({ province: "陕西", city: "西安" });
-    expect(readStoredRegion()).toEqual({ province: "陕西", city: "西安" });
+  it("restores old province preferences and round-trips a country", () => {
+    localStorage.setItem("beitie.map.region", JSON.stringify({ province: "陕西", city: "西安" }));
+    expect(readStoredRegion()).toEqual({ province: "陕西" });
+    writeStoredRegion({ country: "JP" });
+    expect(readStoredRegion()).toEqual({ country: "JP" });
     expect(JSON.stringify(localStorage)).not.toContain("108.");
   });
 

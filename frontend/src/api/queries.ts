@@ -4,7 +4,7 @@
  * Query key 包含筛选参数，使缓存标识明确，避免跨筛选的过期结果。
  */
 
-import { useQueries, useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   api,
   type NoteDetail,
@@ -179,15 +179,6 @@ export function usePlace(
     queryKey: queryKeys.place(id ?? ""),
     queryFn: () => api.place(id ?? ""),
     enabled: Boolean(id),
-  });
-}
-
-export function usePlacesObjects(placeIds: string[]) {
-  return useQueries({
-    queries: placeIds.map((id) => ({
-      queryKey: ["place", id, "objects"],
-      queryFn: () => api.placeObjects(id),
-    })),
   });
 }
 

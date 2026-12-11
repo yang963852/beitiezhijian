@@ -12,6 +12,8 @@
 
 import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { overseasCountries, type OverseasCountry } from "../config/overseas-places";
+import { objectTypesZh, type ObjectType } from "./labels";
 
 /** 单个参数的解析与序列化。serialize 返回 undefined 表示删除该键。 */
 export interface ParamCodec<T> {
@@ -243,9 +245,12 @@ export type BoundsTuple = readonly [number, number, number, number];
 
 export interface PlacesParams {
   province?: string;
-  city?: string;
-  kind?: "institution" | "historical-site" | "district" | "city" | "region";
-  q?: string;
+  country?: OverseasCountry;
+  object_type?: ObjectType;
+  // 识别旧筛选键，打开旧链接时只清理这三个已停用的条件。
+  city?: never;
+  kind?: never;
+  q?: never;
   /** 当前选中地点：仅 UI 状态，不进 API 查询键。 */
   place?: string;
   /** 视野矩形 west,south,east,north：只在“搜索此区域”确认后写入。 */
@@ -268,9 +273,11 @@ const boundsCodec: ParamCodec<BoundsTuple> = {
 
 export const PLACES_PARAM_SPEC: ParamSpec<PlacesParams> = {
   province: stringCodec,
-  city: stringCodec,
-  kind: enumCodec(["institution", "historical-site", "district", "city", "region"] as const),
-  q: stringCodec,
+  country: enumCodec(overseasCountries),
+  object_type: enumCodec(Object.keys(objectTypesZh) as ObjectType[]),
+  city: enumCodec([]),
+  kind: enumCodec([]),
+  q: enumCodec([]),
   place: stringCodec,
   bounds: boundsCodec,
 };
@@ -281,10 +288,8 @@ export const PLACES_PARAM_SPEC: ParamSpec<PlacesParams> = {
  */
 export function placesQueryParams(values: PlacesParams): Record<string, string | number> {
   const out: Record<string, string | number> = {};
-  if (values.province) out.province = values.province;
-  if (values.city) out.city = values.city;
-  if (values.kind) out.kind = values.kind;
-  if (values.q) out.q = values.q;
+  if (values.country) out.province = "overseas";
+  else if (values.province) out.province = values.province;
   if (values.bounds) {
     const [west, south, east, north] = values.bounds;
     out.west = west;
