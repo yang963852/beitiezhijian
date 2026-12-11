@@ -142,6 +142,7 @@ function renderPage(
 function mockMapApi(options: { detail404?: boolean } = {}) {
   return vi.fn((url: string) => {
     if (url.includes("/api/regions")) return Promise.resolve(jsonResponse(regions));
+    if (url === "/api/places/p1/objects") return Promise.resolve(jsonResponse(detail.objects));
     if (/\/api\/places\/[^?]+/.test(url)) {
       if (options.detail404) {
         return Promise.resolve(
@@ -251,7 +252,7 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/?province=%E9%99%95%E8%A5%BF&city=%E8%A5%BF%E5%AE%89&q=%E7%A2%91"]);
 
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("heading", { name: "西安的碑帖" });
     await userEvent.selectOptions(screen.getByLabelText("省份"), "");
 
     await waitFor(() => {
@@ -267,7 +268,7 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/?province=%E9%99%95%E8%A5%BF&city=%E8%A5%BF%E5%AE%89"]);
 
-    await screen.findByText("西安碑林博物馆");
+    await screen.findByRole("heading", { name: "西安的碑帖" });
     await userEvent.selectOptions(screen.getByLabelText("城市"), "");
 
     await waitFor(() => {
@@ -277,16 +278,25 @@ describe("MapPage layout", () => {
     });
   });
 
-  it("writes the selected city to the URL", async () => {
-    vi.stubGlobal("fetch", mockMapApi());
+  it("shows linked holdings in place of museum names when a city is selected", async () => {
+    const api = mockMapApi();
+    vi.stubGlobal("fetch", api);
     renderPage(["/?province=%E9%99%95%E8%A5%BF"]);
 
     await screen.findByText("西安碑林博物馆");
+    expect(api).not.toHaveBeenCalledWith("/api/places/p1/objects", expect.anything());
     await userEvent.selectOptions(screen.getByLabelText("城市"), "西安");
 
-    await waitFor(() => {
-      expect(new URLSearchParams(locationSearch()).get("city")).toBe("西安");
-    });
+    expect(await screen.findByRole("link", { name: "曹全碑拓本" })).toHaveAttribute(
+      "href",
+      "/objects/o1"
+    );
+    expect(screen.getByRole("link", { name: "多宝塔碑拓本" })).toHaveAttribute(
+      "href",
+      "/objects/o2"
+    );
+    expect(screen.queryByText("西安碑林博物馆")).not.toBeInTheDocument();
+    expect(new URLSearchParams(locationSearch()).get("city")).toBe("西安");
   });
 
   it("restores a selected place from a deep link and shows its holdings", async () => {

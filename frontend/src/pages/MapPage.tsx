@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AtlasMap } from "../features/map/AtlasMap";
 import { PlaceRow } from "../features/map/PlaceRow";
+import { CityObjects } from "../features/map/CityObjects";
 import { PlacePreview } from "../features/map/PlacePreview";
 import type { MapBounds } from "../features/map/types";
 import type { createTiandituAdapter } from "../features/map/tianditu";
@@ -221,7 +222,7 @@ export function MapPage({
   const cities = province ? (regionsQuery.data?.cities?.[province] ?? []) : [];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(360px,0.95fr)_minmax(0,1.05fr)] lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-[clamp(300px,30%,360px)_minmax(0,1fr)] lg:items-start">
       {/* 首页的页面级标题：视觉上隐藏，供读屏与标题层级使用。 */}
       <h1 className="sr-only">{t.navMap}</h1>
       {/* ── 地图：窄屏置顶，桌面 sticky 右栏 ───────────────── */}
@@ -295,17 +296,15 @@ export function MapPage({
         aria-labelledby="places-heading"
         className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
       >
-        <header className="px-4 pt-4">
+        <header className="px-3.5 pt-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 id="places-heading" className="m-0 font-zh text-base font-semibold text-ink">
+            <h2 id="places-heading" className="m-0 font-zh text-note font-semibold text-ink">
               {t.placesTitle}
             </h2>
             <Link to="/works" className="font-kai text-note text-accent-strong hover:underline">
               {t.navWorks} →
             </Link>
           </div>
-          <p className="mt-1 font-kai text-caption leading-[1.6] text-ink-4">{t.mapHint}</p>
-
           <button
             type="button"
             aria-expanded={listOpen}
@@ -317,7 +316,7 @@ export function MapPage({
           </button>
         </header>
 
-        <div className="space-y-2 px-4 pb-3">
+        <div className="mt-2 space-y-2 px-3.5 pb-3">
           <TextInput
             variant="sunken"
             value={q}
@@ -409,11 +408,13 @@ export function MapPage({
           {query.isError && (
             <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
           )}
-          {!query.isLoading && !query.isError && places.length === 0 && (
+          {!city && !query.isLoading && !query.isError && places.length === 0 && (
             <Empty label={t.noPlaces} />
           )}
 
-          {places.length > 0 && (
+          {city && query.isSuccess && <CityObjects city={city} places={places} />}
+
+          {!city && places.length > 0 && (
             <div className="space-y-2">
               {places.map((place) => (
                 <PlaceRow
