@@ -16,13 +16,13 @@ export interface TimelineTheme {
 
 /** T12 浅色令牌的回退值；深色环境下 CSS 变量会覆盖。 */
 export const FALLBACK_TIMELINE_THEME: TimelineTheme = {
-  canvas: "#f7f7f3",
-  surface: "#fbfbf8",
-  ink: "#303b34",
-  ink2: "#4a554e",
-  ink3: "#587264",
-  line: "#dfe2da",
-  accent: "#a65b48",
+  canvas: "#f8f9f6",
+  surface: "#fffffc",
+  ink: "#193735",
+  ink2: "#364e4c",
+  ink3: "#496260",
+  line: "#cddbd6",
+  accent: "#aa392b",
   draft: "#836428",
 };
 

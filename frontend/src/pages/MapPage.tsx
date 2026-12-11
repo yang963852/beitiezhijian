@@ -289,7 +289,7 @@ export function MapPage({
       >
         <header className="px-3.5 pt-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 id="places-heading" className="m-0 font-zh text-note font-semibold text-ink">
+            <h2 id="places-heading" className="m-0 font-zh text-title font-semibold text-ink">
               {t.visitObjectsTitle}
             </h2>
             <Link to="/works" className="font-kai text-note text-accent-strong hover:underline">

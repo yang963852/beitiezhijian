@@ -66,18 +66,15 @@ export function Shell() {
     <div className="flex min-h-screen flex-col">
       {/* ── 报头 ─────────────────────────────────────────────── */}
       <header ref={headerRef} className="site-header sticky top-0 z-40">
-        <div className="site-header-layout">
-          <Link to="/" className="site-brand site-capsule font-zh">
-            <span
-              aria-hidden="true"
-              className="grid size-6 flex-none place-items-center rounded-xs bg-accent font-kai text-[0.9rem] font-semibold text-on-accent"
-            >
+        <div className="site-header-layout frame">
+          <Link to="/" className="site-brand font-zh">
+            <span aria-hidden="true" className="site-seal font-kai">
               碑
             </span>
-            <span className="site-brand-label">{t.brand}</span>
+            <span>{t.brand}</span>
           </Link>
 
-          <nav className="site-nav site-capsule" aria-label={t.navLabel}>
+          <nav className="site-nav" aria-label={t.navLabel}>
             {NAV_ITEMS.map((item) => {
               const isActive = active === item;
               return (
@@ -93,7 +90,7 @@ export function Shell() {
             })}
           </nav>
 
-          <div className="site-tools site-capsule" role="group" aria-label={t.settingsLabel}>
+          <div className="site-tools" role="group" aria-label={t.settingsLabel}>
             <div className="site-languages" role="group" aria-label={t.localeLabel}>
               {LOCALE_OPTIONS.map((opt) => (
                 <button
