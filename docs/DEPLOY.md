@@ -544,12 +544,25 @@ systemctl status beitiezhijian --no-pager
 
 ## 13. 日常更新流程（速查）
 
+前端已接入 [GitHub Actions](../.github/workflows/ci.yml)。PR 和 `main` 会运行前端检查和带合成语料的 PostgreSQL 16 回归。流水线启用后，`main` 的两组检查通过才会发布前端。首次接入或更换服务器时按 [前端自动发布接入](#131-前端自动发布接入)操作。
+
 1. 构建机：`nvm use 26 && cd frontend && npm ci && npm run build`，上传并切换 `/var/www/beitiezhijian/dist`（保留 `dist.prev`）。
 2. 服务器：`sudo -u beitie git -C /srv/beitiezhijian pull`。
 3. 如 `requirements-prod-lock.txt` 有变化：重新安装依赖。
 4. 迁移前用 `beitie_backup` 执行 `pg_dump`（见 9.1），然后按第 5 节以 owner 账号执行 `alembic upgrade head`。
 5. `sudo systemctl restart beitiezhijian`，执行健康检查与深链接冒烟。
 6. 如仅前端变化，无需重启后端，`systemctl reload nginx` 即可（静态文件已替换）。
+
+### 13.1 前端自动发布接入
+
+1. 在服务器创建专用系统账号 `beitie-frontend`，只允许专用 SSH 公钥登录。在其 `authorized_keys` 中使用 `restrict`，不给该账号 sudo 或数据库权限。将 `deploy/frontend-release.sh` 安装为 root 所有、权限 `0755` 的 `/usr/local/bin/beitie-frontend-release`。
+2. 创建 `/var/www/beitiezhijian/frontend-releases`，目录归发布账号所有。把当前 `dist` 的内容复制到其 `baseline` 子目录，将 `current` 软链接指向 `baseline`。把实际站点的 Nginx 静态根切到 `/var/www/beitiezhijian/frontend-releases/current`，用 `nginx -t` 和 reload 验证，保留原来的 `dist` 作为接入前备份。证书和 API 反代配置沿用现有站点。
+3. 在 GitHub 创建 `production-frontend` 环境，并限制为 `main` 分支。添加环境 Secrets `FRONTEND_DEPLOY_HOST`、`FRONTEND_DEPLOY_KEY`、`FRONTEND_DEPLOY_KNOWN_HOSTS`、`FRONTEND_SMOKE_HOST`。非默认 SSH 端口另设 `FRONTEND_DEPLOY_PORT`。地图使用可选的 `VITE_TIANDITU_KEY` 环境 Secret。用现有可信 SSH 连接核对服务器主机公钥后再填写 `known_hosts`。
+4. 在 Actions 的 `CI and frontend deployment` 中选择 `main` 并勾选 `verify_only`。这会验证 SSH、上传、当前静态入口、线上 API 契约和数据库健康。验证成功后，在仓库级 Actions Variables 设置 `FRONTEND_CD_ENABLED=true`。
+
+发布产物用提交 SHA、运行 ID 和重试次数标识。服务端先验证数据库健康和 API 契约，再一次性切换 `current` 软链接，切换时无需重载 Nginx。发布脚本检查 `revision.txt` 和作品深链接，探测失败会恢复原链接。手动回滚可运行 `sudo -u beitie-frontend /usr/local/bin/beitie-frontend-release rollback`。需要临时手动发布前端时，应先停用自动发布。启用后的 Nginx 读取 `frontend-releases/current`，旧 `dist` 目录仅供接入前版本恢复。
+
+后端发布、数据库迁移和数据库备份继续走本节人工流程。若新前端的 OpenAPI 快照与线上契约不同，应先按第 5 节及本节完成后端发布，再以取消勾选 `verify_only` 的方式从 `main` 手动重跑前端发布。
 
 ## 14. 备案前 HTTPS 拦截实测（腾讯云，2026-12-10）
 

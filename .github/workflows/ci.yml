@@ -1,0 +1,170 @@
+name: CI and frontend deployment
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify the upload and server without switching the live frontend
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test -- --maxWorkers=4
+      - run: npm run build
+
+  backend:
+    name: Backend checks (PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: beitie_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d beitie_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/beitie_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements-prod-lock.txt
+      - run: python -m pip install -r requirements-prod-lock.txt pytest==9.2.0 httpx==0.29.0
+      - run: python -m alembic upgrade head
+      - run: python -m alembic check
+      - run: python tests/fixtures/seed_synthetic.py
+      - run: python -m pytest -q -rs --junitxml="$RUNNER_TEMP/backend-tests.xml"
+      - name: Require a complete test run
+        run: |
+          python - "$RUNNER_TEMP/backend-tests.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          report = ET.parse(sys.argv[1])
+          if not report.findall('.//testcase') or report.findall('.//testcase/skipped'):
+              sys.exit('Backend CI requires collected tests and zero skips')
+          PY
+
+  deploy-frontend:
+    name: Deploy frontend
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (vars.FRONTEND_CD_ENABLED == 'true' || inputs.verify_only)
+    needs: [frontend, backend]
+    environment: production-frontend
+    concurrency:
+      group: production-frontend
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build production assets
+        working-directory: frontend
+        env:
+          VITE_TIANDITU_KEY: ${{ secrets.VITE_TIANDITU_KEY }}
+        run: |
+          npm ci
+          npm run build
+          printf '%s\n' "$GITHUB_SHA" > dist/revision.txt
+          cp openapi.json dist/.expected-openapi.json
+      - name: Upload and activate release
+        env:
+          DEPLOY_HOST: ${{ secrets.FRONTEND_DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.FRONTEND_DEPLOY_PORT }}
+          DEPLOY_KEY: ${{ secrets.FRONTEND_DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.FRONTEND_DEPLOY_KNOWN_HOSTS }}
+          SMOKE_HOST: ${{ secrets.FRONTEND_SMOKE_HOST }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_KEY:?}" "${DEPLOY_KNOWN_HOSTS:?}"
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$SMOKE_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          DEPLOY_PORT="${DEPLOY_PORT:-22}"
+          [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]] && (( DEPLOY_PORT >= 1 && DEPLOY_PORT <= 65535 ))
+
+          current_main() {
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha'
+          }
+          if [[ "$(current_main)" != "$GITHUB_SHA" ]]; then
+            echo 'A newer main commit exists. Skipping stale deployment.'
+            exit 0
+          fi
+
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh_options=(-F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=15
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -i "$ssh_dir/key" -p "$DEPLOY_PORT")
+
+          destination="beitie-frontend@$DEPLOY_HOST"
+          release="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publisher=/usr/local/bin/beitie-frontend-release
+          ssh "${ssh_options[@]}" "$destination" "$publisher prepare $release"
+          cleanup() {
+            ssh "${ssh_options[@]}" "$destination" "$publisher discard $release" || true
+            rm -rf -- "$ssh_dir"
+          }
+          trap cleanup EXIT
+          printf -v rsync_ssh '%q ' ssh "${ssh_options[@]}"
+          rsync -rt --chmod=D755,F644 -e "$rsync_ssh" frontend/dist/ \
+            "$destination:/var/www/beitiezhijian/frontend-releases/$release/"
+          if [[ "$(current_main)" != "$GITHUB_SHA" ]]; then
+            echo 'A newer main commit exists. Skipping stale deployment.'
+            exit 0
+          fi
+          operation=publish
+          if [[ "$VERIFY_ONLY" == true ]]; then operation=verify; fi
+          ssh "${ssh_options[@]}" "$destination" "$publisher $operation $release $SMOKE_HOST"
