@@ -68,7 +68,7 @@ export function PlaceRow({
     </>
   );
 
-  const className = `block rounded-sm border p-[10px_12px] transition-colors ${
+  const className = `block rounded-md border p-[10px_12px] transition-colors ${
     selected
       ? "border-accent bg-accent-wash"
       : "border-line-soft bg-surface-sunken hover:bg-surface-hover"

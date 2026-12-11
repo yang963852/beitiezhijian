@@ -258,7 +258,7 @@ export function MapPage({
           type="button"
           onClick={() => requestLocation(true)}
           disabled={geoState === "locating"}
-          className="absolute right-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
+          className="absolute right-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
         >
           {geoState === "locating" ? t.locating : t.locateMe}
         </button>
@@ -271,13 +271,13 @@ export function MapPage({
           <button
             type="button"
             onClick={applyAreaSearch}
-            className="absolute left-3 top-3 z-10 min-h-[44px] rounded-md border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
+            className="absolute left-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
           >
             {t.searchThisArea}
           </button>
         )}
         {values.bounds && (
-          <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-2 py-1 shadow-sm">
+          <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1 shadow-sm">
             <span className="font-kai text-caption text-ink-3">{t.areaSearchActive}</span>
             <button
               type="button"
@@ -293,7 +293,7 @@ export function MapPage({
       {/* ── 地点列表：桌面右栏，窄屏可折叠 ─────────────────── */}
       <section
         aria-labelledby="places-heading"
-        className="order-2 flex min-w-0 flex-col rounded-lg border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
+        className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
       >
         <header className="px-4 pt-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -311,7 +311,7 @@ export function MapPage({
             aria-expanded={listOpen}
             aria-controls="place-list"
             onClick={() => setListOpen((open) => !open)}
-            className="mt-2 mb-1 min-h-[44px] w-full rounded-md border border-line bg-surface-sunken px-3 font-kai text-note text-ink-2 lg:hidden"
+            className="mt-2 mb-1 min-h-[44px] w-full rounded-full border border-line bg-surface-sunken px-3 font-kai text-note text-ink-2 lg:hidden"
           >
             {listOpen ? t.hidePlaces : t.showPlaces}
           </button>

@@ -174,7 +174,7 @@ export function WorksPage() {
               type="button"
               aria-label={t.clearFilterFor(t.personTitle, personName)}
               onClick={() => set({ person: undefined }, { history: "push" })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
             >
               <span>{personLabel}</span>
               <CloseIcon className="text-[0.85em] opacity-70" />
@@ -185,7 +185,7 @@ export function WorksPage() {
               type="button"
               aria-label={t.clearFilterFor(t.placesTitle, placeName)}
               onClick={() => set({ place: undefined }, { history: "push" })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
             >
               <span>{placeLabel}</span>
               <CloseIcon className="text-[0.85em] opacity-70" />

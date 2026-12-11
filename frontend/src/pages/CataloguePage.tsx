@@ -359,7 +359,7 @@ export function CataloguePage() {
         <div
           role="group"
           aria-label={t.chronologyViewModeLabel}
-          className="flex gap-1 rounded-md border border-line-soft bg-surface p-1"
+          className="flex gap-1 rounded-full border border-line-soft bg-surface p-1"
         >
           {(["list", "3d"] as const).map((mode) => (
             <button
@@ -373,7 +373,7 @@ export function CataloguePage() {
                   setView("list");
                 }
               }}
-              className={`min-h-[44px] lg:min-h-[34px] px-3 rounded-sm font-zh text-note transition-colors ${
+              className={`min-h-[44px] lg:min-h-[34px] px-3 rounded-full font-zh text-note transition-colors ${
                 view === mode ? "bg-accent text-on-accent" : "text-ink-3 hover:text-accent"
               }`}
             >
@@ -459,7 +459,7 @@ export function CataloguePage() {
             />
           ) : (
             <>
-              <div className="relative h-[min(70vh,640px)] min-h-[360px] cursor-grab overflow-hidden rounded-sm border border-line-soft bg-surface active:cursor-grabbing">
+              <div className="relative h-[min(70vh,640px)] min-h-[360px] cursor-grab overflow-hidden rounded-xl border border-line-soft bg-surface active:cursor-grabbing">
                 <Timeline3DBoundary
                   key={timelineAttempt}
                   fallback={
@@ -553,13 +553,13 @@ export function CataloguePage() {
               {/* 朝代标尺：只列出当前页实际出现的朝代，点击跳到该区段。 */}
               <nav
                 aria-label={t.dynastyLabel}
-                className="glass hidden lg:flex sticky top-[calc(var(--header-h)+14px)] z-30 items-center gap-1 overflow-x-auto py-2 mb-3 border-y border-line"
+                className="glass hidden lg:flex sticky top-[calc(var(--header-h)+14px)] z-30 items-center gap-1 overflow-x-auto px-2 py-2 mb-3 rounded-lg border border-line"
               >
                 {groups.map(({ dynasty: entry }) => (
                   <a
                     key={entry.id}
                     href={`#chronology-${entry.id}`}
-                    className="shrink-0 px-3 py-1 font-zh text-note text-ink-3 border border-line-soft rounded-sm bg-surface no-underline hover:text-accent"
+                    className="shrink-0 px-3 py-1 font-zh text-note text-ink-3 border border-line-soft rounded-full bg-surface no-underline hover:text-accent"
                   >
                     {locale === "zh" ? entry.zh : entry.en}
                   </a>

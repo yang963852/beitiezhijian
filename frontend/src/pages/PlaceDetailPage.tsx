@@ -132,7 +132,7 @@ export function PlaceDetailPage() {
 
       {/* ── 坐标元数据（溯源详情原样展示） ──────────────── */}
       {hasCoords && (
-        <details className="disclosure mt-3 p-2.5 border border-line rounded-sm bg-surface-sunken">
+        <details className="disclosure mt-3 p-2.5 border border-line rounded-md bg-surface-sunken">
           <summary className="text-ink-2 text-caption font-medium">{t.coordinateLabel}</summary>
           <div className="grid gap-1.5 pt-2">
             <p className="m-0 flex flex-wrap items-center gap-1.5 text-ink-2 text-caption">
