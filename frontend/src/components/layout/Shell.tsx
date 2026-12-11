@@ -4,8 +4,7 @@
  * 数据与界面分离：导航项来自 NAV_ITEMS 配置，语言切换来自 LOCALE_OPTIONS，
  * 当前栏目由 activeNavItem(pathname) 统一判定（含详情页归属）。
  *
- * 窄屏（<640px）：品牌与设置一行，四栏目导航独占第二行；
- * 桌面：品牌、导航、设置一行。玻璃效果在 index.css 有 @supports 不透明回退。
+ * 窄屏：品牌与设置一行，四栏目导航独占第二行。宽屏主导航单独居中。
  *
  * 报头高度实测后写入 --header-h，供 sticky 定位与地图高度引用，
  * 不再在页面里写死魔法数字。
@@ -17,6 +16,8 @@ import { useLocale } from "../../i18n/use-locale";
 import { useTheme } from "../../theme/use-theme";
 import { activeNavItem, NAV_ITEMS } from "../../config/navigation";
 import { LOCALE_OPTIONS } from "../../config/locales";
+import githubBlack from "../../assets/github-invertocat-black.svg";
+import githubWhite from "../../assets/github-invertocat-white.svg";
 import { MoonIcon, SunIcon } from "../icons";
 
 export function Shell() {
@@ -60,27 +61,19 @@ export function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ── 报头 ─────────────────────────────────────────────── */}
-      <header
-        ref={headerRef}
-        className="glass sticky top-0 z-40 border-b-[3px] border-line border-double"
-      >
-        <div className="mx-auto flex max-w-[1720px] flex-wrap items-center gap-x-4 px-4 sm:px-6 lg:px-8 pt-[0.45rem]">
-          {/* 品牌：印章方块 + 站名 */}
-          <Link
-            to="/"
-            className="order-1 flex items-center gap-2 min-w-0 text-ink font-zh text-[1.18rem] sm:text-[1.32rem] font-semibold tracking-[0.2em] whitespace-nowrap"
-          >
-            <span className="grid place-items-center w-[1.7rem] h-[1.7rem] flex-none rounded-xs bg-accent text-on-accent font-kai text-[0.95rem] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]">
+      <header ref={headerRef} className="site-header sticky top-0 z-40">
+        <div className="site-header-layout mx-auto max-w-[1720px]">
+          <Link to="/" className="site-brand site-capsule font-zh">
+            <span
+              aria-hidden="true"
+              className="grid size-6 flex-none place-items-center rounded-xs bg-accent font-kai text-[0.9rem] font-semibold text-on-accent"
+            >
               碑
             </span>
-            {t.brand}
+            <span className="site-brand-label">{t.brand}</span>
           </Link>
 
-          {/* 四栏目导航：数据驱动；每项最多一个 aria-current */}
-          <nav
-            className="order-3 -mx-4 flex w-full items-center justify-start gap-[0.5rem] overflow-x-auto border-t border-line-soft px-4 sm:order-2 sm:mx-0 sm:w-auto sm:flex-1 sm:gap-[1.5rem] sm:border-t-0 sm:px-0"
-            aria-label={t.navLabel}
-          >
+          <nav className="site-nav site-capsule" aria-label={t.navLabel}>
             {NAV_ITEMS.map((item) => {
               const isActive = active === item;
               return (
@@ -88,7 +81,7 @@ export function Shell() {
                   key={item.to}
                   to={item.to}
                   aria-current={isActive ? "page" : undefined}
-                  className={`nav-link${isActive ? " active" : ""}`}
+                  className="nav-link font-zh"
                 >
                   {t[item.labelKey]}
                 </Link>
@@ -96,17 +89,8 @@ export function Shell() {
             })}
           </nav>
 
-          {/* 设置区：界面语言 + 主题；均在 DOM 顺序中位于导航之后 */}
-          <div
-            className="order-2 ml-auto flex items-center gap-1 sm:order-3"
-            role="group"
-            aria-label={t.settingsLabel}
-          >
-            <div
-              className="flex border-l border-line pl-[0.75rem]"
-              role="group"
-              aria-label={t.localeLabel}
-            >
+          <div className="site-tools site-capsule" role="group" aria-label={t.settingsLabel}>
+            <div className="site-languages" role="group" aria-label={t.localeLabel}>
               {LOCALE_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
@@ -114,16 +98,26 @@ export function Shell() {
                   aria-pressed={locale === opt.value}
                   title={opt.fullName}
                   onClick={() => setLocale(opt.value)}
-                  className={`min-h-[44px] min-w-[44px] px-[0.5rem] border-0 border-b border-transparent font-kai font-medium text-[0.82rem] tracking-[0.08em] cursor-pointer transition-colors ${
-                    locale === opt.value
-                      ? "border-accent text-accent bg-transparent"
-                      : "border-transparent text-ink-3 hover:text-accent"
-                  }`}
+                  className="site-tool site-language font-kai"
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
+
+            <a
+              href="https://github.com/yang963852/beitiezhijian"
+              className="site-tool"
+              aria-label={t.githubRepository}
+              title={t.githubRepository}
+            >
+              {/* GitHub Brand Toolkit 的 Invertocat 原稿，按主题选择官方黑白版本。 */}
+              <img
+                src={theme === "dark" ? githubWhite : githubBlack}
+                alt=""
+                className="size-[19px] object-contain"
+              />
+            </a>
 
             <button
               type="button"
@@ -131,7 +125,7 @@ export function Shell() {
               aria-pressed={theme === "dark"}
               title={theme === "dark" ? t.themeLight : t.themeDark}
               onClick={toggleTheme}
-              className="grid place-items-center min-h-[44px] min-w-[44px] border-l border-line text-ink-3 hover:text-accent transition-colors cursor-pointer bg-transparent"
+              className="site-tool"
             >
               {theme === "dark" ? (
                 <SunIcon className="text-[1.1rem]" />

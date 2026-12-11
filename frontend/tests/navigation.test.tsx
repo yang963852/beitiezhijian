@@ -92,12 +92,12 @@ describe("active column", () => {
 });
 
 describe("keyboard operation", () => {
-  it("reaches all four columns plus language and theme controls by Tab", async () => {
+  it("reaches the columns, language controls, GitHub and theme by Tab", async () => {
     vi.stubGlobal("fetch", emptyApi());
     renderAt("/");
     await screen.findByRole("link", { name: "编年" });
 
-    // DOM order: brand, four nav links, 中文, EN, theme.
+    // DOM order: brand, four nav links, 中文, EN, GitHub, theme.
     await userEvent.tab();
     expect(document.activeElement).toHaveTextContent("碑帖之间");
     for (const label of ["访碑", "编年", "书家", "笔记"]) {
@@ -108,6 +108,12 @@ describe("keyboard operation", () => {
     expect(document.activeElement).toHaveTextContent("中文");
     await userEvent.tab();
     expect(document.activeElement).toHaveTextContent("EN");
+    await userEvent.tab();
+    expect(document.activeElement).toHaveAccessibleName("GitHub 项目仓库");
+    expect(document.activeElement).toHaveAttribute(
+      "href",
+      "https://github.com/yang963852/beitiezhijian"
+    );
     await userEvent.tab();
     expect(document.activeElement).toHaveAccessibleName(/主题/);
   });
@@ -125,6 +131,7 @@ describe("keyboard operation", () => {
     en.focus();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("Between Steles")).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "GitHub repository" })).toBeInTheDocument();
 
     const theme = screen.getByRole("button", { name: /主题|Theme/ });
     theme.focus();

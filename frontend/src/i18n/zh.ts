@@ -17,6 +17,7 @@ export interface Strings {
   themeLight: string;
   themeDark: string;
   settingsLabel: string;
+  githubRepository: string;
   loading: string;
   empty: string;
   /** 错误提示的结论句；原始错误信息由 ErrorNotice 以次要样式追加。 */
@@ -212,6 +213,7 @@ export const zhStrings: Strings = {
   themeLight: "浅色",
   themeDark: "深色",
   settingsLabel: "设置",
+  githubRepository: "GitHub 项目仓库",
   loading: "加载中…",
   empty: "暂无内容。",
   loadErrorTitle: "数据加载失败：",

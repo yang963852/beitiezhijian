@@ -14,6 +14,7 @@ export const enStrings: Strings = {
   themeLight: "Light",
   themeDark: "Dark",
   settingsLabel: "Settings",
+  githubRepository: "GitHub repository",
   loading: "Loading…",
   empty: "Nothing here yet.",
   loadErrorTitle: "Data failed to load: ",
