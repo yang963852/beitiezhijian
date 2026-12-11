@@ -293,6 +293,16 @@ describe("CataloguePage", () => {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
+  it("focuses a pending work from its detail link without inventing a year", async () => {
+    vi.stubGlobal("fetch", mockApi([pendingTang]));
+    renderPage(["/chronology?dynasty=tang#work-tang-2"]);
+    const pending = (await screen.findByText("待考唐碑")).closest("li");
+    await waitFor(() => expect(pending).toHaveFocus());
+    expect(screen.getByText("待考")).toBeInTheDocument();
+    expect(pending).not.toHaveTextContent("618");
+    expect(screen.getByText("618–907")).toBeInTheDocument();
+  });
+
   it("tells the reader when the requested year is not on the current page", async () => {
     const pointWork = work("tang-point", "tang", "同年作品", {
       kind: "certain",

@@ -9,6 +9,7 @@
  * - 整卡是作品详情链接，键盘可直接访问。
  */
 
+import { ChevronDownIcon } from "./icons";
 import { Link } from "react-router-dom";
 import type { WorkSummary } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
@@ -33,51 +34,38 @@ export function WorkCard({
   className?: string;
 }) {
   const { t } = useLocale();
-  const meta: string[] = [];
-  if (showDate) {
-    meta.push(formatCompositionDate(work.composition_date, locale, work.chronology));
-  }
-  if (work.script) {
-    meta.push(work.script);
-  }
-  if (showObjectStats && work.object_count > 0) {
-    // 中性统计：拓本/墨迹均计存世，不在这里判断载体类型。
-    meta.push(`${t.survivingLabel} ${work.surviving_object_count}/${work.object_count}`);
-  }
-
   return (
-    <Link
-      to={`/works/${work.id}`}
-      className={`row-accent grid ${
-        indexLabel === undefined ? "" : "grid-cols-[1.55rem_minmax(0,1fr)]"
-      } gap-[0.45rem] py-[0.55rem] pr-[0.55rem] border-b border-line-soft ${className}`}
-    >
+    <Link to={`/works/${work.id}`} className={`work-row row-accent ${className}`}>
       {indexLabel !== undefined && (
-        <span
-          className="text-ink-3 font-kai text-micro leading-[1.5] text-right opacity-85"
-          aria-hidden
-        >
+        <span className="work-index font-kai text-note text-ink-3" aria-hidden>
           {indexLabel}
         </span>
       )}
-      <span className="block min-w-0">
-        <span
-          lang="zh-Hans"
-          className="font-zh font-medium text-base text-ink leading-[1.55] block break-words"
-        >
+      {showDate && (
+        <span className="work-date font-kai text-body text-ink-2">
+          {formatCompositionDate(work.composition_date, locale, work.chronology)}
+        </span>
+      )}
+      <span className="work-title">
+        <span lang="zh-Hans" className="block font-zh font-semibold text-title leading-[1.55]">
           {work.title_zh}
         </span>
         {work.title_en && (
-          <span lang="en" className="font-sans text-caption text-ink-3 block mt-0.5 break-words">
+          <span lang="en" className="font-sans text-caption text-ink-3 block mt-0.5">
             {work.title_en}
           </span>
         )}
-        {meta.length > 0 && (
-          <span className="font-kai text-caption text-ink-3 mt-0.5 block break-words">
-            {meta.join(" · ")}
+      </span>
+      <span className="work-meta font-kai text-note text-ink-3">
+        {work.script && <span>{work.script}</span>}
+        {/* 拓本、墨迹等均计入实物，不据此断言原石存世。 */}
+        {showObjectStats && work.object_count > 0 && (
+          <span className="tabular-nums">
+            {t.survivingLabel} {work.surviving_object_count}/{work.object_count}
           </span>
         )}
       </span>
+      <ChevronDownIcon className="work-arrow -rotate-90 text-ink-3" />
     </Link>
   );
 }

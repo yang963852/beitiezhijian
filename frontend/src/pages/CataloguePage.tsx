@@ -34,6 +34,7 @@ import {
 } from "../lib/chronology";
 import { numericMarkers, type TimelineWindow } from "../features/chronology/timeline-data";
 import { supportsWebgl2 } from "../features/chronology/webgl-support";
+import { formatAxisYear } from "../features/chronology/cylinder-texture";
 import { WorkCard } from "../components/WorkCard";
 import { Pagination } from "../components/Pagination";
 import {
@@ -43,7 +44,8 @@ import {
   ListSkeleton,
   Loading,
   Select,
-  TextInput,
+  CollectionHeading,
+  SearchInput,
 } from "../components/ui";
 
 const PAGE_LIMIT = 100;
@@ -344,23 +346,75 @@ export function CataloguePage() {
     return <ErrorNotice message={String(worksQuery.error)} onRetry={() => worksQuery.refetch()} />;
   }
 
+  function workRows(rows: WorkSummary[]) {
+    return (
+      <ol>
+        {rows.map((work) => {
+          const isFocus = focusMatch?.id === work.id;
+          return (
+            <li
+              key={work.id}
+              id={`work-${work.id}`}
+              ref={isFocus ? focusElementRef : undefined}
+              tabIndex={isFocus ? -1 : undefined}
+              aria-current={isFocus ? "location" : undefined}
+            >
+              <WorkCard work={work} locale={locale} showDate />
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
+
   return (
-    <div className="max-w-[1720px] mx-auto">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-[var(--stack-4)]">
-        <header>
-          <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
-            {t.catalogueTitle}
-          </h1>
-          <p className="font-kai text-body text-ink-3">{t.catalogueHint}</p>
-          {worksQuery.data && (
-            <p className="mt-1 font-kai text-caption text-ink-4">{t.chronologyTotal(total)}</p>
-          )}
-        </header>
-        <div
-          role="group"
-          aria-label={t.chronologyViewModeLabel}
-          className="flex gap-1 rounded-full border border-line-soft bg-surface p-1"
-        >
+    <div className="page chronology">
+      <CollectionHeading
+        title={t.catalogueTitle}
+        hint={t.catalogueHint}
+        count={worksQuery.data ? t.chronologyTotal(total) : undefined}
+      />
+      <div className="chronology-tools">
+        <div className="collection-search">
+          <Select
+            value={dynasty}
+            onChange={(event) =>
+              set({ dynasty: event.target.value || undefined }, { history: "push" })
+            }
+            aria-label={t.dynastyLabel}
+          >
+            <option value="">{t.dynastyAll}</option>
+            {dynasties.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {locale === "zh" ? entry.zh : entry.en}
+              </option>
+            ))}
+          </Select>
+          <SearchInput
+            value={q}
+            onChange={(event) => {
+              const next = event.target.value || undefined;
+              if (!editPushed.current) {
+                editPushed.current = true;
+                set({ q: next }, { history: "push" });
+              } else {
+                set({ q: next });
+              }
+            }}
+            onFocus={() => {
+              editPushed.current = false;
+            }}
+            onKeyDown={(event) => {
+              // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.currentTarget.blur();
+              }
+            }}
+            placeholder={t.chronologySearch}
+            aria-label={t.chronologySearch}
+          />
+        </div>
+        <div role="group" aria-label={t.chronologyViewModeLabel} className="chronology-mode">
           {(["list", "3d"] as const).map((mode) => (
             <button
               key={mode}
@@ -373,56 +427,28 @@ export function CataloguePage() {
                   setView("list");
                 }
               }}
-              className={`min-h-[44px] lg:min-h-[34px] px-3 rounded-full font-zh text-note transition-colors ${
-                view === mode ? "bg-accent text-on-accent" : "text-ink-3 hover:text-accent"
-              }`}
+              className="font-zh text-note"
             >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              >
+                {mode === "list" ? (
+                  <path d="M3 6h3m3 0h12M3 12h3m3 0h12M3 18h3m3 0h12" />
+                ) : (
+                  <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10" />
+                )}
+              </svg>
               {mode === "list" ? t.chronologyView2D : t.chronologyView3D}
             </button>
           ))}
         </div>
-      </div>
-
-      {/* ── 筛选：朝代 + 关键词 ───────────────────────────── */}
-      <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <Select
-          value={dynasty}
-          onChange={(event) =>
-            set({ dynasty: event.target.value || undefined }, { history: "push" })
-          }
-          aria-label={t.dynastyLabel}
-        >
-          <option value="">{t.dynastyAll}</option>
-          {dynasties.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {locale === "zh" ? entry.zh : entry.en}
-            </option>
-          ))}
-        </Select>
-        <TextInput
-          value={q}
-          onChange={(event) => {
-            const next = event.target.value || undefined;
-            if (!editPushed.current) {
-              editPushed.current = true;
-              set({ q: next }, { history: "push" });
-            } else {
-              set({ q: next });
-            }
-          }}
-          onFocus={() => {
-            editPushed.current = false;
-          }}
-          onKeyDown={(event) => {
-            // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.currentTarget.blur();
-            }
-          }}
-          placeholder={t.chronologySearch}
-          aria-label={t.chronologySearch}
-          className="flex-1"
-        />
       </div>
 
       {/* ── 年份定位提示：year 只定位，清除后回到全部年代 ── */}
@@ -573,53 +599,34 @@ export function CataloguePage() {
                     id={`chronology-${entry.id}`}
                     role="group"
                     aria-label={locale === "zh" ? entry.zh : entry.en}
-                    className="lanes min-w-0 scroll-mt-24"
+                    className="chronology-group"
                   >
-                    <h2 className="lane-label font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
-                      {locale === "zh" ? entry.zh : entry.en}
-                      <span className="ml-2 align-middle text-caption font-kai text-ink-4">
+                    <header className="dynasty-caption">
+                      <h2 className="font-zh font-semibold text-accent">
+                        {locale === "zh" ? entry.zh : entry.en}
+                      </h2>
+                      {/* 朝代跨度仅作背景，不为未知朝代或待考作品生成时间点。 */}
+                      {entry.start_year !== 0 && entry.end_year != null && entry.end_year !== 0 && (
+                        <p className="font-reading tabular-nums text-body text-ink-2">
+                          {formatAxisYear(entry.start_year, locale)}–
+                          {formatAxisYear(entry.end_year, locale)}
+                        </p>
+                      )}
+                      <p className="font-kai text-note text-ink-3">
                         {t.chronologyPageCount(works.length + pending.length)}
-                      </span>
-                    </h2>
-
-                    {works.length > 0 && (
-                      <ol className="list-none p-0 m-0">
-                        {works.map((work) => {
-                          const isFocus = focusMatch?.id === work.id;
-                          return (
-                            <li
-                              key={work.id}
-                              id={`work-${work.id}`}
-                              ref={isFocus ? focusElementRef : undefined}
-                              tabIndex={isFocus ? -1 : undefined}
-                              aria-current={isFocus ? "location" : undefined}
-                              className={
-                                isFocus
-                                  ? "scroll-mt-24 rounded-sm bg-accent-wash/60"
-                                  : "scroll-mt-24"
-                              }
-                            >
-                              <WorkCard work={work} locale={locale} showDate />
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    )}
-
-                    {pending.length > 0 && (
-                      <div className="mt-2">
-                        <h3 className="m-0 mb-1 font-kai text-caption tracking-[0.04em] text-ink-3">
-                          {t.chronologyPendingLabel}
-                        </h3>
-                        <ol className="list-none p-0 m-0">
-                          {pending.map((work) => (
-                            <li key={work.id} id={`work-${work.id}`}>
-                              <WorkCard work={work} locale={locale} showDate />
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                    )}
+                      </p>
+                    </header>
+                    <div className="min-w-0">
+                      {works.length > 0 && <div className="dated-works">{workRows(works)}</div>}
+                      {pending.length > 0 && (
+                        <div className="pending-works">
+                          <h3 className="font-kai text-note text-ink-2">
+                            {t.chronologyPendingLabel}
+                          </h3>
+                          {workRows(pending)}
+                        </div>
+                      )}
+                    </div>
                   </section>
                 ))}
               </div>
