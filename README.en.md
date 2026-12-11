@@ -161,6 +161,7 @@ Task lists, per-task evidence, local environment baselines, and acceptance scree
 - `docs/DEPLOY.md`: internal-test server deployment runbook (Nginx, systemd, database roles, backup and rollback)
 - `docs/CONTENT-RENDERING.md`: Markdown content rendering and mobile overflow notes
 - `docs/DESIGN-T09`–`DESIGN-T19`: information architecture, contracts, and technical designs
+- `docs/REFERENCE-zero-to-fullstack.md`: technical comparison with the *Zero to Fullstack* course and practices worth borrowing (external reference, Chinese)
 - `前端工程方案.md`: front-end information architecture and design-language proposal (design document)
 
 > Task lists, per-task evidence, local environment baselines, and acceptance screenshots are development records and are not published in this repository.
