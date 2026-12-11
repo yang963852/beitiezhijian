@@ -71,6 +71,10 @@ describe("buildCylinderTexture", () => {
     // 背景 + 色带 + 每一条刻度线。
     expect(fake.fillRect).toHaveBeenCalledTimes(2);
     expect(fake.fillText).toHaveBeenCalledWith("唐", expect.any(Number), expect.any(Number));
+    for (const [, , y] of fake.fillText.mock.calls) {
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(result.height);
+    }
     for (const year of result.ticks) {
       expect(fake.fillText).toHaveBeenCalledWith(
         String(year),
