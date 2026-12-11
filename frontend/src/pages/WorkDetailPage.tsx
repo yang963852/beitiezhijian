@@ -117,7 +117,7 @@ export function WorkDetailPage() {
   const collectionKindLabels = locale === "zh" ? collectionKindsZh : collectionKindsEn;
 
   return (
-    <article className="max-w-[920px] mx-auto">
+    <article className="page">
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
           <Badge>{work.study_category === "bei" ? t.studyBei : t.studyTie}</Badge>
@@ -135,7 +135,7 @@ export function WorkDetailPage() {
         )}
       </header>
 
-      <dl className="mt-5 pt-4 border-t border-line-soft">
+      <dl className="rule-above">
         <Fact term={t.dynastyLabel}>{work.dynasty_qualifier ?? dynastyName}</Fact>
         <Fact term={t.workDateLabel}>
           <span>{dateText}</span>

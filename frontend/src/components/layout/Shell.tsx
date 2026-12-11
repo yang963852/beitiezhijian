@@ -6,6 +6,10 @@
  *
  * 窄屏：品牌与设置一行，四栏目导航独占第二行。宽屏主导航单独居中。
  *
+ * 报头、主区与页脚共用 --frame-gutter 与 --frame-max，左右竖线保持对齐。
+ *
+ * 页脚显示品牌与当前栏目（由 activeNavItem 判定，详情页归属来源栏目），文字水平居中。
+ *
  * 报头高度实测后写入 --header-h，供 sticky 定位与地图高度引用，
  * 不再在页面里写死魔法数字。
  */
@@ -62,7 +66,7 @@ export function Shell() {
     <div className="flex min-h-screen flex-col">
       {/* ── 报头 ─────────────────────────────────────────────── */}
       <header ref={headerRef} className="site-header sticky top-0 z-40">
-        <div className="site-header-layout mx-auto max-w-[1720px]">
+        <div className="site-header-layout">
           <Link to="/" className="site-brand site-capsule font-zh">
             <span
               aria-hidden="true"
@@ -138,15 +142,15 @@ export function Shell() {
       </header>
 
       {/* ── 主区域：按路径重新进场，内容轻微浮现 ─────────────── */}
-      <main className="flex-1 w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-8">
+      <main className="frame flex-1 pt-[var(--stack-3)] pb-[var(--stack-4)]">
         <div key={location.pathname} className="page-enter">
           <Outlet />
         </div>
       </main>
 
-      {/* ── 页脚 ────────────────────────────────────────────── */}
-      <footer className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 py-4 border-t-[3px] border-line border-double text-ink-4 font-kai text-caption leading-[1.7] tracking-[0.04em] text-center">
-        <p className="m-0 max-w-[96ch] mx-auto">{t.colophon}</p>
+      {/* ── 页脚：品牌 + 当前栏目，水平居中 ──────────────────── */}
+      <footer className="frame py-4 border-t border-line text-center text-ink-4 font-kai text-caption leading-[1.7] tracking-[0.04em]">
+        <p className="m-0">{active ? `${t.brand} · ${t[active.labelKey]}` : t.brand}</p>
       </footer>
     </div>
   );

@@ -83,7 +83,7 @@ export function PlaceDetailPage() {
     );
 
   return (
-    <article className="max-w-[920px] mx-auto">
+    <article className="page">
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
           <Tag>{labelOf(kinds, place.kind)}</Tag>
@@ -157,7 +157,7 @@ export function PlaceDetailPage() {
       )}
 
       {/* ── 事实表 ──────────────────────────────────────── */}
-      <dl className="mt-5 pt-4 border-t border-line-soft">
+      <dl className="rule-above">
         <Fact term={t.kindLabel}>{labelOf(kinds, place.kind)}</Fact>
         {place.province && (
           <Fact term={t.provinceLabel}>{provinceLabel(place.province, locale)}</Fact>

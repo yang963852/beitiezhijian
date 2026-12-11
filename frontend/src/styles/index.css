@@ -56,6 +56,21 @@
   --radius-xl: 1.5rem;
   --radius-pill: 999px;
 
+  /* 外框：报头、主区、页脚共用同一组边距，左右竖线才能对齐。 */
+  --frame-max: 1720px;
+  --frame-gutter: clamp(16px, 2.5vw, 32px);
+
+  /* 内容栅格：标签栏 + 正文栏，所有内容页共用同一组竖线。 */
+  --page-max: 1120px;
+  --lane-width: 176px;
+  --lane-gap: 40px;
+
+  /* 垂直节奏：8px 基数。 */
+  --stack-1: 8px;
+  --stack-2: 16px;
+  --stack-3: 24px;
+  --stack-4: 32px;
+
   /* 报头高度：Shell 用 ResizeObserver 实测后覆盖；此值为无脚本时的兜底。 */
   --header-h: 54px;
 }
@@ -172,6 +187,74 @@ figcaption {
   color: var(--color-ink);
 }
 
+/* ── 栅格：外框、页面容器、标签栏 ──────────────────────────────────── */
+.frame {
+  width: 100%;
+  max-width: var(--frame-max);
+  margin-inline: auto;
+  padding-inline: var(--frame-gutter);
+}
+
+.page {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+}
+
+/* 标签在左栏、内容在右栏；窄屏上下堆叠。 */
+.lanes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--lane-gap);
+}
+
+/* 内容与它的标签顶线对齐：标签后的第一块内容不再自带上边距。 */
+.lanes > .lane-label + * {
+  margin-top: 0;
+}
+
+@media (min-width: 900px) {
+  .lanes {
+    grid-template-columns: var(--lane-width) minmax(0, 1fr);
+  }
+
+  .lanes > .lane-label {
+    grid-column: 1;
+  }
+
+  .lanes > :not(.lane-label) {
+    grid-column: 2;
+  }
+}
+
+/* 区块上方的分隔线与节奏：Section 与事实表共用同一档。 */
+.rule-above {
+  margin-top: var(--stack-4);
+  padding-top: var(--stack-3);
+  border-top: 1px solid var(--color-line);
+}
+
+/* 事实行：标签与正文对齐到与 Section 相同的竖线。 */
+.fact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--lane-gap);
+  row-gap: 2px;
+  min-width: 0;
+  padding-block: 0.55em;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+
+.fact-row:last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .fact-row {
+    grid-template-columns: var(--lane-width) minmax(0, 1fr);
+  }
+}
+
 /* ── 悬浮报头 ────────────────────────────────────────────────────── */
 .site-header {
   pointer-events: none;
@@ -183,7 +266,9 @@ figcaption {
   grid-template-areas: "brand tools" "nav nav";
   align-items: center;
   gap: 7px 8px;
-  padding: calc(env(safe-area-inset-top, 0px) + 9px) clamp(8px, 2vw, 28px) 6px;
+  max-width: var(--frame-max);
+  margin-inline: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 9px) var(--frame-gutter) 6px;
 }
 
 @media (min-width: 900px) {

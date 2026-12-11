@@ -102,136 +102,141 @@ export function WorksPage() {
   const placeLabel = placeName ? t.filterChip(t.placesTitle, placeName) : null;
 
   return (
-    <div className="max-w-[920px] mx-auto">
-      <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
-        {t.worksTitle}
-      </h1>
-      <p className="font-kai text-body text-ink-3 mb-4">{t.worksHint}</p>
+    <div className="page">
+      <header className="mb-[var(--stack-4)]">
+        <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
+          {t.worksTitle}
+        </h1>
+        <p className="m-0 font-kai text-body text-ink-3">{t.worksHint}</p>
+      </header>
 
-      {/* ── 碑 / 帖 切换标签 ──────────────────────────────── */}
-      <div className="flex gap-[1.3rem] -mb-px border-b border-line-soft mb-4">
-        {(["bei", "tie"] as const).map((c) => (
-          <button
-            key={c}
-            aria-pressed={category === c}
-            onClick={() => set({ category: category === c ? undefined : c }, { history: "push" })}
-            className={`min-h-[44px] px-[0.1rem] border-b-2 border-transparent font-zh font-medium text-[0.95rem] tracking-[0.12em] cursor-pointer transition-colors ${
-              category === c
-                ? "border-accent text-accent font-semibold bg-transparent"
-                : "border-transparent text-ink-3 hover:text-accent"
-            }`}
+      {/* 标签栏留空：筛选、列表与分页统一挂在正文栏，与详情页正文同一条竖线。 */}
+      <div className="lanes">
+        {/* ── 碑 / 帖 切换标签 ──────────────────────────────── */}
+        <div className="flex gap-[1.3rem] -mb-px border-b border-line-soft mb-4">
+          {(["bei", "tie"] as const).map((c) => (
+            <button
+              key={c}
+              aria-pressed={category === c}
+              onClick={() => set({ category: category === c ? undefined : c }, { history: "push" })}
+              className={`min-h-[44px] px-[0.1rem] border-b-2 border-transparent font-zh font-medium text-[0.95rem] tracking-[0.12em] cursor-pointer transition-colors ${
+                category === c
+                  ? "border-accent text-accent font-semibold bg-transparent"
+                  : "border-transparent text-ink-3 hover:text-accent"
+              }`}
+            >
+              {c === "bei" ? t.studyBei : t.studyTie}
+            </button>
+          ))}
+        </div>
+
+        {/* ── 朝代 + 搜索 ───────────────────────────────────── */}
+        <div className="flex flex-wrap gap-2 py-3 mb-2">
+          <Select
+            value={dynasty}
+            onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
+            aria-label={t.dynastyLabel}
           >
-            {c === "bei" ? t.studyBei : t.studyTie}
-          </button>
-        ))}
-      </div>
-
-      {/* ── 朝代 + 搜索 ───────────────────────────────────── */}
-      <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <Select
-          value={dynasty}
-          onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
-          aria-label={t.dynastyLabel}
-        >
-          <option value="">{t.dynastyAll}</option>
-          {dynastiesQuery.data?.map((d) => (
-            <option key={d.id} value={d.id}>
-              {locale === "zh" ? d.zh : d.en}
-            </option>
-          ))}
-        </Select>
-        <TextInput
-          value={q}
-          onChange={(e) => {
-            const next = e.target.value || undefined;
-            if (!editPushed.current) {
-              editPushed.current = true;
-              set({ q: next }, { history: "push" });
-            } else {
-              set({ q: next });
-            }
-          }}
-          onFocus={() => {
-            editPushed.current = false;
-          }}
-          onKeyDown={(e) => {
-            // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.currentTarget.blur();
-            }
-          }}
-          placeholder={t.searchWorks}
-          aria-label={t.searchWorks}
-          className="flex-1"
-        />
-      </div>
-
-      {/* ── 书家 / 地点筛选回显（来自深链接或跨栏目跳转） ── */}
-      {(personLabel || placeLabel) && (
-        <div role="group" aria-label={t.filtersActiveLabel} className="flex flex-wrap gap-2 mb-3">
-          {personLabel && personName && (
-            <button
-              type="button"
-              aria-label={t.clearFilterFor(t.personTitle, personName)}
-              onClick={() => set({ person: undefined }, { history: "push" })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
-            >
-              <span>{personLabel}</span>
-              <CloseIcon className="text-[0.85em] opacity-70" />
-            </button>
-          )}
-          {placeLabel && placeName && (
-            <button
-              type="button"
-              aria-label={t.clearFilterFor(t.placesTitle, placeName)}
-              onClick={() => set({ place: undefined }, { history: "push" })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
-            >
-              <span>{placeLabel}</span>
-              <CloseIcon className="text-[0.85em] opacity-70" />
-            </button>
-          )}
+            <option value="">{t.dynastyAll}</option>
+            {dynastiesQuery.data?.map((d) => (
+              <option key={d.id} value={d.id}>
+                {locale === "zh" ? d.zh : d.en}
+              </option>
+            ))}
+          </Select>
+          <TextInput
+            value={q}
+            onChange={(e) => {
+              const next = e.target.value || undefined;
+              if (!editPushed.current) {
+                editPushed.current = true;
+                set({ q: next }, { history: "push" });
+              } else {
+                set({ q: next });
+              }
+            }}
+            onFocus={() => {
+              editPushed.current = false;
+            }}
+            onKeyDown={(e) => {
+              // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder={t.searchWorks}
+            aria-label={t.searchWorks}
+            className="flex-1"
+          />
         </div>
-      )}
 
-      {/* ── 状态 ─────────────────────────────────────────── */}
-      {query.isLoading && <ListSkeleton rows={8} />}
-      {query.isError && (
-        <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
-      )}
-      {dynastiesQuery.isError && (
-        <ErrorNotice
-          message={String(dynastiesQuery.error)}
-          onRetry={() => dynastiesQuery.refetch()}
-        />
-      )}
-      {data && items.length === 0 && page > 1 && total > 0 && (
-        <div role="status" className="py-3">
-          <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
-          <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
-            {t.backToFirstPage}
-          </Button>
-        </div>
-      )}
-      {data && items.length === 0 && !(page > 1 && total > 0) && <Empty label={t.noWorks} />}
+        {/* ── 书家 / 地点筛选回显（来自深链接或跨栏目跳转） ── */}
+        {(personLabel || placeLabel) && (
+          <div role="group" aria-label={t.filtersActiveLabel} className="flex flex-wrap gap-2 mb-3">
+            {personLabel && personName && (
+              <button
+                type="button"
+                aria-label={t.clearFilterFor(t.personTitle, personName)}
+                onClick={() => set({ person: undefined }, { history: "push" })}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+              >
+                <span>{personLabel}</span>
+                <CloseIcon className="text-[0.85em] opacity-70" />
+              </button>
+            )}
+            {placeLabel && placeName && (
+              <button
+                type="button"
+                aria-label={t.clearFilterFor(t.placesTitle, placeName)}
+                onClick={() => set({ place: undefined }, { history: "push" })}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full border border-line-soft bg-surface-sunken font-kai text-note text-ink-2 hover:bg-surface-hover hover:text-accent-strong"
+              >
+                <span>{placeLabel}</span>
+                <CloseIcon className="text-[0.85em] opacity-70" />
+              </button>
+            )}
+          </div>
+        )}
 
-      {/* ── 作品目录：共享 WorkCard ──────────────────────── */}
-      {items.length > 0 && (
-        <ol className="list-none p-0 m-0">
-          {items.map((work, index) => (
-            <li key={work.id}>
-              <WorkCard
-                work={work}
-                locale={locale}
-                indexLabel={catalogNumber((page - 1) * limit + index, locale)}
-              />
-            </li>
-          ))}
-        </ol>
-      )}
+        {/* ── 状态 ─────────────────────────────────────────── */}
+        {query.isLoading && <ListSkeleton rows={8} />}
+        {query.isError && (
+          <ErrorNotice message={String(query.error)} onRetry={() => query.refetch()} />
+        )}
+        {dynastiesQuery.isError && (
+          <ErrorNotice
+            message={String(dynastiesQuery.error)}
+            onRetry={() => dynastiesQuery.refetch()}
+          />
+        )}
+        {data && items.length === 0 && page > 1 && total > 0 && (
+          <div role="status" className="py-3">
+            <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
+            <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
+              {t.backToFirstPage}
+            </Button>
+          </div>
+        )}
+        {data && items.length === 0 && !(page > 1 && total > 0) && <Empty label={t.noWorks} />}
 
-      {/* ── 分页 ─────────────────────────────────────────── */}
-      <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+        {/* ── 作品目录：共享 WorkCard ──────────────────────── */}
+        {items.length > 0 && (
+          <ol className="list-none p-0 m-0">
+            {items.map((work, index) => (
+              <li key={work.id}>
+                <WorkCard
+                  work={work}
+                  locale={locale}
+                  indexLabel={catalogNumber((page - 1) * limit + index, locale)}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {/* ── 分页 ─────────────────────────────────────────── */}
+        <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+      </div>
     </div>
   );
 }

@@ -95,8 +95,8 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="max-w-[920px] mx-auto">
-      <header className="px-1 mb-4">
+    <div className="page">
+      <header className="mb-[var(--stack-4)]">
         <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
           {t.personsTitle}
         </h1>
@@ -108,74 +108,76 @@ export function LibraryPage() {
         )}
       </header>
 
-      {/* ── 朝代筛选 + 姓名检索 ───────────────────────────── */}
-      <div className="flex flex-wrap gap-2 py-3 mb-2">
-        <Select
-          value={dynasty}
-          onChange={(event) =>
-            set({ dynasty: event.target.value || undefined }, { history: "push" })
-          }
-          aria-label={t.dynastyLabel}
-        >
-          <option value="">{t.dynastyAll}</option>
-          {dynastiesQuery.data?.map((d) => (
-            <option key={d.id} value={d.id}>
-              {locale === "zh" ? d.zh : d.en}
-            </option>
-          ))}
-        </Select>
-        <TextInput
-          value={q}
-          onChange={(event) => {
-            const next = event.target.value || undefined;
-            if (!editPushed.current) {
-              editPushed.current = true;
-              set({ q: next }, { history: "push" });
-            } else {
-              set({ q: next });
+      {/* ── 朝代筛选 + 姓名检索（正文栏） ─────────────────── */}
+      <div className="lanes">
+        <div className="flex flex-wrap gap-2 py-3 mb-2">
+          <Select
+            value={dynasty}
+            onChange={(event) =>
+              set({ dynasty: event.target.value || undefined }, { history: "push" })
             }
-          }}
-          onFocus={() => {
-            editPushed.current = false;
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.currentTarget.blur();
-            }
-          }}
-          placeholder={t.searchPersons}
-          aria-label={t.searchPersons}
-          className="flex-1"
-        />
-      </div>
-
-      {peopleQuery.isLoading && <ListSkeleton rows={8} />}
-      {peopleQuery.isError && (
-        <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
-      )}
-      {dynastiesQuery.isError && (
-        <ErrorNotice
-          message={String(dynastiesQuery.error)}
-          onRetry={() => dynastiesQuery.refetch()}
-        />
-      )}
-      {data && groups.length === 0 && page > 1 && total > 0 && (
-        <div role="status" className="py-3">
-          <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
-          <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
-            {t.backToFirstPage}
-          </Button>
+            aria-label={t.dynastyLabel}
+          >
+            <option value="">{t.dynastyAll}</option>
+            {dynastiesQuery.data?.map((d) => (
+              <option key={d.id} value={d.id}>
+                {locale === "zh" ? d.zh : d.en}
+              </option>
+            ))}
+          </Select>
+          <TextInput
+            value={q}
+            onChange={(event) => {
+              const next = event.target.value || undefined;
+              if (!editPushed.current) {
+                editPushed.current = true;
+                set({ q: next }, { history: "push" });
+              } else {
+                set({ q: next });
+              }
+            }}
+            onFocus={() => {
+              editPushed.current = false;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.currentTarget.blur();
+              }
+            }}
+            placeholder={t.searchPersons}
+            aria-label={t.searchPersons}
+            className="flex-1"
+          />
         </div>
-      )}
-      {!peopleQuery.isLoading && !peopleQuery.isError && total === 0 && (
-        <Empty label={t.noPeople} />
-      )}
+
+        {peopleQuery.isLoading && <ListSkeleton rows={8} />}
+        {peopleQuery.isError && (
+          <ErrorNotice message={String(peopleQuery.error)} onRetry={() => peopleQuery.refetch()} />
+        )}
+        {dynastiesQuery.isError && (
+          <ErrorNotice
+            message={String(dynastiesQuery.error)}
+            onRetry={() => dynastiesQuery.refetch()}
+          />
+        )}
+        {data && groups.length === 0 && page > 1 && total > 0 && (
+          <div role="status" className="py-3">
+            <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
+            <Button variant="quiet" className="mt-2" onClick={() => set({ page: undefined })}>
+              {t.backToFirstPage}
+            </Button>
+          </div>
+        )}
+        {!peopleQuery.isLoading && !peopleQuery.isError && total === 0 && (
+          <Empty label={t.noPeople} />
+        )}
+      </div>
 
       {groups.length > 0 && (
         <nav className="grid gap-6" aria-label={t.personsTitle}>
           {groups.map((group) => (
-            <section key={group.key}>
-              <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
+            <section key={group.key} className="lanes">
+              <h2 className="lane-label font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
                 {group.key === "__undated__"
                   ? t.periodUnknownLabel
                   : (group.dynastyName ??
@@ -193,7 +195,11 @@ export function LibraryPage() {
         </nav>
       )}
 
-      {data?.paged && <Pagination page={page} totalPages={totalPages} onChange={goToPage} />}
+      {data?.paged && (
+        <div className="lanes">
+          <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * 访碑地图首页：地图 + 地点列表双栏布局（T35/T36）。
  *
- * 桌面（lg）：地图在左、列表在右，两栏各自 sticky 并独立滚动。
+ * 桌面（lg）：列表在左、地图在右，两栏各自 sticky 并独立滚动。
  * 窄屏：地图全宽置顶（最小高度 320px），地点列表可折叠，默认展开。
  * 筛选状态由 URL search params 管理，可分享、可恢复、可前进后退：
  *   ?province=&city=&kind=&q=&place=&bounds=
@@ -221,14 +221,14 @@ export function MapPage({
   const cities = province ? (regionsQuery.data?.cities?.[province] ?? []) : [];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-[minmax(360px,0.95fr)_minmax(0,1.05fr)] lg:items-start">
       {/* 首页的页面级标题：视觉上隐藏，供读屏与标题层级使用。 */}
       <h1 className="sr-only">{t.navMap}</h1>
-      {/* ── 地图：窄屏置顶，桌面 sticky 左栏 ───────────────── */}
+      {/* ── 地图：窄屏置顶，桌面 sticky 右栏 ───────────────── */}
       <div
         role="region"
         aria-label={t.mapAttribution}
-        className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:h-[calc(100dvh-var(--header-h)-24px)]"
+        className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-2 lg:h-[calc(100dvh-var(--header-h)-24px)]"
       >
         <AtlasMap
           places={places}
@@ -290,10 +290,10 @@ export function MapPage({
         )}
       </div>
 
-      {/* ── 地点列表：桌面右栏，窄屏可折叠 ─────────────────── */}
+      {/* ── 地点列表：桌面左栏，窄屏可折叠 ─────────────────── */}
       <section
         aria-labelledby="places-heading"
-        className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
+        className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
       >
         <header className="px-4 pt-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

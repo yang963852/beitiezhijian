@@ -346,7 +346,7 @@ export function CataloguePage() {
 
   return (
     <div className="max-w-[1720px] mx-auto">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-1 mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-[var(--stack-4)]">
         <header>
           <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
             {t.catalogueTitle}
@@ -573,9 +573,9 @@ export function CataloguePage() {
                     id={`chronology-${entry.id}`}
                     role="group"
                     aria-label={locale === "zh" ? entry.zh : entry.en}
-                    className="min-w-0 scroll-mt-24"
+                    className="lanes min-w-0 scroll-mt-24"
                   >
-                    <h2 className="font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
+                    <h2 className="lane-label font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-1 pb-1.5 border-b-2 border-line">
                       {locale === "zh" ? entry.zh : entry.en}
                       <span className="ml-2 align-middle text-caption font-kai text-ink-4">
                         {t.chronologyPageCount(works.length + pending.length)}

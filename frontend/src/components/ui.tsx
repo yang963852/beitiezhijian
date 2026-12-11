@@ -204,7 +204,12 @@ export function Pane({
 
 /* ── 详情页区块 ────────────────────────────────────────────────────────── */
 
-/** .section — 详情页中的每个知识段落（背景、撰书者、流传等） */
+/**
+ * .section — 详情页中的每个知识段落（背景、撰书者、流传等）
+ *
+ * 标签在左栏、内容在右栏（.lanes），与事实行共用同一组竖线；
+ * 窄屏下标签回到内容上方。上方分隔线与节奏由 .rule-above 统一。
+ */
 export function Section({
   title,
   children,
@@ -217,9 +222,9 @@ export function Section({
   meta?: string;
 } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <section className={`mt-[26px] pt-[18px] border-t border-line-soft ${className}`} {...props}>
+    <section className={`lanes rule-above ${className}`} {...props}>
       {title && (
-        <h2 className="m-0 text-caption font-semibold tracking-[0.08em] uppercase text-ink">
+        <h2 className="lane-label m-0 text-caption font-semibold tracking-[0.08em] uppercase text-ink">
           {title}
         </h2>
       )}
@@ -232,9 +237,9 @@ export function Section({
 /** .fact — 详情页事实行（书体 / 尺寸 / 朝代 …） */
 export function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(5em,30%)_minmax(0,1fr)] gap-[1em] py-[0.55em] border-b border-line-soft min-w-0 last:border-b-0">
+    <div className="fact-row">
       <dt className="m-0 text-ink-4 text-micro tracking-[0.02em]">{term}</dt>
-      <dd className="mt-[3px] text-ink text-body leading-[1.5]">{children}</dd>
+      <dd className="m-0 text-ink text-body leading-[1.5]">{children}</dd>
     </div>
   );
 }
@@ -282,21 +287,27 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
 export function ArticleSkeleton() {
   const { t } = useLocale();
   return (
-    <div role="status" aria-live="polite" className="max-w-[920px] mx-auto">
+    <div role="status" aria-live="polite" className="page">
       <span className="sr-only">{t.loading}</span>
       <div aria-hidden className="grid gap-3">
         <Skeleton className="h-[1.1rem] w-[4.5rem] rounded-full" />
         <Skeleton className="h-[1.9rem] w-[62%]" />
         <Skeleton className="h-[0.85rem] w-[38%]" />
-        <div className="mt-3 grid gap-2 border-t border-line-soft pt-4">
-          <Skeleton className="h-[0.85rem] w-[70%]" />
-          <Skeleton className="h-[0.85rem] w-[54%]" />
-          <Skeleton className="h-[0.85rem] w-[64%]" />
+        <div className="lanes rule-above">
+          <Skeleton className="lane-label h-[0.85rem] w-[60%]" />
+          <div className="grid gap-2">
+            <Skeleton className="h-[0.85rem] w-[70%]" />
+            <Skeleton className="h-[0.85rem] w-[54%]" />
+            <Skeleton className="h-[0.85rem] w-[64%]" />
+          </div>
         </div>
-        <div className="mt-4 grid gap-2">
-          <Skeleton className="h-[0.85rem] w-full" />
-          <Skeleton className="h-[0.85rem] w-[92%]" />
-          <Skeleton className="h-[0.85rem] w-[78%]" />
+        <div className="lanes">
+          <Skeleton className="lane-label h-[0.85rem] w-[45%]" />
+          <div className="grid gap-2">
+            <Skeleton className="h-[0.85rem] w-full" />
+            <Skeleton className="h-[0.85rem] w-[92%]" />
+            <Skeleton className="h-[0.85rem] w-[78%]" />
+          </div>
         </div>
       </div>
     </div>
@@ -354,7 +365,7 @@ export function ErrorNotice({
 export function BackLink({ to, label }: { to: string; label?: string }) {
   const { t } = useLocale();
   return (
-    <p className="mt-[36px]">
+    <p className="mt-[var(--stack-4)]">
       <Link to={to} className="font-sans text-note text-accent hover:underline">
         {label ?? t.backHome}
       </Link>
