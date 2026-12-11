@@ -16,6 +16,8 @@ import { useLocale } from "../../i18n/use-locale";
 import { useTheme } from "../../theme/use-theme";
 import { activeNavItem, NAV_ITEMS } from "../../config/navigation";
 import { LOCALE_OPTIONS } from "../../config/locales";
+import githubBlack from "../../assets/github-invertocat-black.svg";
+import githubWhite from "../../assets/github-invertocat-white.svg";
 import { MoonIcon, SunIcon } from "../icons";
 
 export function Shell() {
@@ -102,6 +104,20 @@ export function Shell() {
                 </button>
               ))}
             </div>
+
+            <a
+              href="https://github.com/yang963852/beitiezhijian"
+              className="site-tool"
+              aria-label={t.githubRepository}
+              title={t.githubRepository}
+            >
+              {/* GitHub Brand Toolkit 的 Invertocat 原稿，按主题选择官方黑白版本。 */}
+              <img
+                src={theme === "dark" ? githubWhite : githubBlack}
+                alt=""
+                className="size-[19px] object-contain"
+              />
+            </a>
 
             <button
               type="button"
