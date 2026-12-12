@@ -88,6 +88,7 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
   const { search, hash, key } = useLocation();
   const navigation = useNavigationType();
   const bar = useRef<HTMLElement>(null);
+  const drag = useRef<{ id: number; x: number; left: number } | null>(null);
   const positionedKey = useRef<string | null>(null);
   const [current, setCurrent] = useState(groups[0].dynasty.id);
 
@@ -151,10 +152,41 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
   }, [current, locale]);
 
   return (
-    <nav ref={bar} aria-label={t.chronologyIndex} className="dynasty-index">
+    <nav
+      ref={bar}
+      aria-label={t.chronologyIndex}
+      className="dynasty-index"
+      onPointerDown={(event) => {
+        // 触屏沿用浏览器原生惯性滚动。鼠标越过拖动阈值才捕获，保留普通点击。
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        drag.current = {
+          id: event.pointerId,
+          x: event.clientX,
+          left: event.currentTarget.scrollLeft,
+        };
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (!start || start.id !== event.pointerId || !(event.buttons & 1)) return;
+        const nav = event.currentTarget;
+        const delta = event.clientX - start.x;
+        if (!nav.hasPointerCapture(start.id)) {
+          if (Math.abs(delta) < 5 || nav.scrollWidth <= nav.clientWidth) return;
+          nav.setPointerCapture(start.id);
+        }
+        nav.scrollLeft = start.left - delta;
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+      }}
+    >
       {groups.map(({ dynasty: entry }) => (
         <Link
           key={entry.id}
+          draggable={false}
           to={{ search, hash: `#chronology-${entry.id}` }}
           aria-current={current === entry.id ? "location" : undefined}
           className="font-zh text-body"

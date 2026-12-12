@@ -744,13 +744,21 @@ figcaption {
   z-index: 20;
   display: flex;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  user-select: none;
   scrollbar-width: thin;
   scrollbar-color: var(--color-line) transparent;
   background: var(--color-canvas);
   margin-bottom: 0.5rem;
 }
 
+.dynasty-index:active,
+.dynasty-index:active a {
+  cursor: grabbing;
+}
+
 .dynasty-index a {
+  white-space: nowrap;
   flex: 1 0 auto;
   display: grid;
   place-items: center;

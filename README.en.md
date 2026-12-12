@@ -20,7 +20,7 @@ To determine whether the project runs, read only "Quick Start", "Verification", 
 The first release is organized around four main sections:
 
 - **Steles** lets readers browse places and their objects or search for works. Only the nearby button requests location. The list still works without location permission or a map key.
-- **Chronology** groups works by dynasty, retains original dates and lists uncertain dates separately. Unroll the scroll to compare up to three works on a fixed ruler. Drag horizontally to rotate the layers, select a directory entry to bring it into view, then open its details. Switch between a decade, half a century or a dynasty where dates permit. An optional 3D cylinder shares the same time window.
+- **Chronology** lets you scroll continuously from the pre-Qin period to the present. Swipe or drag the dynasty bar and select a period to jump to it. The list groups works by dynasty, retains original dates and lists uncertain dates separately. Unroll the scroll to compare up to three works on a fixed ruler. Drag horizontally to rotate the layers, select a directory entry to bring it into view, then open its details. Switch between a decade, half a century or a dynasty where dates permit. An optional 3D cylinder shares the same time window.
 - **Calligraphers** lists people by era. A link back to the person stays above the title when you follow their attributed works to physical objects.
 - **Notes**: read the author's public articles with bilingual Markdown, title search, publication dates, and explicit missing-translation notices.
 - **Works and details**: a separate work-search entry; works, objects, places, and people link to each other while preserving dates, sources, attributions, and collection evidence.
