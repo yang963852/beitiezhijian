@@ -145,7 +145,14 @@
 }
 .twig-link span,
 .twig-link small {
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  line-height: 1.28;
+}
+.twig-link small {
+  margin-top: 4px;
 }
 .twig-link:hover span,
 .twig-link:focus-visible span {

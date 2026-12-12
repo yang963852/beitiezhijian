@@ -24,11 +24,16 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
   const { axisEnd, width, divider, hasPending } = layout;
   const restoring = initialPosition?.dynastyId === dynasty.id ? initialPosition : undefined;
   useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = restoring?.left ?? 0;
+    // 只有待考作品或最早作品较晚时，窄屏也能直接读到第一枚题签。
+    const pane = scroller.current;
+    if (pane) {
+      const first = layout.twigs[0]?.x ?? 0;
+      pane.scrollLeft = restoring?.left ?? Math.max(0, first - pane.clientWidth / 2);
+    }
     const target = previous.current ?? back.current;
     target?.focus({ preventScroll: true });
     back.current?.closest("section")?.scrollIntoView?.({ block: "nearest" });
-  }, [restoring]);
+  }, [restoring, layout]);
 
   function pan(direction: number) {
     const el = scroller.current;
@@ -142,12 +147,17 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
                   locale,
                   work.chronology
                 );
-                const date =
-                  work.chronology &&
-                  work.composition_date?.certainty !== "disputed" &&
-                  !work.composition_date?.meaning
-                    ? formatCompositionDate({ era: name }, locale, work.chronology)
-                    : fullDate;
+                const date = work.chronology
+                  ? formatCompositionDate(
+                      {
+                        era: name,
+                        certainty: work.composition_date?.certainty,
+                        meaning: work.composition_date?.meaning,
+                      },
+                      locale,
+                      work.chronology
+                    )
+                  : fullDate;
                 return (
                   <Link
                     key={work.id}
@@ -155,7 +165,7 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
                     draggable={false}
                     ref={restoring?.workId === work.id ? previous : undefined}
                     className="twig-link"
-                    style={{ left: x, top: side === 1 ? 315 : 34 }}
+                    style={{ left: x, ...(side === 1 ? { top: 315 } : { bottom: 315 }) }}
                     title={title + " · " + fullDate}
                     onClick={(e) => {
                       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)

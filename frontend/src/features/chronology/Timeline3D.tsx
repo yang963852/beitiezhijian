@@ -164,7 +164,7 @@ export default function Timeline3D({
             >
               <span className="font-zh">{name}</span>
               <small className="font-kai">
-                {years.replaceAll("公元前 ", "前")}
+                {locale === "zh" ? years.replaceAll("公元前 ", "前") : years}
                 <span className="tree-count"> · {t.chronologyGroupCount(items.length)}</span>
               </small>
             </button>

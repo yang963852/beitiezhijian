@@ -153,6 +153,7 @@ describe("朝代树", () => {
     await userEvent.click(await openTree());
     expect(await screen.findByText("纪年未定")).toBeInTheDocument();
     expect(screen.getByText("唐（仅朝代）")).toBeInTheDocument();
+    expect(screen.getByText("唐（仅朝代）").closest(".tree-pan")?.scrollLeft).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /九成宫/ })).toHaveAttribute("href", "/works/w1");
     await userEvent.click(screen.getByRole("button", { name: /返回全树/ }));
     await userEvent.click(await screen.findByRole("button", { name: /开放/ }));
