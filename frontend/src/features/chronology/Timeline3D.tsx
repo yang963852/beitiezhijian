@@ -20,6 +20,7 @@ import {
   type GestureState,
 } from "./gesture";
 import type { MeasureText } from "./label-atlas";
+import { normalizeAngle } from "./label-layout";
 import { TimelineLabels } from "./labels";
 import { TimelineScene } from "./scene";
 import { readTimelineTheme } from "./theme";
@@ -36,7 +37,12 @@ export interface Timeline3DProps {
   label: string;
   onReady?: () => void;
   onFailure?: (error: Error) => void;
+  /** 当前项（§03）：场景把它转到正面，目录据此同步。 */
+  selectedWorkId?: string | null;
+  /** 点选一件作品：只做当前项同步，不离开展卷。 */
   onSelectWork?: (workId: string) => void;
+  /** 再点一次当前项才进入详情（§03：单击预览，再点题名进详情）。 */
+  onOpenWork?: (workId: string) => void;
   /** 旋转后的绝对角度（弧度）；页面不写 URL（T10/T19）。 */
   onRotationChange?: (angle: number) => void;
   /** 入口探测或拖动采样的帧率统计，供 T56 记录。 */
@@ -56,7 +62,9 @@ export function Timeline3D({
   label,
   onReady,
   onFailure,
+  selectedWorkId = null,
   onSelectWork,
+  onOpenWork,
   onRotationChange,
   onFrameStats,
   createCanvas,
@@ -69,6 +77,7 @@ export function Timeline3D({
     onReady,
     onFailure,
     onSelectWork,
+    onOpenWork,
     onRotationChange,
     onFrameStats,
   });
@@ -80,6 +89,9 @@ export function Timeline3D({
     createCanvas,
     measureText,
   });
+  // 手势状态放在 ref 里：明确点选把圆柱转到正面后，下一次拖动要从新角度接续。
+  const gestureRef = useRef<GestureState>(createGesture());
+  const selectedRef = useRef<string | null>(selectedWorkId);
 
   // 在 effect 中更新 ref，避免渲染期间写 ref（react-hooks/refs）。
   // 这两个 effect 声明在挂载 effect 之前，首次挂载时先于场景创建执行。
@@ -88,9 +100,11 @@ export function Timeline3D({
       onReady,
       onFailure,
       onSelectWork,
+      onOpenWork,
       onRotationChange,
       onFrameStats,
     };
+    selectedRef.current = selectedWorkId;
   });
   useEffect(() => {
     initial.current = {
@@ -152,7 +166,6 @@ export function Timeline3D({
 
     const raycaster = new Raycaster();
     const canvas = scene.renderer.domElement;
-    let gesture: GestureState = createGesture();
     let captured = false;
 
     const fail = (code: string) => {
@@ -252,18 +265,18 @@ export function Timeline3D({
     const handlePointerDown = (event: PointerEvent) => {
       if (event.isPrimary === false) return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      gesture = beginGesture(gesture, {
+      gestureRef.current = beginGesture(gestureRef.current, {
         pointerId: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         isPrimary: true,
         button: event.button,
       });
-      if (gesture.phase === "pending") {
+      if (gestureRef.current.phase === "pending") {
         // 每次新拖动从干净的 3s 窗口开始，空闲间隔不计入 FPS。
         monitor.reset();
       }
-      if (gesture.phase === "pending" && event.pointerType !== "touch") {
+      if (gestureRef.current.phase === "pending" && event.pointerType !== "touch") {
         // 鼠标在按下时立即捕获，避免移出画布后丢失 pointerup。
         try {
           canvas.setPointerCapture?.(event.pointerId);
@@ -275,17 +288,20 @@ export function Timeline3D({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (gesture.pointerId === null || event.pointerId !== gesture.pointerId) {
+      if (
+        gestureRef.current.pointerId === null ||
+        event.pointerId !== gestureRef.current.pointerId
+      ) {
         return;
       }
       const rect = canvas.getBoundingClientRect();
       const width = rect.width > 0 ? rect.width : canvas.clientWidth || 1;
-      const result = moveGesture(gesture, {
+      const result = moveGesture(gestureRef.current, {
         x: event.clientX,
         y: event.clientY,
         width,
       });
-      gesture = result.state;
+      gestureRef.current = result.state;
       if (result.capture && !captured) {
         try {
           canvas.setPointerCapture?.(event.pointerId);
@@ -303,29 +319,38 @@ export function Timeline3D({
     };
 
     const handlePointerUp = (event: PointerEvent) => {
-      if (gesture.pointerId === null || event.pointerId !== gesture.pointerId) {
+      if (
+        gestureRef.current.pointerId === null ||
+        event.pointerId !== gestureRef.current.pointerId
+      ) {
         return;
       }
-      const result = endGesture(gesture);
-      gesture = result.state;
+      const result = endGesture(gestureRef.current);
+      gestureRef.current = result.state;
       monitor.pause();
       releaseCapture(event.pointerId);
       if (result.click) {
         const workId = pickAt(result.click.x, result.click.y);
-        if (workId) callbacks.current.onSelectWork?.(workId);
+        if (!workId) return;
+        // 单击只同步当前项；再点一次当前项才进入详情（§03）。
+        if (workId === selectedRef.current) callbacks.current.onOpenWork?.(workId);
+        else callbacks.current.onSelectWork?.(workId);
       }
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
-      if (gesture.pointerId !== null && event.pointerId === gesture.pointerId) {
-        gesture = cancelGesture(gesture);
+      if (
+        gestureRef.current.pointerId !== null &&
+        event.pointerId === gestureRef.current.pointerId
+      ) {
+        gestureRef.current = cancelGesture(gestureRef.current);
         monitor.pause();
         releaseCapture(event.pointerId);
       }
     };
 
     const handleLostCapture = () => {
-      gesture = cancelGesture(gesture);
+      gestureRef.current = cancelGesture(gestureRef.current);
       monitor.pause();
       captured = false;
     };
@@ -383,6 +408,22 @@ export function Timeline3D({
       callbacks.current.onFailure?.(error instanceof Error ? error : new Error(String(error)));
     }
   }, [timelineWindow, dynasties, works, locale, theme]);
+
+  // 当前项同步（§03）：把选中的作品转到正面，目录与圆柱因此指向同一件作品。
+  // 只有明确点选或链接带来的焦点会触发；拖动镜头不改变当前项。
+  useEffect(() => {
+    if (!selectedWorkId) return;
+    const labels = labelsRef.current;
+    const scene = sceneRef.current;
+    if (!labels || !scene) return;
+    const angle = labels.angleOf(selectedWorkId);
+    if (angle === null) return;
+    const rotation = normalizeAngle(-angle);
+    gestureRef.current = createGesture(rotation);
+    labels.setRotation(rotation);
+    scene.setRotation(rotation);
+    callbacks.current.onRotationChange?.(rotation);
+  }, [selectedWorkId]);
 
   return (
     <div

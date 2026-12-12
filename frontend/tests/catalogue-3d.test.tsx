@@ -6,7 +6,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { ThemeProvider } from "../src/theme";
@@ -27,6 +27,7 @@ vi.mock("../src/features/chronology/Timeline3D", async () => {
       window: { startYear: number; endYear: number };
       onFailure?: (error: Error) => void;
       onSelectWork?: (workId: string) => void;
+      onOpenWork?: (workId: string) => void;
     }) =>
       React.createElement(
         "div",
@@ -51,6 +52,15 @@ vi.mock("../src/features/chronology/Timeline3D", async () => {
             onClick: () => props.onSelectWork?.("w1"),
           },
           "select"
+        ),
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            "data-testid": "timeline-open",
+            onClick: () => props.onOpenWork?.("w1"),
+          },
+          "open"
         )
       ),
   };
@@ -133,7 +143,12 @@ function renderPage(initialEntries: string[]) {
       <LocaleProvider>
         <ThemeProvider>
           <MemoryRouter initialEntries={initialEntries}>
-            <CataloguePage />
+            {/* 作品详情用独立路由：离开编年页会卸载它，后退时才会重新挂载。 */}
+            <Routes>
+              <Route path="/chronology" element={<CataloguePage />} />
+              <Route path="/works/:workId" element={<p>作品详情</p>} />
+              <Route path="*" element={<CataloguePage />} />
+            </Routes>
             <LocationProbe />
             <BackButton />
           </MemoryRouter>
@@ -200,7 +215,7 @@ describe("CataloguePage 3D entry", () => {
     expect(param("dynasty")).toBe("tang");
   });
 
-  it("provides a keyboard-accessible alternative to picking labels", async () => {
+  it("keeps the reader in the unrolled view when a directory row is chosen", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology"]);
 
@@ -208,10 +223,57 @@ describe("CataloguePage 3D entry", () => {
     await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
     await screen.findByTestId("timeline-stub");
 
-    const title = await screen.findByRole("button", { name: /九成宫醴泉铭/ });
-    title.focus();
+    // 单击目录只同步当前项，不跳转（§03：单击预览，再点题名进详情）。
+    const row = screen.getByRole("button", { name: /九成宫醴泉铭/ });
+    row.focus();
     await userEvent.keyboard("{Enter}");
+
+    expect(screen.getByTestId("location").textContent).toBe("/chronology");
+    expect(row.closest("li")).toHaveAttribute("aria-current", "true");
+
+    await userEvent.click(screen.getByRole("link", { name: /九成宫醴泉铭 · 详情/ }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/works/w1"));
+  });
+
+  it("marks the directory row when a marker is picked in the cylinder", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await screen.findByTestId("timeline-stub");
+
+    await userEvent.click(screen.getByTestId("timeline-select"));
+
+    expect(screen.getByTestId("location").textContent).toBe("/chronology");
+    expect(screen.getByRole("button", { name: /九成宫醴泉铭/ }).closest("li")).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
+  });
+
+  it("returns to the unrolled view with the same current item after opening a work", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology"]);
+
+    await screen.findByText("九成宫醴泉铭");
+    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await screen.findByTestId("timeline-stub");
+    await userEvent.click(screen.getByRole("button", { name: /九成宫醴泉铭/ }));
+    await userEvent.click(screen.getByRole("link", { name: /九成宫醴泉铭 · 详情/ }));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/works/w1"));
+
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+
+    // 回到展卷本身，而不是从头回到列表（§06 随时能回到刚才读到的地方）。
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe("/chronology#work-w1")
+    );
+    expect(await screen.findByTestId("timeline-stub")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /九成宫醴泉铭/ }).closest("li")).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
   });
 
   it("uses the selected dynasty range as the 3D window", async () => {
@@ -317,7 +379,7 @@ describe("CataloguePage 3D entry", () => {
     await screen.findByText("九成宫醴泉铭");
     await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
     await screen.findByTestId("timeline-stub");
-    await userEvent.click(screen.getByTestId("timeline-select"));
+    await userEvent.click(screen.getByTestId("timeline-open"));
 
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/works/w1"));
 

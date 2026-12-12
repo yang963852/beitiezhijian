@@ -196,6 +196,15 @@ function entryWindow(work: WorkSummary | null): TimelineWindow | null {
   return { startYear: around.start, endYear: around.end };
 }
 
+/**
+ * 返回原处（§06）：只有本页面在明确动作时写下的返回点才恢复展卷。
+ * 分享链接与外部直达不带路由状态，因此仍从二维列表开始。
+ */
+function restoredView(state: unknown): "list" | "3d" {
+  if (!state || typeof state !== "object") return "list";
+  return (state as { view?: unknown }).view === "3d" ? "3d" : "list";
+}
+
 export function CataloguePage() {
   const { t, locale } = useLocale();
   const { theme } = useTheme();
@@ -205,10 +214,15 @@ export function CataloguePage() {
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
 
   // 视图是临时 UI 状态，不进 URL（T19 §2.3）；筛选/年份仍由 URL 决定。
-  const [view, setView] = useState<"list" | "3d">("list");
+  // 从作品详情后退回来时恢复展卷，仍需先过 WebGL2 预检。
+  const [view, setView] = useState<"list" | "3d">(() =>
+    restoredView(location.state) === "3d" && supportsWebgl2() ? "3d" : "list"
+  );
   const [timelineError, setTimelineError] = useState<string | null>(null);
   const [timelineAttempt, setTimelineAttempt] = useState(0);
   const [Timeline3DView, setTimeline3DView] = useState(createTimeline3DView);
+  // 当前项（§03）：目录与圆柱共用；只有明确点选才会改写。
+  const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
 
   const timelineFailureText =
     timelineError === null
@@ -314,8 +328,20 @@ export function CataloguePage() {
     // 新 lazy 类型：让一次失败后的重试重新调用 import()。
     setTimeline3DView(() => createTimeline3DView());
     setTimelineAttempt((attempt) => attempt + 1);
-    setView("3d");
+    changeView("3d");
   };
+
+  /**
+   * 明确切换阅读方式时把视图写回当前历史条目（§06）：
+   * 后退回到读者真正在读的那一屏，拖动镜头或筛选变化都不会伪造返回点。
+   */
+  function changeView(next: "list" | "3d") {
+    setView(next);
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: { view: next } }
+    );
+  }
 
   const timelineParams = useMemo(
     () =>
@@ -357,6 +383,22 @@ export function CataloguePage() {
     const ids = new Set(markers.map((marker) => marker.workId));
     return timelineItems.filter((work) => ids.has(work.id));
   }, [markers, timelineItems]);
+
+  // 当前项（§03/§06）：明确点选优先，其次是链接带来的作品焦点；
+  // 选中项已不在窗口内时回退到焦点，不保留过期选择。
+  const currentWorkId = useMemo(() => {
+    const onAxis = new Set(timelineWorks.map((work) => work.id));
+    if (selectedWorkId && onAxis.has(selectedWorkId)) return selectedWorkId;
+    return focusMatch && onAxis.has(focusMatch.id) ? focusMatch.id : null;
+  }, [selectedWorkId, focusMatch, timelineWorks]);
+
+  const directoryRows = useRef(new Map<string, HTMLLIElement>());
+
+  useEffect(() => {
+    // 只在明确点选或链接焦点变化时相互定位（§06），不抢走正文的纵向滚动。
+    const row = currentWorkId ? directoryRows.current.get(currentWorkId) : null;
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [currentWorkId]);
 
   // T19 §6 / T56：三维窗口确定后预取前后相邻窗口的数据，仅写缓存。
   // 纹理/标签只属于当前窗口；迟到响应不会覆盖当前查询键。
@@ -451,17 +493,22 @@ export function CataloguePage() {
     set({ page: target <= 1 ? undefined : target }, { history: "push" });
   }
 
-  // T52/T55：三维标签点击前把作品片段写回编年条目（replace），
-  // 从详情返回时可重新聚焦同一作品。
+  // T52/T55：进入详情前把作品片段写回编年条目（replace），
+  // 从详情返回时可回到同一处并重新聚焦同一作品。
   function openWork(workId: string) {
     const hash = `#work-${encodeURIComponent(workId)}`;
-    navigate(`/chronology${location.search}${hash}`, { replace: true });
+    navigate(`/chronology${location.search}${hash}`, { replace: true, state: { view } });
     navigate(`/works/${workId}`);
+  }
+
+  /** 目录或圆柱的明确点选：只同步当前项，不离开展卷。 */
+  function selectWork(workId: string) {
+    setSelectedWorkId(workId);
   }
 
   // 时间窗只是阅读片段：回到列表并去掉年份定位，就是全部筛选结果。
   function seeAllResults() {
-    setView("list");
+    changeView("list");
     if (year !== undefined) set({ year: undefined }, { history: "push" });
   }
 
@@ -555,7 +602,7 @@ export function CataloguePage() {
                 if (mode === "3d") {
                   enter3D();
                 } else {
-                  setView("list");
+                  changeView("list");
                 }
               }}
               className="font-zh text-note"
@@ -625,7 +672,7 @@ export function CataloguePage() {
                 }
                 onError={(error) => {
                   setTimelineError(error.message || String(error));
-                  setView("list");
+                  changeView("list");
                 }}
               >
                 <Suspense
@@ -642,10 +689,12 @@ export function CataloguePage() {
                     locale={locale}
                     theme={theme}
                     label={t.chronology3DLabel}
-                    onSelectWork={openWork}
+                    selectedWorkId={currentWorkId}
+                    onSelectWork={selectWork}
+                    onOpenWork={openWork}
                     onFailure={(error) => {
                       setTimelineError(error.message || String(error));
-                      setView("list");
+                      changeView("list");
                     }}
                   />
                 </Suspense>
@@ -696,22 +745,57 @@ export function CataloguePage() {
                 <Empty label={t.chronology3DNoNumeric} />
               )}
               <ol>
-                {timelineWorks.map((work) => (
-                  <li key={work.id}>
-                    <button
-                      type="button"
-                      onClick={() => openWork(work.id)}
-                      className="flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft px-4 py-3 text-left wrap-anywhere hover:bg-surface-hover hover:text-accent focus-visible:-outline-offset-2"
+                {timelineWorks.map((work) => {
+                  const isCurrent = work.id === currentWorkId;
+                  const title = (locale === "en" && work.title_en) || work.title_zh;
+                  return (
+                    <li
+                      key={work.id}
+                      ref={(node) => {
+                        if (node) directoryRows.current.set(work.id, node);
+                        else directoryRows.current.delete(work.id);
+                      }}
+                      aria-current={isCurrent ? "true" : undefined}
                     >
-                      <span className="font-zh font-semibold">
-                        {(locale === "en" && work.title_en) || work.title_zh}
-                      </span>
-                      <span className="font-kai text-note text-ink-3">
-                        {formatCompositionDate(work.composition_date, locale, work.chronology)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => selectWork(work.id)}
+                        className="flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft px-4 py-3 text-left wrap-anywhere hover:bg-surface-hover hover:text-accent focus-visible:-outline-offset-2"
+                      >
+                        <span className="font-zh font-semibold">{title}</span>
+                        <span className="font-kai text-note text-ink-3">
+                          {formatCompositionDate(work.composition_date, locale, work.chronology)}
+                        </span>
+                      </button>
+                      {isCurrent && (
+                        // 单击只同步当前项；要进详情再点这里的题名（§03）。
+                        <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft px-4 pb-3 font-kai text-caption text-ink-3">
+                          {work.script && <span>{work.script}</span>}
+                          {work.object_count > 0 && (
+                            <span className="tabular-nums">
+                              {t.survivingLabel} {work.surviving_object_count}/{work.object_count}
+                            </span>
+                          )}
+                          <Link
+                            to={`/works/${work.id}`}
+                            aria-label={`${title} · ${t.detailLabel}`}
+                            onClick={() => {
+                              // 先把当前项写回编年条目，后退时回到同一处。
+                              const hash = `#work-${encodeURIComponent(work.id)}`;
+                              navigate(`/chronology${location.search}${hash}`, {
+                                replace: true,
+                                state: { view },
+                              });
+                            }}
+                            className="text-accent no-underline hover:underline"
+                          >
+                            {t.detailLabel} →
+                          </Link>
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           </div>
@@ -719,7 +803,7 @@ export function CataloguePage() {
             <span>{t.chronology3DCaption}</span>
             <button
               type="button"
-              onClick={() => setView("list")}
+              onClick={() => changeView("list")}
               className="min-h-[44px] px-2 text-accent hover:text-accent-strong hover:underline"
             >
               {t.chronologyBackToList}

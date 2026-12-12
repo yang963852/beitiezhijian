@@ -352,6 +352,19 @@ describe("TimelineLabels raycast", () => {
     labels.dispose();
   });
 
+  it("reports the local angle of a work so the page can turn it to the front", () => {
+    const { labels } = makeLabels([
+      marker("a", { startYear: 700 }),
+      marker("b", { startYear: 750 }),
+    ]);
+    const placements = labels.getPlacements();
+    expect(labels.angleOf("a")).toBe(placements.find((entry) => entry.workId === "a")!.angle);
+    expect(labels.angleOf("b")).toBe(placements.find((entry) => entry.workId === "b")!.angle);
+    // 未上轴或不在窗口内的作品没有角度，不给它们编造位置。
+    expect(labels.angleOf("missing")).toBeNull();
+    labels.dispose();
+  });
+
   it("releases the atlas texture, geometry and meshes on dispose", () => {
     const { parent, labels } = makeLabels([marker("w1")]);
     expect(parent.children).toHaveLength(3); // cylinder + label + bar
