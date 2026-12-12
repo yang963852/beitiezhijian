@@ -171,6 +171,19 @@ export interface Strings {
   chronology3DOffAxis: (count: number) => string;
   chronology3DEntryFrom: (radius: number) => string;
   chronologySeeAllResults: string;
+  chronologySpaceLabel: string;
+  chronologySpaceScroll: string;
+  chronologySpaceCylinder: string;
+  chronologyScrollLabel: string;
+  chronologyScrollViewLabel: string;
+  chronologyScrollFront: string;
+  chronologyScrollOblique: string;
+  chronologyScrollHint: string;
+  chronologyScrollCaption: string;
+  chronologyScrollSpan: (years: number) => string;
+  chronologyScrollApproximate: string;
+  chronologyScrollOnAxis: string;
+  chronologyScrollMaxLayers: (count: number) => string;
 
   notesTitle: string;
   notesHint: string;
@@ -362,10 +375,10 @@ export const zhStrings: Strings = {
     "该朝代没有确定结束年，本页也没有可上轴的作品；可以先选一个时期，或继续看下面的列表。",
   chronology3DLoading: "正在展开年代…",
   chronology3DLabel: "三维编年圆柱：早年在底部，晚年在顶部",
-  chronology3DError: (message) => `展卷看年代未能加载：${message}`,
-  chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，已使用二维列表。",
-  chronology3DContextLost: "展卷画面中断，已回到二维列表；可手动重试。",
-  chronology3DLowFps: "展卷画面帧率不足，已回到二维列表；可手动重试。",
+  chronology3DError: (message) => `圆柱未能加载，已回到展卷：${message}`,
+  chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，圆柱不可用；展卷仍可阅读。",
+  chronology3DContextLost: "圆柱画面中断，已回到展卷；可手动重试。",
+  chronology3DLowFps: "圆柱画面帧率不足，已回到展卷；可手动重试。",
   chronology3DEarly: "早",
   chronology3DLate: "晚",
   chronology3DCaption: "早年在底部，晚年在顶部；拖动可旋转，也可随时切换到二维列表。",
@@ -375,6 +388,19 @@ export const zhStrings: Strings = {
   chronology3DOffAxis: (count) => `其中 ${count} 件年代待考，未上轴`,
   chronology3DEntryFrom: (radius) => `从此处展开，前后各 ${radius} 年`,
   chronologySeeAllResults: "查看全部结果",
+  chronologySpaceLabel: "对照空间",
+  chronologySpaceScroll: "展卷",
+  chronologySpaceCylinder: "圆柱",
+  chronologyScrollLabel: "展卷对照：年尺固定在下，纸层可横向拖动转动，题名始终正对读者",
+  chronologyScrollViewLabel: "展卷视角",
+  chronologyScrollFront: "正面看",
+  chronologyScrollOblique: "侧面看",
+  chronologyScrollHint: "横拖转动；点题名预览，再点一次进详情。",
+  chronologyScrollCaption: "同代对照\u3000/\u3000一层一件作品",
+  chronologyScrollSpan: (years) => `前后相距 ${years} 年`,
+  chronologyScrollApproximate: "约",
+  chronologyScrollOnAxis: "上轴",
+  chronologyScrollMaxLayers: (count) => `展卷最多摊开 ${count} 层，其余留在本目录；点目录即上轴对照。`,
 
   notesTitle: "笔记",
   notesHint: "按发布时间阅读作者文章。",

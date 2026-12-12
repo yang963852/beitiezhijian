@@ -32,6 +32,8 @@ import {
   windowAroundYear,
   workChronology,
 } from "../lib/chronology";
+import { ScrollTimeline } from "../features/chronology/ScrollTimeline";
+import { SCROLL_MAX_LAYERS } from "../features/chronology/scroll-projection";
 import { numericMarkers, type TimelineWindow } from "../features/chronology/timeline-data";
 import { supportsWebgl2 } from "../features/chronology/webgl-support";
 import { formatCompositionDate } from "../lib/dates";
@@ -196,13 +198,49 @@ function entryWindow(work: WorkSummary | null): TimelineWindow | null {
   return { startYear: around.start, endYear: around.end };
 }
 
+interface ReaderState {
+  view: "list" | "3d";
+  space: "scroll" | "cylinder";
+}
+
 /**
- * 返回原处（§06）：只有本页面在明确动作时写下的返回点才恢复展卷。
+ * 返回原处（§06）：只有本页面在明确动作时写下的返回点才恢复阅读方式与空间。
  * 分享链接与外部直达不带路由状态，因此仍从二维列表开始。
  */
-function restoredView(state: unknown): "list" | "3d" {
-  if (!state || typeof state !== "object") return "list";
-  return (state as { view?: unknown }).view === "3d" ? "3d" : "list";
+function restoredReader(state: unknown): ReaderState {
+  if (!state || typeof state !== "object") return { view: "list", space: "scroll" };
+  const value = state as { view?: unknown; space?: unknown };
+  return {
+    view: value.view === "3d" ? "3d" : "list",
+    space: value.space === "cylinder" ? "cylinder" : "scroll",
+  };
+}
+
+/** 展卷默认对照（§03）：当前项优先，再取年代最接近的两件；不足三层时全放。 */
+function defaultComparison(works: readonly WorkSummary[], preferredId: string | null): string[] {
+  if (works.length <= SCROLL_MAX_LAYERS) return works.map((work) => work.id);
+  const anchor = (preferredId ? works.find((work) => work.id === preferredId) : null) ?? works[0];
+  const anchorYear = workChronology(anchor).anchorYear ?? 0;
+  const nearest = works
+    .map((work, index) => ({
+      id: work.id,
+      index,
+      distance: Math.abs((workChronology(work).anchorYear ?? 0) - anchorYear),
+    }))
+    .filter((entry) => entry.id !== anchor.id)
+    .sort((left, right) => left.distance - right.distance || left.index - right.index)
+    .slice(0, SCROLL_MAX_LAYERS - 1);
+  return [anchor.id, ...nearest.map((entry) => entry.id)];
+}
+
+/** 对照层的显示顺序：早年在里层，同年按 ID 保证稳定。 */
+function layerOrder(works: readonly WorkSummary[]): WorkSummary[] {
+  return [...works].sort((left, right) => {
+    const leftYear = workChronology(left).anchorYear ?? 0;
+    const rightYear = workChronology(right).anchorYear ?? 0;
+    if (leftYear !== rightYear) return leftYear - rightYear;
+    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  });
 }
 
 export function CataloguePage() {
@@ -214,15 +252,18 @@ export function CataloguePage() {
   const { values, set } = useListParams<ChronologyParams>(CHRONOLOGY_PARAM_SPEC);
 
   // 视图是临时 UI 状态，不进 URL（T19 §2.3）；筛选/年份仍由 URL 决定。
-  // 从作品详情后退回来时恢复展卷，仍需先过 WebGL2 预检。
-  const [view, setView] = useState<"list" | "3d">(() =>
-    restoredView(location.state) === "3d" && supportsWebgl2() ? "3d" : "list"
+  // 从作品详情后退回来时恢复阅读方式与空间；圆柱仍需先过 WebGL2 预检。
+  const [view, setView] = useState<"list" | "3d">(() => restoredReader(location.state).view);
+  const [space, setSpace] = useState<"scroll" | "cylinder">(() =>
+    restoredReader(location.state).space === "cylinder" && supportsWebgl2() ? "cylinder" : "scroll"
   );
   const [timelineError, setTimelineError] = useState<string | null>(null);
   const [timelineAttempt, setTimelineAttempt] = useState(0);
   const [Timeline3DView, setTimeline3DView] = useState(createTimeline3DView);
-  // 当前项（§03）：目录与圆柱共用；只有明确点选才会改写。
+  // 当前项（§03）：目录与两种空间共用；只有明确点选才会改写。
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
+  // 展卷上轴对照的作品 ID（按加入顺序，最多三层）；null 表示尚未挑选。
+  const [comparedIds, setComparedIds] = useState<string[] | null>(null);
 
   const timelineFailureText =
     timelineError === null
@@ -317,18 +358,33 @@ export function CataloguePage() {
     return { timelineWindow: fallback, entryWindowUsed: fallback !== null };
   }, [year, focusMatch, entryCandidate, selectedDynasty]);
 
-  // 进入展卷前先做 WebGL2 预检：不通过时不加载 three（T56）。
-  const enter3D = () => {
-    setTimelineError(null);
-    if (!supportsWebgl2()) {
-      setTimelineError("webgl2");
-      setView("list");
-      return;
+  /**
+   * 明确切换对照空间（§07 两种空间用同一批作品对照）：
+   * 展卷不依赖 WebGL；圆柱先过预检，不通过时留在展卷并说明原因。
+   * 空间同样写回当前历史条目，返回时回到同一个空间。
+   */
+  function changeSpace(next: "scroll" | "cylinder") {
+    if (next === "cylinder") {
+      if (!supportsWebgl2()) {
+        setTimelineError("webgl2");
+        return;
+      }
+      // 新 lazy 类型：让一次失败后的重试重新调用 import()。
+      setTimeline3DView(() => createTimeline3DView());
+      setTimelineAttempt((attempt) => attempt + 1);
     }
-    // 新 lazy 类型：让一次失败后的重试重新调用 import()。
-    setTimeline3DView(() => createTimeline3DView());
-    setTimelineAttempt((attempt) => attempt + 1);
-    changeView("3d");
+    setTimelineError(null);
+    setSpace(next);
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: { view, space: next } }
+    );
+  }
+
+  /** 圆柱失败时退回展卷：同一批作品仍然可读，不需要回到二维列表。 */
+  const failCylinder = (error: Error) => {
+    setTimelineError(error.message || String(error));
+    setSpace("scroll");
   };
 
   /**
@@ -339,7 +395,7 @@ export function CataloguePage() {
     setView(next);
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
-      { replace: true, state: { view: next } }
+      { replace: true, state: { view: next, space } }
     );
   }
 
@@ -399,6 +455,29 @@ export function CataloguePage() {
     const row = currentWorkId ? directoryRows.current.get(currentWorkId) : null;
     row?.scrollIntoView?.({ block: "nearest" });
   }, [currentWorkId]);
+
+  // 展卷上轴的作品（§03「先选最多三条对照，其余留在同步目录」）：
+  // 明确挑选优先；挑中的作品离开窗口后回退到默认对照，不留空层。
+  const comparedWorks = useMemo(() => {
+    const byId = new Map(timelineWorks.map((work) => [work.id, work]));
+    if (comparedIds) {
+      const picked = comparedIds
+        .map((id) => byId.get(id))
+        .filter((work): work is WorkSummary => Boolean(work));
+      if (picked.length > 0) return layerOrder(picked);
+    }
+    return layerOrder(
+      defaultComparison(timelineWorks, currentWorkId)
+        .map((id) => byId.get(id))
+        .filter((work): work is WorkSummary => Boolean(work))
+    );
+  }, [comparedIds, timelineWorks, currentWorkId]);
+
+  const scrollMarkers = useMemo(
+    () => (timelineWindow ? numericMarkers(comparedWorks, timelineWindow) : []),
+    [comparedWorks, timelineWindow]
+  );
+  const comparedSet = useMemo(() => new Set(comparedWorks.map((work) => work.id)), [comparedWorks]);
 
   // T19 §6 / T56：三维窗口确定后预取前后相邻窗口的数据，仅写缓存。
   // 纹理/标签只属于当前窗口；迟到响应不会覆盖当前查询键。
@@ -497,13 +576,26 @@ export function CataloguePage() {
   // 从详情返回时可回到同一处并重新聚焦同一作品。
   function openWork(workId: string) {
     const hash = `#work-${encodeURIComponent(workId)}`;
-    navigate(`/chronology${location.search}${hash}`, { replace: true, state: { view } });
+    navigate(`/chronology${location.search}${hash}`, {
+      replace: true,
+      state: { view, space },
+    });
     navigate(`/works/${workId}`);
   }
 
-  /** 目录或圆柱的明确点选：只同步当前项，不离开展卷。 */
+  /** 目录或空间的明确点选：只同步当前项，不离开展卷。 */
   function selectWork(workId: string) {
     setSelectedWorkId(workId);
+    if (space !== "scroll") return;
+    // 展卷：点目录即上轴对照；满三层时替换最早加入的那一层。
+    setComparedIds((previous) => {
+      const current = previous ?? defaultComparison(timelineWorks, currentWorkId);
+      if (current.includes(workId)) return current;
+      const next = [...current];
+      if (next.length >= SCROLL_MAX_LAYERS) next.shift();
+      next.push(workId);
+      return next;
+    });
   }
 
   // 时间窗只是阅读片段：回到列表并去掉年份定位，就是全部筛选结果。
@@ -598,13 +690,7 @@ export function CataloguePage() {
               key={mode}
               type="button"
               aria-pressed={view === mode}
-              onClick={() => {
-                if (mode === "3d") {
-                  enter3D();
-                } else {
-                  changeView("list");
-                }
-              }}
+              onClick={() => changeView(mode)}
               className="font-zh text-note"
             >
               <svg
@@ -649,68 +735,92 @@ export function CataloguePage() {
         </div>
       )}
 
-      {timelineFailureText && <ErrorNotice message={timelineFailureText} onRetry={enter3D} />}
+      {timelineFailureText && (
+        <ErrorNotice message={timelineFailureText} onRetry={() => changeSpace("cylinder")} />
+      )}
 
       {view === "3d" && timelineWindow ? (
         <section aria-label={t.chronologyView3D} className="min-w-0">
-          {entryWindowUsed && (
-            <div
-              role="status"
-              className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
-            >
-              <span>{t.chronology3DEntryFrom(CHRONOLOGY_WINDOW_RADIUS)}</span>
-            </div>
-          )}
-          <div className="timeline-reader">
-            <div className="relative min-w-0 cursor-grab overflow-hidden bg-surface active:cursor-grabbing">
-              <Timeline3DBoundary
-                key={timelineAttempt}
-                fallback={
-                  <div className="p-4">
-                    <Loading label={t.chronology3DLoading} />
-                  </div>
-                }
-                onError={(error) => {
-                  setTimelineError(error.message || String(error));
-                  changeView("list");
-                }}
-              >
-                <Suspense
-                  fallback={
-                    <div className="p-4">
-                      <Loading label={t.chronology3DLoading} />
-                    </div>
-                  }
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div role="group" aria-label={t.chronologySpaceLabel} className="chronology-mode">
+              {(["scroll", "cylinder"] as const).map((entry) => (
+                <button
+                  key={entry}
+                  type="button"
+                  aria-pressed={space === entry}
+                  onClick={() => changeSpace(entry)}
+                  className="font-zh text-note"
                 >
-                  <Timeline3DView
-                    window={timelineWindow}
-                    dynasties={dynasties}
-                    works={timelineItems}
-                    locale={locale}
-                    theme={theme}
-                    label={t.chronology3DLabel}
-                    selectedWorkId={currentWorkId}
-                    onSelectWork={selectWork}
-                    onOpenWork={openWork}
-                    onFailure={(error) => {
-                      setTimelineError(error.message || String(error));
-                      changeView("list");
-                    }}
-                  />
-                </Suspense>
-              </Timeline3DBoundary>
-              <span
-                aria-hidden
-                className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
+                  {entry === "scroll" ? t.chronologySpaceScroll : t.chronologySpaceCylinder}
+                </button>
+              ))}
+            </div>
+            {entryWindowUsed && (
+              <p
+                role="status"
+                className="m-0 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
               >
-                {t.chronology3DLate} ↑
-              </span>
-              <span
-                aria-hidden
-                className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
-              >
-                {t.chronology3DEarly} ↓
-              </span>
+                {t.chronology3DEntryFrom(CHRONOLOGY_WINDOW_RADIUS)}
+              </p>
+            )}
+          </div>
+          <div className="timeline-reader">
+            <div className="relative min-w-0 overflow-hidden bg-surface">
+              {space === "scroll" ? (
+                <ScrollTimeline
+                  window={timelineWindow}
+                  markers={scrollMarkers}
+                  label={t.chronologyScrollLabel}
+                  selectedWorkId={currentWorkId}
+                  onSelectWork={selectWork}
+                  onOpenWork={openWork}
+                />
+              ) : (
+                <div className="relative h-full w-full cursor-grab active:cursor-grabbing">
+                  <Timeline3DBoundary
+                    key={timelineAttempt}
+                    fallback={
+                      <div className="p-4">
+                        <Loading label={t.chronology3DLoading} />
+                      </div>
+                    }
+                    onError={failCylinder}
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="p-4">
+                          <Loading label={t.chronology3DLoading} />
+                        </div>
+                      }
+                    >
+                      <Timeline3DView
+                        window={timelineWindow}
+                        dynasties={dynasties}
+                        works={timelineItems}
+                        locale={locale}
+                        theme={theme}
+                        label={t.chronology3DLabel}
+                        selectedWorkId={currentWorkId}
+                        onSelectWork={selectWork}
+                        onOpenWork={openWork}
+                        onFailure={failCylinder}
+                      />
+                    </Suspense>
+                  </Timeline3DBoundary>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
+                  >
+                    {t.chronology3DLate} ↑
+                  </span>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
+                  >
+                    {t.chronology3DEarly} ↓
+                  </span>
+                </div>
+              )}
             </div>
             <div className="timeline-directory">
               <div className="sticky top-0 bg-surface-sunken px-4 py-3">
@@ -733,6 +843,11 @@ export function CataloguePage() {
                     {t.chronologySeeAllResults}
                   </button>
                 </div>
+                {space === "scroll" && (
+                  <p className="m-0 font-kai text-caption text-ink-3">
+                    {t.chronologyScrollMaxLayers(SCROLL_MAX_LAYERS)}
+                  </p>
+                )}
               </div>
               {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
               {timelineQuery.isError && (
@@ -748,6 +863,7 @@ export function CataloguePage() {
                 {timelineWorks.map((work) => {
                   const isCurrent = work.id === currentWorkId;
                   const title = (locale === "en" && work.title_en) || work.title_zh;
+                  const onScroll = space === "scroll" && comparedSet.has(work.id);
                   return (
                     <li
                       key={work.id}
@@ -762,7 +878,14 @@ export function CataloguePage() {
                         onClick={() => selectWork(work.id)}
                         className="flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft px-4 py-3 text-left wrap-anywhere hover:bg-surface-hover hover:text-accent focus-visible:-outline-offset-2"
                       >
-                        <span className="font-zh font-semibold">{title}</span>
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="font-zh font-semibold">{title}</span>
+                          {onScroll && (
+                            <span className="font-kai text-caption text-accent">
+                              {t.chronologyScrollOnAxis}
+                            </span>
+                          )}
+                        </span>
                         <span className="font-kai text-note text-ink-3">
                           {formatCompositionDate(work.composition_date, locale, work.chronology)}
                         </span>
@@ -784,7 +907,7 @@ export function CataloguePage() {
                               const hash = `#work-${encodeURIComponent(work.id)}`;
                               navigate(`/chronology${location.search}${hash}`, {
                                 replace: true,
-                                state: { view },
+                                state: { view, space },
                               });
                             }}
                             className="text-accent no-underline hover:underline"
@@ -800,7 +923,8 @@ export function CataloguePage() {
             </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-note text-ink-3">
-            <span>{t.chronology3DCaption}</span>
+            {/* 展卷的说明已经画在画布下沿，不再在页面上重复一遍。 */}
+            {space === "cylinder" && <span>{t.chronology3DCaption}</span>}
             <button
               type="button"
               onClick={() => changeView("list")}
