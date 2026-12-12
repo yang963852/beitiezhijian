@@ -8,7 +8,6 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useQuery,
-  type QueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import {
@@ -93,27 +92,13 @@ export const queryKeys = {
   note: (id: string) => ["note", id] as const, // 公开笔记详情
 };
 
-/**
- * 预取作品窗口（T19 §6 / T56）：只写 Query 缓存，不产生 UI 状态。
- * 参数必须与 useWorks 完全一致，命中同一 query key 时由缓存复用。
- */
-export function prefetchWorks(
-  queryClient: QueryClient,
-  params: Record<string, string | number>
-): Promise<void> {
-  return queryClient.prefetchQuery({
-    queryKey: queryKeys.works(params),
-    queryFn: async () => normalizeWorkList(await api.works(params), params),
-  });
-}
-
 /** 朝代表 hook */
 export function useDynasties(): UseQueryResult<Awaited<ReturnType<typeof api.dynasties>>> {
   return useQuery({ queryKey: queryKeys.dynasties, queryFn: api.dynasties });
 }
 
 /** 编年沿用服务端稳定顺序，批次只用于传输，不进入阅读链接。 */
-export function useChronologyWorks(filters: Record<string, string | number>, retain: boolean) {
+export function useChronologyWorks(filters: Record<string, string | number>) {
   return useInfiniteQuery({
     queryKey: ["chronology", filters],
     initialPageParam: 1,
@@ -125,16 +110,15 @@ export function useChronologyWorks(filters: Record<string, string | number>, ret
       last.paged && last.items.length && last.page * last.limit < last.total
         ? last.page + 1
         : undefined,
-    placeholderData: retain ? keepPreviousData : undefined,
   });
 }
 
 /**
  * 作品列表 hook：params 包含 dynasty / category / person / place / q /
  * date_kind / year_start / year_end / page / limit。
- * options.enabled=false 时不发请求（三维窗口未确定时使用）。
+ * options.enabled=false 时不发请求。
  * options.keepPreviousData 让换筛选参数时保留上一批结果，
- * 使依赖该结果的派生状态（如圆柱片段）在请求途中不消失。
+ * 使依赖该结果的派生状态（如时间窗口）在请求途中不消失。
  */
 export function useWorks(
   params: Record<string, string | number> = {},

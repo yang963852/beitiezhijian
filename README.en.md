@@ -20,7 +20,7 @@ To determine whether the project runs, read only "Quick Start", "Verification", 
 The first release is organized around four main sections:
 
 - **Steles** lets readers browse places and their objects or search for works. Only the nearby button requests location. The list still works without location permission or a map key.
-- **Chronology** lets you scroll continuously from the pre-Qin period to the present. Swipe or drag the dynasty bar and select a period to jump to it. The list groups works by dynasty, retains original dates and lists uncertain dates separately. Select **3D cylinder** to rotate the timeline and explore works alongside the directory. Switch between a decade, half a century or a dynasty where dates permit.
+- **Chronology** lets you scroll continuously from the pre-Qin period to the present. Swipe or drag the dynasty bar and select a period to jump to it. The list groups works by dynasty, retains original dates and lists uncertain dates separately. Drag the **Dynasty tree** to rotate it. Select a branch to explore its horizontal timeline, then open a work by title or date. Returning restores your position. Undated works sit beyond the dated axis.
 - **Calligraphers** lists people by era. A link back to the person stays above the title when you follow their attributed works to physical objects.
 - **Notes**: read the author's public articles with bilingual Markdown, title search, publication dates, and explicit missing-translation notices.
 - **Works and details**: a separate work-search entry; works, objects, places, and people link to each other while preserving dates, sources, attributions, and collection evidence.
@@ -140,7 +140,7 @@ docs/               # designs, contributor docs, and deployment runbook
 ## Map and 3D Fallbacks
 
 - No Tianditu key, script failure, timeout, or SDK error: the place list and retry notice remain; stele browsing is not blocked.
-- Only the cylinder loads Three.js. If WebGL 2 is unavailable, the context is lost or the frame rate drops too low, the 2D list reappears. You can retry the cylinder manually.
+- Only the dynasty tree loads Three.js. If WebGL 2 is unavailable, the context is lost or the frame rate drops too low, the 2D list reappears. You can retry the dynasty tree manually.
 - The 2D list is always the complete reading path; 3D is an enhancement.
 
 ## Known Limitations and Unverified Items

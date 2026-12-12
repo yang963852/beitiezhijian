@@ -8,7 +8,13 @@
  * - 无惯性/缩放/倾斜（T19 非目标）。
  */
 
-import { normalizeAngle } from "./label-layout";
+export function normalizeAngle(angle: number): number {
+  const twoPi = Math.PI * 2;
+  let value = angle % twoPi;
+  if (value >= Math.PI) value -= twoPi;
+  if (value < -Math.PI) value += twoPi;
+  return value;
+}
 
 export type GesturePhase = "idle" | "pending" | "dragging" | "ignored";
 

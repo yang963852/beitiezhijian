@@ -1,0 +1,190 @@
+.tree-stage {
+  position: relative;
+  max-width: 1060px;
+  margin: auto;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+  overflow: hidden;
+}
+.tree-stage:active,
+.tree-pan:active {
+  cursor: grabbing;
+}
+.tree-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tree-stage button {
+  position: absolute;
+  transform: translateY(-50%);
+  display: grid;
+  min-height: 44px;
+  padding: 0 12px;
+  align-content: center;
+  text-align: left;
+  cursor: pointer;
+  font-size: 1.17rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition: opacity 0.16s;
+}
+.tree-stage button[data-side="left"] {
+  transform: translate(-100%, -50%);
+  text-align: right;
+}
+.tree-stage button::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  width: var(--reach);
+  height: 100%;
+  top: 0;
+}
+.tree-stage button[data-side="left"]::before {
+  left: 100%;
+  right: auto;
+}
+.tree-stage button > span,
+.tree-stage button small,
+.twig-link span,
+.twig-link small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tree-stage button > span,
+.tree-stage button small {
+  max-width: 146px;
+}
+.tree-stage button small,
+.tree-closeup small {
+  font-size: 0.88rem;
+  color: var(--color-ink-3);
+  font-weight: 400;
+}
+.tree-stage button:hover,
+.tree-stage button:focus-visible,
+.tree-closeup button:hover,
+.twig-link:hover,
+.twig-link:focus-visible {
+  color: var(--color-accent);
+}
+.tree-stage.approaching {
+  pointer-events: none;
+}
+.tree-stage.approaching button {
+  opacity: 0;
+}
+.tree-hint,
+.tree-closeup footer {
+  color: var(--color-ink-3);
+  text-align: center;
+  margin: 0.7rem 0;
+}
+.tree-closeup {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+.tree-closeup header,
+.tree-closeup footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.tree-closeup header {
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.5rem 0;
+}
+.tree-closeup h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 600;
+}
+.tree-closeup button {
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+}
+.tree-closeup footer button {
+  font-size: 1.5rem;
+}
+.tree-closeup footer span {
+  flex: 1;
+  font-size: 0.95rem;
+}
+.tree-pan {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+  user-select: none;
+  scrollbar-color: var(--color-ink-4) var(--color-line-soft);
+  scrollbar-width: thin;
+}
+.branch-paper {
+  position: relative;
+  margin: auto;
+  color: var(--color-ink);
+}
+.branch-paper svg {
+  display: block;
+  font-size: 14px;
+}
+.twig-link {
+  position: absolute;
+  transform: translateX(-50%);
+  text-align: center;
+  width: 182px;
+  line-height: 1.45;
+  text-decoration: none;
+  font-size: 1.08rem;
+  padding: 6px 2px;
+}
+.twig-link span,
+.twig-link small {
+  white-space: nowrap;
+}
+.twig-link:hover span,
+.twig-link:focus-visible span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tree-stage .tree-count {
+  display: inline;
+}
+@media (max-width: 559px) {
+  .tree-stage .tree-count {
+    display: none;
+  }
+  .tree-stage button {
+    padding: 0 5px;
+    font-size: 1rem;
+  }
+  .tree-stage button > span,
+  .tree-stage button small {
+    max-width: min(112px, 34vw);
+  }
+  .tree-stage button small {
+    font-size: 0.78rem;
+  }
+  .tree-closeup h2 {
+    font-size: 1.13rem;
+  }
+  .tree-closeup header {
+    font-size: 0.86rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tree-closeup .branch-paper {
+    animation: branch-in 0.32s ease-out;
+  }
+  @keyframes branch-in {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+  }
+}
