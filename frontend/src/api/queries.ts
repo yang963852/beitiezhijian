@@ -134,7 +134,7 @@ export function useChronologyWorks(filters: Record<string, string | number>, ret
  * date_kind / year_start / year_end / page / limit。
  * options.enabled=false 时不发请求（三维窗口未确定时使用）。
  * options.keepPreviousData 让换筛选参数时保留上一批结果，
- * 使依赖该结果的派生状态（如展卷片段）在请求途中不消失。
+ * 使依赖该结果的派生状态（如圆柱片段）在请求途中不消失。
  */
 export function useWorks(
   params: Record<string, string | number> = {},

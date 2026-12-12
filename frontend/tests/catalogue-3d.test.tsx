@@ -1,5 +1,5 @@
 /**
- * 编年展卷入口：懒加载边界、窗口来源、无窗口/开放朝代的回退，以及展卷与圆柱两个空间。
+ * 编年圆柱入口、时间范围、目录同步与二维列表回退。
  * Timeline3D 被替换为 stub；真实场景在 timeline-scene.test.ts 验证。
  */
 
@@ -133,15 +133,8 @@ function param(name: string): string | null {
   return new URLSearchParams(index === -1 ? "" : text.slice(index + 1)).get(name);
 }
 
-/** 目录与展卷上轴的题名同字：目录内的查询要限定在目录里。 */
 function directory(container: HTMLElement) {
   return within(container.querySelector(".timeline-directory") as HTMLElement);
-}
-
-function onScroll(container: HTMLElement): (string | null)[] {
-  return [...container.querySelectorAll<SVGGElement>(".scroll-marker")].map((mark) =>
-    mark.getAttribute("data-work-id")
-  );
 }
 
 function renderPage(initialEntries: string[]) {
@@ -179,20 +172,14 @@ afterEach(() => {
 });
 
 describe("CataloguePage 3D entry", () => {
-  it("unrolls without loading the 3D module, and loads the cylinder only when asked", async () => {
+  it("loads the cylinder directly and only when requested", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology?year=779"]);
 
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
     expect(timelineImportState.count).toBe(0);
 
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-
-    // 展卷是纯 SVG，不依赖 WebGL，也不加载 three。
-    expect(await screen.findByTestId("scroll-timeline")).toBeInTheDocument();
-    expect(timelineImportState.count).toBe(0);
-
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
 
     const stub = await screen.findByTestId("timeline-stub");
     expect(stub).toHaveAttribute("data-window", "754-804");
@@ -208,12 +195,10 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
 
-    expect(await screen.findByTestId("scroll-timeline")).toBeInTheDocument();
-    expect(screen.getByText("从此处展开，前后各 25 年")).toBeInTheDocument();
+    expect(await screen.findByText("从此处展开，前后各 25 年")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
     expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "607-657");
   });
 
@@ -223,12 +208,11 @@ describe("CataloguePage 3D entry", () => {
 
     await screen.findByText("九成宫醴泉铭");
     const before = timelineImportState.count;
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
 
     expect(screen.getByText(/当前列表没有可上轴的作品/)).toBeInTheDocument();
     expect(screen.getByText("九成宫醴泉铭")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "开放" })).not.toBeInTheDocument();
-    expect(screen.queryByTestId("scroll-timeline")).not.toBeInTheDocument();
     expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
     expect(timelineImportState.count).toBe(before);
 
@@ -236,13 +220,13 @@ describe("CataloguePage 3D entry", () => {
     expect(param("dynasty")).toBe("tang");
   });
 
-  it("keeps the reader in the unrolled view when a directory row is chosen", async () => {
+  it("keeps the reader in the cylinder when a directory row is chosen", async () => {
     vi.stubGlobal("fetch", mockApi());
     const { container } = renderPage(["/chronology"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await screen.findByTestId("scroll-timeline");
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
+    await screen.findByTestId("timeline-stub");
 
     // 单击目录只同步当前项，不跳转（§03：单击预览，再点题名进详情）。
     const row = directory(container).getByRole("button", { name: /九成宫醴泉铭/ });
@@ -261,8 +245,7 @@ describe("CataloguePage 3D entry", () => {
     const { container } = renderPage(["/chronology"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
     await screen.findByTestId("timeline-stub");
 
     await userEvent.click(screen.getByTestId("timeline-select"));
@@ -275,49 +258,24 @@ describe("CataloguePage 3D entry", () => {
     ).toHaveAttribute("aria-current", "true");
   });
 
-  it("unrolls at most three works and swaps in a row picked from the directory", async () => {
-    const works = [632, 634, 636, 640].map((year, index) => ({
-      ...work,
-      id: `w${index + 1}`,
-      title_zh: `作品${index + 1}`,
-      chronology: { kind: "certain", start_year: year, end_year: year },
-    }));
-    vi.stubGlobal("fetch", mockApi(works));
-    const { container } = renderPage(["/chronology"]);
-
-    await screen.findByText("作品1");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await screen.findByTestId("scroll-timeline");
-
-    // 默认对照：最早的一件，加年代最接近的两件（§03「先选最多三条对照」）。
-    expect(onScroll(container)).toEqual(["w1", "w2", "w3"]);
-
-    await userEvent.click(directory(container).getByRole("button", { name: /作品4/ }));
-
-    // 满三层时换下最早加入的那一层；其余仍留在目录里。
-    expect(onScroll(container)).toEqual(["w2", "w3", "w4"]);
-    expect(directory(container).getByRole("button", { name: /作品4.*上轴/ })).toBeInTheDocument();
-    expect(directory(container).getByRole("button", { name: /^作品1/ })).toBeInTheDocument();
-  });
-
-  it("returns to the unrolled view with the same current item after opening a work", async () => {
+  it("returns to the cylinder with the same current item after opening a work", async () => {
     vi.stubGlobal("fetch", mockApi());
     const { container } = renderPage(["/chronology"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await screen.findByTestId("scroll-timeline");
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
+    await screen.findByTestId("timeline-stub");
     await userEvent.click(directory(container).getByRole("button", { name: /九成宫醴泉铭/ }));
     await userEvent.click(screen.getByRole("link", { name: /九成宫醴泉铭 · 详情/ }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/works/w1"));
 
     await userEvent.click(screen.getByRole("button", { name: "back" }));
 
-    // 回到展卷本身，而不是从头回到列表（§06 随时能回到刚才读到的地方）。
+    // 回到圆柱视图，而不是从头回到列表（§06 随时能回到刚才读到的地方）。
     await waitFor(() =>
       expect(screen.getByTestId("location").textContent).toBe("/chronology#work-w1")
     );
-    expect(await screen.findByTestId("scroll-timeline")).toBeInTheDocument();
+    expect(await screen.findByTestId("timeline-stub")).toBeInTheDocument();
     expect(
       directory(container)
         .getByRole("button", { name: /九成宫醴泉铭/ })
@@ -330,19 +288,17 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?dynasty=tang"]);
 
     await screen.findByRole("option", { name: "唐" });
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
 
     expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "618-907");
   });
 
-  it("shares the scale across views and restores it on Back without changing the query", async () => {
+  it("restores the cylinder scale on Back without changing the query", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology?dynasty=tang"]);
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
     await userEvent.click(screen.getByRole("button", { name: "十年" }));
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
     expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "627-637");
     await userEvent.click(screen.getByTestId("timeline-open"));
     await screen.findByText("作品详情");
@@ -355,11 +311,11 @@ describe("CataloguePage 3D entry", () => {
     expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "618-907");
   });
 
-  it("keeps the ruler when a year has no works and does not guess a dynasty", async () => {
+  it("keeps the cylinder window when a year has no works and does not guess a dynasty", async () => {
     vi.stubGlobal("fetch", mockApi([]));
     renderPage(["/chronology?year=650"]);
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    expect(await screen.findByText("这一段暂无可对照的作品")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
+    expect(await screen.findByText(/该窗口没有可上轴的作品/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "本朝" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "十年" }));
     expect(await screen.findByText("645–655")).toBeInTheDocument();
@@ -374,8 +330,8 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?year=779"]);
 
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await screen.findByTestId("scroll-timeline");
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
+    await screen.findByTestId("timeline-stub");
     await userEvent.click(screen.getByRole("button", { name: "二维列表" }));
 
     await waitFor(() => {
@@ -387,21 +343,17 @@ describe("CataloguePage 3D entry", () => {
     });
   });
 
-  it("keeps the unrolled view and does not import the cylinder when WebGL2 is unavailable", async () => {
+  it("keeps the list and does not import the cylinder when WebGL2 is unavailable", async () => {
     webglState.supported = false;
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology?year=779"]);
 
     await screen.findByText("九成宫醴泉铭");
     const before = timelineImportState.count;
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-
-    expect(await screen.findByTestId("scroll-timeline")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
 
     expect(await screen.findByText(/浏览器不支持 WebGL 2/)).toBeInTheDocument();
-    expect(screen.getByTestId("scroll-timeline")).toBeInTheDocument();
+    expect(screen.getByText("九成宫醴泉铭")).toBeInTheDocument();
     expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
     expect(timelineImportState.count).toBe(before);
   });
@@ -412,8 +364,8 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?year=779"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await screen.findByTestId("scroll-timeline");
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
+    await screen.findByTestId("timeline-stub");
 
     await waitFor(() => {
       const urls = fetchMock.mock.calls.map((call) => String(call[0]));
@@ -426,7 +378,7 @@ describe("CataloguePage 3D entry", () => {
     });
   });
 
-  it("falls back to the unrolled view when the cylinder degrades on low frame rate", async () => {
+  it("falls back to the list when the cylinder degrades on low frame rate", async () => {
     const atYear = {
       ...work,
       chronology: { kind: "certain", start_year: 779, end_year: 779 },
@@ -435,14 +387,19 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?year=779"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
     await screen.findByTestId("timeline-stub");
     await userEvent.click(screen.getByTestId("timeline-fail"));
 
     expect(await screen.findByText(/圆柱画面帧率不足/)).toBeInTheDocument();
-    // 同一批作品仍在展卷上，不需要退回二维列表。
-    expect(await screen.findByTestId("scroll-timeline")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "二维列表" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByText("九成宫醴泉铭")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "重新加载" }));
+    expect(await screen.findByTestId("timeline-stub")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(param("year")).toBe("779");
   });
 
@@ -459,8 +416,7 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?year=779"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
     await screen.findByTestId("timeline-stub");
     await userEvent.click(screen.getByTestId("timeline-open"));
 
@@ -471,7 +427,7 @@ describe("CataloguePage 3D entry", () => {
       expect(screen.getByTestId("location").textContent).toBe("/chronology?year=779#work-w1")
     );
 
-    // 后退回到圆柱：空间也写回了返回点。
+    // 后退回到圆柱：阅读方式也写回了返回点。
     expect(await screen.findByTestId("timeline-stub")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "二维列表" }));
@@ -490,10 +446,9 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?dynasty=open"]);
 
     const before = timelineImportState.count;
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
 
     expect(screen.getByText(/该朝代没有确定结束年/)).toBeInTheDocument();
-    expect(screen.queryByTestId("scroll-timeline")).not.toBeInTheDocument();
     expect(screen.queryByTestId("timeline-stub")).not.toBeInTheDocument();
     expect(timelineImportState.count).toBe(before);
   });
@@ -503,8 +458,8 @@ describe("CataloguePage 3D entry", () => {
     renderPage(["/chronology?year=779"]);
 
     await screen.findByText("九成宫醴泉铭");
-    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
-    await screen.findByTestId("scroll-timeline");
+    await userEvent.click(screen.getByRole("button", { name: "三维圆柱" }));
+    await screen.findByTestId("timeline-stub");
 
     expect(await screen.findByText(/筛选结果 1 件\s当前时间窗 1 件/)).toBeInTheDocument();
 

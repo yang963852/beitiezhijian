@@ -39,7 +39,7 @@ export interface Timeline3DProps {
   onFailure?: (error: Error) => void;
   /** 当前项（§03）：场景把它转到正面，目录据此同步。 */
   selectedWorkId?: string | null;
-  /** 点选一件作品：只做当前项同步，不离开展卷。 */
+  /** 点选一件作品：只做当前项同步，不离开圆柱。 */
   onSelectWork?: (workId: string) => void;
   /** 再点一次当前项才进入详情（§03：单击预览，再点题名进详情）。 */
   onOpenWork?: (workId: string) => void;

@@ -151,22 +151,21 @@ export const enStrings: Strings = {
   chronologyYearMissing: (year) => `No work found for ${year}. Try showing all years.`,
   chronologyViewModeLabel: "Reading mode",
   chronologyView2D: "List view",
-  chronologyView3D: "Unroll the years",
+  chronologyView3D: "3D cylinder",
   chronologyBackToList: "Back to list",
   chronology3DNoWindow:
     "No work on this page can be placed on the axis; pick a period or keep reading the list below.",
   chronology3DOpenEnded:
     "This dynasty has no fixed end year and no work on this page can be placed on the axis; pick a period or keep reading the list below.",
-  chronology3DLoading: "Unrolling the years…",
+  chronology3DLoading: "Loading the cylinder…",
   chronology3DLabel: "3D chronology cylinder: early years at the bottom, later at the top",
-  chronology3DError: (message) =>
-    `The cylinder failed to load; the unrolled view is shown: ${message}`,
+  chronology3DError: (message) => `The cylinder failed to load; the 2D list is shown: ${message}`,
   chronology3DWebglUnavailable:
-    "WebGL 2 is unavailable, so the cylinder cannot be shown; the unrolled view stays readable.",
+    "WebGL 2 is unavailable, so the cylinder cannot be shown; the 2D list stays readable.",
   chronology3DContextLost:
-    "The cylinder was interrupted; the unrolled view is shown and the cylinder can be retried manually.",
+    "The cylinder was interrupted; the 2D list is shown and the cylinder can be retried manually.",
   chronology3DLowFps:
-    "The cylinder's frame rate is too low; the unrolled view is shown and the cylinder can be retried manually.",
+    "The cylinder's frame rate is too low; the 2D list is shown and the cylinder can be retried manually.",
   chronology3DEarly: "Early",
   chronology3DLate: "Late",
   chronology3DCaption:
@@ -176,31 +175,14 @@ export const enStrings: Strings = {
   chronology3DScope: (filtered, windowed) =>
     `${filtered} in the filter · ${windowed} in this time window`,
   chronology3DOffAxis: (count) => `${count} of them have uncertain dates and stay off the axis`,
-  chronology3DEntryFrom: (radius) => `Unrolled from here, ${radius} years on each side`,
+  chronology3DEntryFrom: (radius) => `Centered here, ${radius} years on each side`,
   chronologySeeAllResults: "See all results",
-  chronologySpaceLabel: "Comparison space",
-  chronologySpaceScroll: "Unrolled",
-  chronologySpaceCylinder: "Cylinder",
-  chronologyScrollEmpty: "No works to compare in this period",
   chronologyZoom: "Time scale",
   chronologyDecade: "10 years",
   chronologyHalfCentury: "50 years",
   chronologyFullDynasty: "Dynasty",
   chronologyTruncated: (count) =>
     `Showing the first ${count} works. Narrow the period or see all results.`,
-  chronologyScrollLabel:
-    "Unrolled comparison: the year ruler stays fixed below, drag sideways to turn the papers, titles always face the reader",
-  chronologyScrollViewLabel: "Unrolled view",
-  chronologyScrollFront: "Front view",
-  chronologyScrollOblique: "Side view",
-  chronologyScrollHint:
-    "Drag sideways to turn; click a title to preview, click again for the detail page.",
-  chronologyScrollCaption: "Same-era comparison / one work per layer",
-  chronologyScrollSpan: (years) => `${years} years apart`,
-  chronologyScrollApproximate: "c.",
-  chronologyScrollOnAxis: "On the scroll",
-  chronologyScrollMaxLayers: (count) =>
-    `At most ${count} layers are unrolled; the rest stay in this list. Pick a row to unroll it.`,
 
   notesTitle: "Notes",
   notesHint: "Read the author's articles by publication date.",
