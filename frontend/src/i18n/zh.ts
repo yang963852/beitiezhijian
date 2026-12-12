@@ -146,50 +146,28 @@ export interface Strings {
   chronologySearch: string;
   chronologyIndex: string;
   chronologyFilterYear: (year: number) => string;
-  chronologyPageCount: (count: number) => string;
+  chronologyGroupCount: (count: number) => string;
   chronologyViewYear: (year: number) => string;
   chronologyViewApproximateYear: (year: number) => string;
   chronologyViewDynasty: string;
-  chronologyYearNotOnPage: (year: number) => string;
+  chronologyYearMissing: (year: number) => string;
   chronologyViewModeLabel: string;
   chronologyView2D: string;
   chronologyView3D: string;
-  chronologyBackToList: string;
-  chronology3DNoWindow: string;
-  chronology3DOpenEnded: string;
   chronology3DLoading: string;
   chronology3DLabel: string;
   chronology3DError: (message: string) => string;
   chronology3DWebglUnavailable: string;
   chronology3DContextLost: string;
   chronology3DLowFps: string;
-  chronology3DEarly: string;
-  chronology3DLate: string;
-  chronology3DCaption: string;
-  chronology3DNoNumeric: string;
-  chronology3DScope: (filtered: number, windowed: number) => string;
-  chronology3DOffAxis: (count: number) => string;
-  chronology3DEntryFrom: (radius: number) => string;
-  chronologySeeAllResults: string;
-  chronologySpaceLabel: string;
-  chronologySpaceScroll: string;
-  chronologySpaceCylinder: string;
-  chronologyScrollLabel: string;
-  chronologyScrollEmpty: string;
-  chronologyZoom: string;
-  chronologyDecade: string;
-  chronologyHalfCentury: string;
-  chronologyFullDynasty: string;
-  chronologyTruncated: (count: number) => string;
-  chronologyScrollViewLabel: string;
-  chronologyScrollFront: string;
-  chronologyScrollOblique: string;
-  chronologyScrollHint: string;
-  chronologyScrollCaption: string;
-  chronologyScrollSpan: (years: number) => string;
-  chronologyScrollApproximate: string;
-  chronologyScrollOnAxis: string;
-  chronologyScrollMaxLayers: (count: number) => string;
+  chronologyTreeHint: string;
+  chronologyBranchHint: string;
+  chronologyBackToTree: string;
+  chronologyPresent: string;
+  chronologyEarlier: string;
+  chronologyLater: string;
+  chronologyUndated: string;
+  chronologyEmptyBranch: string;
 
   notesTitle: string;
   notesHint: string;
@@ -365,55 +343,30 @@ export const zhStrings: Strings = {
   chronologyPendingLabel: "年代待考 / 仅朝代",
   chronologyTotal: (total) => `共 ${total} 件`,
   chronologySearch: "搜索编年",
-  chronologyIndex: "本页朝代",
+  chronologyIndex: "朝代导航",
   chronologyFilterYear: (year) => `年份：${year}`,
-  chronologyPageCount: (count) => `本页 ${count} 件`,
+  chronologyGroupCount: (count) => `${count} 件`,
   chronologyViewYear: (year) => `在编年中定位 ${year} 年`,
   chronologyViewApproximateYear: (year) => `在编年中查看约 ${year} 年`,
   chronologyViewDynasty: "在编年中查看该朝代",
-  chronologyYearNotOnPage: (year) => `当前页未找到 ${year} 年的作品，可翻页或查看全部年代。`,
+  chronologyYearMissing: (year) => `未找到 ${year} 年的作品，可查看全部年代。`,
   chronologyViewModeLabel: "阅读方式",
   chronologyView2D: "二维列表",
-  chronologyView3D: "展卷看年代",
-  chronologyBackToList: "返回二维列表",
-  chronology3DNoWindow: "当前列表没有可上轴的作品；可以先选一个时期，或继续看下面的列表。",
-  chronology3DOpenEnded:
-    "该朝代没有确定结束年，本页也没有可上轴的作品；可以先选一个时期，或继续看下面的列表。",
-  chronology3DLoading: "正在展开年代…",
-  chronology3DLabel: "三维编年圆柱：早年在底部，晚年在顶部",
-  chronology3DError: (message) => `圆柱未能加载，已回到展卷：${message}`,
-  chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，圆柱不可用；展卷仍可阅读。",
-  chronology3DContextLost: "圆柱画面中断，已回到展卷；可手动重试。",
-  chronology3DLowFps: "圆柱画面帧率不足，已回到展卷；可手动重试。",
-  chronology3DEarly: "早",
-  chronology3DLate: "晚",
-  chronology3DCaption: "早年在底部，晚年在顶部；拖动可旋转，也可随时切换到二维列表。",
-  chronology3DNoNumeric: "该窗口没有可上轴的作品；年代待考作品见二维列表。",
-  chronology3DScope: (filtered, windowed) =>
-    `筛选结果 ${filtered} 件\u3000当前时间窗 ${windowed} 件`,
-  chronology3DOffAxis: (count) => `其中 ${count} 件年代待考，未上轴`,
-  chronology3DEntryFrom: (radius) => `从此处展开，前后各 ${radius} 年`,
-  chronologySeeAllResults: "查看全部结果",
-  chronologySpaceLabel: "对照空间",
-  chronologySpaceScroll: "展卷",
-  chronologySpaceCylinder: "圆柱",
-  chronologyScrollLabel: "展卷对照：年尺固定在下，纸层可横向拖动转动，题名始终正对读者",
-  chronologyScrollEmpty: "这一段暂无可对照的作品",
-  chronologyZoom: "时间尺度",
-  chronologyDecade: "十年",
-  chronologyHalfCentury: "五十年",
-  chronologyFullDynasty: "本朝",
-  chronologyTruncated: (count) => `仅展示前 ${count} 件，可缩小时间范围或查看全部结果。`,
-  chronologyScrollViewLabel: "展卷视角",
-  chronologyScrollFront: "正面看",
-  chronologyScrollOblique: "侧面看",
-  chronologyScrollHint: "横拖转动；点题名预览，再点一次进详情。",
-  chronologyScrollCaption: "同代对照\u3000/\u3000一层一件作品",
-  chronologyScrollSpan: (years) => `前后相距 ${years} 年`,
-  chronologyScrollApproximate: "约",
-  chronologyScrollOnAxis: "上轴",
-  chronologyScrollMaxLayers: (count) =>
-    `展卷最多摊开 ${count} 层，其余留在本目录；点目录即上轴对照。`,
+  chronologyView3D: "朝代树",
+  chronology3DLoading: "正在加载朝代树…",
+  chronology3DLabel: "朝代树：早年在底部，晚年在顶部",
+  chronology3DError: (message) => `朝代树未能加载，已回到二维列表：${message}`,
+  chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，朝代树不可用；二维列表仍可阅读。",
+  chronology3DContextLost: "朝代树画面中断，已回到二维列表；可手动重试。",
+  chronology3DLowFps: "朝代树画面帧率不足，已回到二维列表；可手动重试。",
+  chronologyTreeHint: "横拖旋转，点选朝代枝干近看作品。",
+  chronologyBranchHint: "左右滑动年轴，点题名或纪年查看作品。",
+  chronologyBackToTree: "返回全树",
+  chronologyPresent: "今",
+  chronologyEarlier: "向前浏览",
+  chronologyLater: "向后浏览",
+  chronologyUndated: "纪年未定",
+  chronologyEmptyBranch: "这一朝暂无符合条件的作品。",
 
   notesTitle: "笔记",
   notesHint: "按发布时间阅读作者文章。",

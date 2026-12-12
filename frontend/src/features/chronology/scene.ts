@@ -1,247 +1,246 @@
-/**
- * 三维编年基础场景（T53）：单一竖直开口圆柱 + 朝代色带/年份刻度纹理。
- *
- * 边界（T19 §2.2/§7）：
- * - 不请求数据、不读 URL、不依赖 React；
- * - 按需渲染（只在挂载、resize、update、旋转后画一帧），无持续 RAF；
- * - dispose 释放几何/材质/纹理/渲染器并移除 canvas；
- * - labels/picking 由 T54 的 labels 模块挂到 cylinderGroup。
- */
-
 import {
-  CanvasTexture,
-  CylinderGeometry,
+  AmbientLight,
+  CatmullRomCurve3,
+  Color,
+  DirectionalLight,
   Group,
   Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
+  MeshStandardMaterial,
+  OrthographicCamera,
   Scene,
-  SRGBColorSpace,
+  TubeGeometry,
+  Vector3,
   WebGLRenderer,
 } from "three";
-import type { Dynasty } from "../../api/client";
-import type { Locale } from "../../i18n/use-locale";
-import { buildCylinderTexture } from "./cylinder-texture";
-import type { TimelineWindow } from "./timeline-data";
+import { normalizeAngle } from "./gesture";
+import type { Branch } from "./timeline-data";
 import type { TimelineTheme } from "./theme";
 
-export const CYLINDER_RADIUS = 1.6;
-export const CYLINDER_HEIGHT = 6;
-export const CYLINDER_RADIAL_SEGMENTS = 64;
-export const CAMERA_DISTANCE = 8.5;
-export const MAX_PIXEL_RATIO = 2;
-export const MAX_ANISOTROPY = 8;
+export const rowHeight = 44;
+export const treeHeight = (n: number) => Math.max(330, n * rowHeight + 88);
 
-export interface TimelineSceneOptions {
-  container: HTMLElement;
-  window: TimelineWindow;
-  dynasties: readonly Dynasty[];
-  theme: TimelineTheme;
-  locale: Locale;
-  /** 测试注入 2D canvas；浏览器默认 document.createElement。 */
-  createCanvas?: () => HTMLCanvasElement;
-  /** 测试注入 DPR；默认 window.devicePixelRatio。 */
-  devicePixelRatio?: number;
+/** 管面沿曲线逐渐收细，纵向浅沟形成树皮棱线。 */
+function wood(points: Vector3[], base: number, tip: number, steps: number) {
+  const curve = new CatmullRomCurve3(points);
+  const sides = base > 10 ? 32 : 10;
+  const tube = new TubeGeometry(curve, steps, 1, sides, false);
+  const { position, normal } = tube.attributes;
+  const center = new Vector3(),
+    out = new Vector3();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    curve.getPointAt(t, center);
+    for (let j = 0; j <= sides; j++) {
+      const k = i * (sides + 1) + j;
+      const grain =
+        1 +
+        0.084 * Math.sin((2 * Math.PI * j * 7) / sides + 5 * t) +
+        0.046 * Math.cos((2 * Math.PI * j * 3) / sides - 9 * t);
+      out
+        .fromBufferAttribute(normal, k)
+        .multiplyScalar((base * (1 - t) + tip * t) * grain)
+        .add(center);
+      position.setXYZ(k, out.x, out.y, out.z);
+    }
+  }
+  tube.computeVertexNormals();
+  return tube;
 }
 
-export interface TimelineSceneUpdate {
-  window?: TimelineWindow;
-  dynasties?: readonly Dynasty[];
-  theme?: TimelineTheme;
-  locale?: Locale;
+function spine(y: number) {
+  return new Vector3(8 * Math.sin(y / 88) + 3 * Math.sin(y / 32), y, 6 * Math.sin(y / 73));
 }
 
-interface SceneState {
-  window: TimelineWindow;
-  dynasties: readonly Dynasty[];
-  theme: TimelineTheme;
-  locale: Locale;
-}
-
-export class TimelineScene {
-  readonly renderer: WebGLRenderer;
-  readonly scene: Scene;
-  readonly camera: PerspectiveCamera;
-  /** 旋转/标签都挂在这里（T55）。 */
-  readonly cylinderGroup: Group;
-  /** 圆柱本身，供 T54 拾取时判断遮挡。 */
-  readonly cylinderMesh: Mesh;
-  readonly geometry: CylinderGeometry;
-  readonly material: MeshBasicMaterial;
-
-  private readonly container: HTMLElement;
-  private readonly createCanvas?: () => HTMLCanvasElement;
-  private state: SceneState;
-  private texture: CanvasTexture | null = null;
-  private disposed = false;
-  private rotationY = 0;
-  private pixelRatio = 1;
-
-  constructor(options: TimelineSceneOptions) {
-    this.container = options.container;
-    this.createCanvas = options.createCanvas;
-    this.state = {
-      window: options.window,
-      dynasties: options.dynasties,
-      theme: options.theme,
-      locale: options.locale,
-    };
-
-    this.renderer = new WebGLRenderer({
-      antialias: false,
-      alpha: true,
-      powerPreference: "low-power",
-    });
-    const ratio =
-      options.devicePixelRatio ?? (typeof window !== "undefined" ? window.devicePixelRatio : 1);
-    this.pixelRatio = Math.min(ratio || 1, MAX_PIXEL_RATIO);
-    this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.domElement.style.display = "block";
-    this.renderer.domElement.style.width = "100%";
-    this.renderer.domElement.style.height = "100%";
-    // 水平拖动由自定义手势处理；垂直手势保留页面滚动（T19 §5.1）。
-    this.renderer.domElement.style.touchAction = "pan-y";
-    this.renderer.domElement.style.userSelect = "none";
-    this.renderer.domElement.setAttribute("aria-hidden", "true");
-    this.container.appendChild(this.renderer.domElement);
-
-    this.scene = new Scene();
-    this.camera = new PerspectiveCamera(45, 1, 0.1, 100);
-    this.camera.position.set(0, 0, CAMERA_DISTANCE);
-    this.camera.lookAt(0, 0, 0);
-
-    this.geometry = new CylinderGeometry(
-      CYLINDER_RADIUS,
-      CYLINDER_RADIUS,
-      CYLINDER_HEIGHT,
-      CYLINDER_RADIAL_SEGMENTS,
-      1,
-      true
+export function createTree(branches: Branch[], width: number, tone: string) {
+  const tree = new Group();
+  const height = treeHeight(branches.length);
+  const material = new MeshStandardMaterial({ color: tone, roughness: 1 });
+  function limb(parent: Group, points: Vector3[], base: number, tip: number, steps = 18) {
+    parent.add(new Mesh(wood(points, base, tip, steps), material));
+  }
+  const r = Math.min(21, width * 0.035);
+  limb(
+    tree,
+    Array.from({ length: 38 }, (_, i) => spine(16 + (i * (height - 29)) / 37)),
+    r,
+    1.6,
+    100
+  );
+  for (let i = 0; i < 9; i++) {
+    const root = new Group();
+    root.rotation.y = i * 2.4;
+    tree.add(root);
+    limb(
+      root,
+      [
+        spine(60),
+        new Vector3(r, 28, 0),
+        new Vector3(r * 2, 14, 3),
+        new Vector3(r * (3 + (i % 3)), 8, 6),
+      ],
+      r * 0.59,
+      0.5
     );
-    this.material = new MeshBasicMaterial({ color: 0xffffff });
-    this.cylinderMesh = new Mesh(this.geometry, this.material);
-    this.cylinderGroup = new Group();
-    this.cylinderGroup.add(this.cylinderMesh);
-    this.scene.add(this.cylinderGroup);
-
-    try {
-      this.rebuildTexture();
-      this.resize(
-        Math.max(this.container.clientWidth, 1) || 640,
-        Math.max(this.container.clientHeight, 1) || 480
+  }
+  const tips = branches.map(({ works }, i) => {
+    const y = branches.length === 1 ? height * 0.51 : 82 + i * rowHeight;
+    const base = spine(y - 32);
+    const group = new Group();
+    group.position.copy(base);
+    const angle = (i % 2 ? 0 : Math.PI) + 0.72 * Math.sin(i * 5.1);
+    group.rotation.y = angle;
+    tree.add(group);
+    const length =
+      Math.max(33, Math.min(310, width * 0.5 - (width < 560 ? 120 : 183))) *
+      (0.83 + 0.15 * Math.sin(i * 2.1));
+    const point = (t: number) =>
+      new Vector3(
+        length * t,
+        32 * (1 - (1 - t) ** (2.8 + 1.6 * Math.sin(i))) +
+          Math.sin(9 * t + i) * 4 * Math.sin(t * Math.PI),
+        Math.sin(t * 5) * length * 0.045
       );
-      this.render();
-    } catch (error) {
-      // 构造失败时不能把已挂载的 canvas/渲染器留给页面（如 2D 上下文缺失）。
-      this.dispose();
-      throw error;
+    limb(
+      group,
+      Array.from({ length: 10 }, (_, j) => point(j / 9)),
+      Math.min(8, r * 0.52),
+      0.9
+    );
+    // 总览细枝只示意疏密，近景逐件展现，避免总览几何数量随馆藏无限增长。
+    const n = Math.min(works.length, Math.floor(length / 7));
+    for (let j = 0; j < n; j++) {
+      const p = point(0.32 + (0.62 * (j + 0.4)) / n);
+      const dy = (j % 2 ? 1 : -1) * (14 + 8 * Math.sin(j * 4 + i));
+      const dx = Math.min(17, length * 0.14);
+      limb(
+        group,
+        [
+          p,
+          p.clone().add(new Vector3(dx * 0.65, dy * 0.26, 1)),
+          p.clone().add(new Vector3(dx, dy, 5 * Math.cos(j))),
+        ],
+        1.6,
+        0.32,
+        5
+      );
     }
-  }
+    return { angle, group, tip: point(1), target: point(0.55) };
+  });
+  return {
+    tree,
+    tips,
+    height,
+    dispose() {
+      tree.traverse((obj) => {
+        if (obj instanceof Mesh) obj.geometry.dispose();
+      });
+      material.dispose();
+    },
+  };
+}
 
-  /** 窗口/朝代/主题/语言变化时重建纹理；不重建场景。 */
-  update(update: TimelineSceneUpdate): void {
-    if (this.disposed) return;
-    const next: SceneState = {
-      window: update.window ?? this.state.window,
-      dynasties: update.dynasties ?? this.state.dynasties,
-      theme: update.theme ?? this.state.theme,
-      locale: update.locale ?? this.state.locale,
-    };
-    const changed =
-      next.window.startYear !== this.state.window.startYear ||
-      next.window.endYear !== this.state.window.endYear ||
-      next.dynasties !== this.state.dynasties ||
-      next.theme !== this.state.theme ||
-      next.locale !== this.state.locale;
-    this.state = next;
-    if (changed) {
-      this.rebuildTexture();
-      this.render();
-    }
-  }
-
-  /** 水平旋转（弧度）；T55 的输入层调用。 */
-  setRotation(angle: number): void {
-    if (this.disposed) return;
-    this.rotationY = angle;
-    this.cylinderGroup.rotation.y = angle;
-    this.render();
-  }
-
-  getRotation(): number {
-    return this.rotationY;
-  }
-
-  resize(width: number, height: number): void {
-    if (this.disposed || width <= 0 || height <= 0) return;
-    // 显示器/缩放变化时更新 DPR，仍不超过 2（T19 §8.1）。
-    const ratio =
-      typeof window !== "undefined" && window.devicePixelRatio ? window.devicePixelRatio : 1;
-    const nextPixelRatio = Math.min(ratio || 1, MAX_PIXEL_RATIO);
-    if (nextPixelRatio !== this.pixelRatio) {
-      this.pixelRatio = nextPixelRatio;
-      this.renderer.setPixelRatio(nextPixelRatio);
-    }
-    this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    // 窄屏时后退相机，保证圆柱（含未来标签余量）不被横向裁切。
-    const halfFov = (this.camera.fov * Math.PI) / 360;
-    const neededDistance = (CYLINDER_RADIUS + 0.5) / (Math.tan(halfFov) * this.camera.aspect);
-    // 上下边缘最近处位于圆柱前壁，按中心距取景会切掉两端的刻度和标题。
-    const fitHeight = CYLINDER_RADIUS + (CYLINDER_HEIGHT / 2 + 0.25) / Math.tan(halfFov);
-    this.camera.position.z = Math.max(CAMERA_DISTANCE, neededDistance, fitHeight);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.updateProjectionMatrix();
-    this.render();
-  }
-
-  render(): void {
-    if (this.disposed) return;
-    // 真实 WebGLRenderer 会在 render 内更新世界矩阵；这里显式更新，
-    // 使 raycast 在按需渲染与测试 fake renderer 下也使用一致的世界坐标。
-    this.scene.updateMatrixWorld(true);
-    this.camera.updateMatrixWorld(true);
-    this.renderer.render(this.scene, this.camera);
-  }
-
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-
-    // 单所有权：场景只释放圆柱自身的几何/材质/纹理；标签层由
-    // TimelineLabels.dispose() 释放，避免遍历子节点造成重复释放。
-    this.geometry.dispose();
-    this.material.dispose();
-    this.texture?.dispose();
-    this.texture = null;
-
-    this.renderer.dispose();
-    this.renderer.forceContextLoss?.();
-    this.renderer.domElement.remove();
-    this.scene.clear();
-  }
-
-  private rebuildTexture(): void {
-    const result = buildCylinderTexture({
-      window: this.state.window,
-      dynasties: this.state.dynasties,
-      theme: this.state.theme,
-      locale: this.state.locale,
-      createCanvas: this.createCanvas,
+/** 正交投影保持朝代高度不随旋转改变。按钮随枝梢投影移动，亦是键盘入口。 */
+export function mountTree(
+  host: HTMLElement,
+  branches: Branch[],
+  theme: TimelineTheme,
+  initialAngle: number
+) {
+  const scene = new Scene();
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
+  const renderer = new WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    powerPreference: "low-power",
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const canvas = renderer.domElement;
+  canvas.setAttribute("aria-hidden", "true");
+  host.prepend(canvas);
+  const light = new DirectionalLight(0xfff3db, 2.25);
+  light.position.set(-4, 6, 5);
+  scene.add(light, new AmbientLight(0xffffff, 1.55));
+  const buttons = Array.from(host.querySelectorAll("button"));
+  const tone = new Color(theme.ink).lerp(new Color(theme.ink3), 0.32).getStyle();
+  let model: ReturnType<typeof createTree> | undefined;
+  let angle = initialAngle,
+    frame = 0;
+  function draw(rotation: number, progress = 0, index = -1) {
+    if (!model) return;
+    const { tree, tips, height } = model;
+    const selected = tips[index];
+    tree.rotation.y =
+      rotation + (selected ? normalizeAngle(-selected.angle - rotation) * progress : 0);
+    tree.updateMatrixWorld(true);
+    const center = new Vector3(0, height / 2, 0);
+    if (selected) center.lerp(selected.group.localToWorld(selected.target.clone()), progress);
+    camera.position.set(center.x, center.y, 1200);
+    camera.zoom = 1 + progress * 5;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    if (progress > 0) return;
+    tips.forEach(({ group, tip }, i) => {
+      const pos = group.localToWorld(tip.clone());
+      const side = pos.x < 0 ? -1 : 1;
+      const x = side * Math.max(24, Math.abs(pos.x));
+      const button = buttons[i];
+      button.style.setProperty("--reach", Math.max(0, Math.abs(x) - 12) + "px");
+      button.style.left = `calc(50% + ${x}px)`;
+      button.style.top = `${height - pos.y}px`;
+      button.dataset.side = side < 0 ? "left" : "right";
     });
-    const texture = new CanvasTexture(result.canvas);
-    texture.colorSpace = SRGBColorSpace;
-    // 圆柱侧面的刻度与朝代名处在斜视角，各向异性过滤让文字边缘更干净。
-    // 测试用的假渲染器没有 capabilities，按 1 退化。
-    const maxAnisotropy = this.renderer.capabilities?.getMaxAnisotropy?.() ?? 1;
-    texture.anisotropy = Math.min(MAX_ANISOTROPY, maxAnisotropy);
-    texture.needsUpdate = true;
-
-    const previous = this.texture;
-    this.texture = texture;
-    this.material.map = texture;
-    this.material.needsUpdate = true;
-    previous?.dispose();
   }
+  let lastWidth = 0;
+  function resize() {
+    const width = host.clientWidth;
+    if (!width || width === lastWidth) return;
+    lastWidth = width;
+    if (model) {
+      scene.remove(model.tree);
+      model.dispose();
+    }
+    model = createTree(branches, width, tone);
+    scene.add(model.tree);
+    const { height } = model;
+    Object.assign(camera, {
+      left: -width / 2,
+      right: width / 2,
+      top: height / 2,
+      bottom: -height / 2,
+    });
+    renderer.setSize(width, height, false);
+    draw(angle);
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  resize();
+  return {
+    canvas,
+    rotate(next: number) {
+      angle = next;
+      draw(angle);
+    },
+    approach(index: number, done: () => void) {
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        done();
+        return;
+      }
+      const start = performance.now();
+      function animate(now: number) {
+        const t = Math.min(1, Math.max(0, (now - start) / 620));
+        draw(angle, t * t * (3 - 2 * t), index);
+        if (t < 1) frame = requestAnimationFrame(animate);
+        else done();
+      }
+      frame = requestAnimationFrame(animate);
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      model?.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
+  };
 }
