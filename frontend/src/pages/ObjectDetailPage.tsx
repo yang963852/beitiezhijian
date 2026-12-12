@@ -6,7 +6,7 @@
  * 数据流：useParams() 获取 :objectId → useObject(objectId) 获取详情
  */
 
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useObject, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -21,7 +21,9 @@ import {
   Tag,
 } from "../components/ui";
 import { MediaFigure } from "../components/MediaFigure";
+import { OriginLine } from "../components/OriginLine";
 import { APPROVED_MEDIA_IDS } from "../config/media";
+import { type OriginState, readPersonOrigin } from "../lib/origin";
 import {
   claimKindsEn,
   claimKindsZh,
@@ -39,6 +41,10 @@ import { isSafeSourceUrl } from "../lib/url-safety";
 export function ObjectDetailPage() {
   const { t, locale } = useLocale();
   const { objectId } = useParams();
+  // §02：读者从书家页一路读到实物时来路仍然保留；直达链接没有 state，不编造。
+  const location = useLocation();
+  const origin = readPersonOrigin(location.state);
+  const originState: OriginState | undefined = origin ? { origin } : undefined;
   const query = useObject(objectId);
   // 所属作品：实物响应只带 work_id，标题按需读取；无实物时不请求。
   const workQuery = useWork(query.data?.work_id);
@@ -74,6 +80,7 @@ export function ObjectDetailPage() {
 
   return (
     <article className="page">
+      <OriginLine origin={origin} />
       {/* ── 页眉 ────────────────────────────────────────── */}
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
@@ -98,7 +105,11 @@ export function ObjectDetailPage() {
       {/* ── 事实表 ────────────────────────────────────── */}
       <dl className="rule-above">
         <Fact term={t.belongsToWorkLabel}>
-          <Link to={`/works/${obj.work_id}`} className="text-accent no-underline hover:underline">
+          <Link
+            to={`/works/${obj.work_id}`}
+            state={originState}
+            className="text-accent no-underline hover:underline"
+          >
             {workQuery.data?.title_zh ?? t.belongsToWorkLabel}
           </Link>
           {workQuery.data?.title_en && (
@@ -236,6 +247,7 @@ export function ObjectDetailPage() {
               <li key={r.to_object_id}>
                 <Link
                   to={`/objects/${r.to_object_id}`}
+                  state={originState}
                   className="block py-[9px] px-1 text-lead hover:bg-surface-hover rounded-sm"
                 >
                   {r.type}

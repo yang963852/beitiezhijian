@@ -26,6 +26,8 @@ export interface Strings {
   backHome: string;
   retry: string;
   backToWorks: string;
+  originBackToPerson: string;
+  originBackToPersonDynasty: (dynasty: string) => string;
   notFoundTitle: string;
   notFoundHint: string;
 
@@ -225,6 +227,8 @@ export const zhStrings: Strings = {
   routeLoadError: "页面资源未能载入，重新载入后再试。",
   backHome: "返回地图",
   backToWorks: "作品列表",
+  originBackToPerson: "回到书家",
+  originBackToPersonDynasty: (dynasty) => `回到书家 · ${dynasty}`,
   retry: "重新加载",
   notFoundTitle: "未找到该记录",
   notFoundHint: "它可能已被移除，或链接有误。",

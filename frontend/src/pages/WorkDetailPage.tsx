@@ -9,7 +9,7 @@
  *         useObjects({work_id}, {enabled}) 仅在 workId 存在时请求实物。
  */
 
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useDynasties, useObjects, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -26,6 +26,8 @@ import {
   Tag,
 } from "../components/ui";
 import { MarkdownProse } from "../components/MarkdownProse";
+import { OriginLine } from "../components/OriginLine";
+import { type OriginState, readPersonOrigin } from "../lib/origin";
 import {
   attributionRolesEn,
   attributionRolesZh,
@@ -54,6 +56,10 @@ function certaintyVariant(value: string): "ok" | "warn" {
 export function WorkDetailPage() {
   const { t, locale } = useLocale();
   const { workId } = useParams();
+  // §02：只有从书家页走进来才有来路；分享链接与外部直达没有 state，不编造。
+  const location = useLocation();
+  const origin = readPersonOrigin(location.state);
+  const originState: OriginState | undefined = origin ? { origin } : undefined;
   const workQuery = useWork(workId);
   // T47：没有 workId 时不发实物请求（空 work_id 会被后端当成“全部实物”）。
   const objectsQuery = useObjects(
@@ -118,6 +124,7 @@ export function WorkDetailPage() {
 
   return (
     <article className="page">
+      <OriginLine origin={origin} />
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
           <Badge>{work.study_category === "bei" ? t.studyBei : t.studyTie}</Badge>
@@ -281,6 +288,7 @@ export function WorkDetailPage() {
                 <li key={object.id}>
                   <Link
                     to={`/objects/${object.id}`}
+                    state={originState}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                   >
                     <span lang="zh-Hans" className="block text-lead text-ink">

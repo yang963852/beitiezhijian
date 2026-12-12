@@ -21,6 +21,8 @@ export const enStrings: Strings = {
   routeLoadError: "A page resource failed to load. Reload to try again.",
   backHome: "Back to map",
   backToWorks: "Works",
+  originBackToPerson: "Back to calligrapher",
+  originBackToPersonDynasty: (dynasty) => `Back to calligrapher · ${dynasty}`,
   retry: "Retry",
   notFoundTitle: "Record not found",
   notFoundHint: "It may have been removed, or the link is wrong.",
