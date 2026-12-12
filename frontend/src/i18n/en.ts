@@ -150,27 +150,31 @@ export const enStrings: Strings = {
     `No work for ${year} on this page; page through or show all years.`,
   chronologyViewModeLabel: "Reading mode",
   chronologyView2D: "List view",
-  chronologyView3D: "3D view",
+  chronologyView3D: "Unroll the years",
   chronologyBackToList: "Back to list",
   chronology3DNoWindow:
-    "Choose a dynasty or enter the chronology from a work's year to open the 3D view.",
+    "No work on this page can be placed on the axis; pick a period or keep reading the list below.",
   chronology3DOpenEnded:
-    "This dynasty has no fixed end year, so no 3D window can be built; enter from a work year.",
-  chronology3DLoading: "Loading the 3D chronology…",
+    "This dynasty has no fixed end year and no work on this page can be placed on the axis; pick a period or keep reading the list below.",
+  chronology3DLoading: "Unrolling the years…",
   chronology3DLabel: "3D chronology cylinder: early years at the bottom, later at the top",
-  chronology3DError: (message) => `The 3D view failed to load: ${message}`,
+  chronology3DError: (message) => `Unrolling the years failed to load: ${message}`,
   chronology3DWebglUnavailable: "WebGL 2 is unavailable; the list view is shown.",
   chronology3DContextLost:
-    "The 3D context was lost; the list view is shown and can be retried manually.",
+    "The unrolled view was interrupted; the list view is shown and can be retried manually.",
   chronology3DLowFps:
-    "The 3D frame rate is too low; the list view is shown and can be retried manually.",
+    "The unrolled view's frame rate is too low; the list view is shown and can be retried manually.",
   chronology3DEarly: "Early",
   chronology3DLate: "Late",
   chronology3DCaption:
     "Early years at the bottom, later at the top; drag to rotate or switch to the list at any time.",
   chronology3DNoNumeric:
     "No works in this window can be placed on the axis; see the list for date-uncertain works.",
-  chronology3DWorks: (numeric, total) => `${numeric} on the axis / ${total} in the window`,
+  chronology3DScope: (filtered, windowed) =>
+    `${filtered} in the filter · ${windowed} in this time window`,
+  chronology3DOffAxis: (count) => `${count} of them have uncertain dates and stay off the axis`,
+  chronology3DEntryFrom: (radius) => `Unrolled from here, ${radius} years on each side`,
+  chronologySeeAllResults: "See all results",
 
   notesTitle: "Notes",
   notesHint: "Read the author's articles by publication date.",

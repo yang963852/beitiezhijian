@@ -165,7 +165,10 @@ export interface Strings {
   chronology3DLate: string;
   chronology3DCaption: string;
   chronology3DNoNumeric: string;
-  chronology3DWorks: (numeric: number, total: number) => string;
+  chronology3DScope: (filtered: number, windowed: number) => string;
+  chronology3DOffAxis: (count: number) => string;
+  chronology3DEntryFrom: (radius: number) => string;
+  chronologySeeAllResults: string;
 
   notesTitle: string;
   notesHint: string;
@@ -348,21 +351,26 @@ export const zhStrings: Strings = {
   chronologyYearNotOnPage: (year) => `当前页未找到 ${year} 年的作品，可翻页或查看全部年代。`,
   chronologyViewModeLabel: "阅读方式",
   chronologyView2D: "二维列表",
-  chronologyView3D: "三维视图",
+  chronologyView3D: "展卷看年代",
   chronologyBackToList: "返回二维列表",
-  chronology3DNoWindow: "请先选择朝代，或从作品详情按年份进入编年，再查看三维视图。",
-  chronology3DOpenEnded: "该朝代没有确定结束年，无法建立三维窗口；请从作品年份进入。",
-  chronology3DLoading: "正在加载三维编年…",
+  chronology3DNoWindow: "当前列表没有可上轴的作品；可以先选一个时期，或继续看下面的列表。",
+  chronology3DOpenEnded:
+    "该朝代没有确定结束年，本页也没有可上轴的作品；可以先选一个时期，或继续看下面的列表。",
+  chronology3DLoading: "正在展开年代…",
   chronology3DLabel: "三维编年圆柱：早年在底部，晚年在顶部",
-  chronology3DError: (message) => `三维视图未能加载：${message}`,
+  chronology3DError: (message) => `展卷看年代未能加载：${message}`,
   chronology3DWebglUnavailable: "浏览器不支持 WebGL 2，已使用二维列表。",
-  chronology3DContextLost: "三维上下文丢失，已回到二维列表；可手动重试。",
-  chronology3DLowFps: "三维帧率不足，已回到二维列表；可手动重试。",
+  chronology3DContextLost: "展卷画面中断，已回到二维列表；可手动重试。",
+  chronology3DLowFps: "展卷画面帧率不足，已回到二维列表；可手动重试。",
   chronology3DEarly: "早",
   chronology3DLate: "晚",
   chronology3DCaption: "早年在底部，晚年在顶部；拖动可旋转，也可随时切换到二维列表。",
   chronology3DNoNumeric: "该窗口没有可上轴的作品；年代待考作品见二维列表。",
-  chronology3DWorks: (numeric, total) => `可上轴 ${numeric} 件 / 窗口内 ${total} 件`,
+  chronology3DScope: (filtered, windowed) =>
+    `筛选结果 ${filtered} 件\u3000当前时间窗 ${windowed} 件`,
+  chronology3DOffAxis: (count) => `其中 ${count} 件年代待考，未上轴`,
+  chronology3DEntryFrom: (radius) => `从此处展开，前后各 ${radius} 年`,
+  chronologySeeAllResults: "查看全部结果",
 
   notesTitle: "笔记",
   notesHint: "按发布时间阅读作者文章。",

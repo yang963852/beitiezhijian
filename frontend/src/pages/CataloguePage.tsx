@@ -185,6 +185,17 @@ function workContainsYear(work: WorkSummary, year: number): boolean {
   return false;
 }
 
+/**
+ * 展卷入口的片段：以作品的数值锚点为中心，前后各取一个窗口半宽。
+ * 年代待考或仅朝代的作品没有锚点，不给它们编造窗口。
+ */
+function entryWindow(work: WorkSummary | null): TimelineWindow | null {
+  const info = work ? workChronology(work) : null;
+  if (!info || !info.numeric || info.anchorYear === null) return null;
+  const around = windowAroundYear(info.anchorYear);
+  return { startYear: around.start, endYear: around.end };
+}
+
 export function CataloguePage() {
   const { t, locale } = useLocale();
   const { theme } = useTheme();
@@ -209,20 +220,6 @@ export function CataloguePage() {
           : timelineError === "low-fps"
             ? t.chronology3DLowFps
             : t.chronology3DError(timelineError);
-
-  // 进入三维前先做 WebGL2 预检：不通过时不加载 three（T56）。
-  const enter3D = () => {
-    setTimelineError(null);
-    if (!supportsWebgl2()) {
-      setTimelineError("webgl2");
-      setView("list");
-      return;
-    }
-    // 新 lazy 类型：让一次失败后的重试重新调用 import()。
-    setTimeline3DView(() => createTimeline3DView());
-    setTimelineAttempt((attempt) => attempt + 1);
-    setView("3d");
-  };
 
   const year = values.year;
   const dynasty = values.dynasty ?? "";
@@ -249,32 +246,76 @@ export function CataloguePage() {
   );
 
   const dynastiesQuery = useDynasties();
-  const worksQuery = useWorks(params);
+  // 展卷时保留上一批结果：换筛选参数的请求途中，派生出的片段窗口不会先消失。
+  const worksQuery = useWorks(params, { keepPreviousData: view === "3d" });
 
   const dynasties = useMemo(() => dynastiesQuery.data ?? [], [dynastiesQuery.data]);
   const items = useMemo(() => worksQuery.data?.items ?? [], [worksQuery.data]);
   const total = worksQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
-  // 三维需要明确的窗口：年份定位用 ±25 年；选中朝代用朝代的起止年；
-  // 未选择或朝代结束年未知时不建窗口，直接提示返回二维入口。
+  // T52：优先按作品 ID（#work-<id>）定位；没有该片段时退回年份相交。
+  const hashWorkId = useMemo(() => {
+    const match = /^#work-(.+)$/.exec(location.hash);
+    return match ? decodeURIComponent(match[1]) : null;
+  }, [location.hash]);
+
+  const focusMatch = useMemo(() => {
+    if (hashWorkId) {
+      const byHash = items.find((work) => work.id === hashWorkId);
+      if (byHash) return byHash;
+    }
+    if (year === undefined) return null;
+    return items.find((work) => workContainsYear(work, year)) ?? null;
+  }, [items, year, hashWorkId]);
+
   const selectedDynasty = useMemo(
     () => dynasties.find((entry) => entry.id === dynasty) ?? null,
     [dynasties, dynasty]
   );
-  const timelineWindow = useMemo<TimelineWindow | null>(() => {
+
+  // 展卷入口先给一段可读的片段（§02 第一次点展卷）：
+  // 作品焦点 > 已选朝代 > 本页第一个确年作品 > 就地给可选时期并保留列表。
+  const entryCandidate = useMemo(
+    () => items.find((work) => workChronology(work).kind === "certain") ?? null,
+    [items]
+  );
+  const { timelineWindow, entryWindowUsed } = useMemo(() => {
     if (year !== undefined) {
-      const window = windowAroundYear(year);
-      return { startYear: window.start, endYear: window.end };
-    }
-    if (selectedDynasty && selectedDynasty.end_year != null) {
+      const around = windowAroundYear(year);
       return {
-        startYear: selectedDynasty.start_year,
-        endYear: selectedDynasty.end_year,
+        timelineWindow: { startYear: around.start, endYear: around.end },
+        entryWindowUsed: false,
       };
     }
-    return null;
-  }, [year, selectedDynasty]);
+    const focused = entryWindow(focusMatch);
+    if (focused) return { timelineWindow: focused, entryWindowUsed: true };
+    if (selectedDynasty && selectedDynasty.end_year != null) {
+      return {
+        timelineWindow: {
+          startYear: selectedDynasty.start_year,
+          endYear: selectedDynasty.end_year,
+        },
+        entryWindowUsed: false,
+      };
+    }
+    const fallback = entryWindow(entryCandidate);
+    return { timelineWindow: fallback, entryWindowUsed: fallback !== null };
+  }, [year, focusMatch, entryCandidate, selectedDynasty]);
+
+  // 进入展卷前先做 WebGL2 预检：不通过时不加载 three（T56）。
+  const enter3D = () => {
+    setTimelineError(null);
+    if (!supportsWebgl2()) {
+      setTimelineError("webgl2");
+      setView("list");
+      return;
+    }
+    // 新 lazy 类型：让一次失败后的重试重新调用 import()。
+    setTimeline3DView(() => createTimeline3DView());
+    setTimelineAttempt((attempt) => attempt + 1);
+    setView("3d");
+  };
 
   const timelineParams = useMemo(
     () =>
@@ -299,6 +340,17 @@ export function CataloguePage() {
     () => (timelineWindow ? numericMarkers(timelineItems, timelineWindow) : []),
     [timelineItems, timelineWindow]
   );
+
+  // 「筛选结果 N 件」不含时间窗：只按朝代与关键词计数（§02 数目和范围）。
+  // 没有年份定位时列表查询本身就是这个计数，不必另发请求。
+  const filterParams = useMemo(
+    () => ({ ...(dynasty ? { dynasty } : {}), ...(q ? { q } : {}), page: 1, limit: 1 }),
+    [dynasty, q]
+  );
+  const filterQuery = useWorks(filterParams, { enabled: view === "3d" && year !== undefined });
+  const filteredTotal = year === undefined ? worksQuery.data?.total : filterQuery.data?.total;
+  const windowTotal = timelineQuery.data?.total ?? timelineItems.length;
+  const offAxisCount = timelineItems.length - markers.length;
 
   // 侧栏与圆柱共用可上轴范围，仍用完整原始纪年，不把裁剪后的区间当作创作年代。
   const timelineWorks = useMemo(() => {
@@ -358,21 +410,6 @@ export function CataloguePage() {
     return result;
   }, [items, dynasties]);
 
-  // T52：优先按作品 ID（#work-<id>）定位；没有该片段时退回年份相交。
-  const hashWorkId = useMemo(() => {
-    const match = /^#work-(.+)$/.exec(location.hash);
-    return match ? decodeURIComponent(match[1]) : null;
-  }, [location.hash]);
-
-  const focusMatch = useMemo(() => {
-    if (hashWorkId) {
-      const byHash = items.find((work) => work.id === hashWorkId);
-      if (byHash) return byHash;
-    }
-    if (year === undefined) return null;
-    return items.find((work) => workContainsYear(work, year)) ?? null;
-  }, [items, year, hashWorkId]);
-
   const focusElementRef = useRef<HTMLLIElement | null>(null);
   const focusedKeyRef = useRef<string | null>(null);
   const focusKey = focusMatch ? `${view}:${focusMatch.id}` : null;
@@ -420,6 +457,12 @@ export function CataloguePage() {
     const hash = `#work-${encodeURIComponent(workId)}`;
     navigate(`/chronology${location.search}${hash}`, { replace: true });
     navigate(`/works/${workId}`);
+  }
+
+  // 时间窗只是阅读片段：回到列表并去掉年份定位，就是全部筛选结果。
+  function seeAllResults() {
+    setView("list");
+    if (year !== undefined) set({ year: undefined }, { history: "push" });
   }
 
   if (dynastiesQuery.isError) {
@@ -561,13 +604,136 @@ export function CataloguePage() {
 
       {timelineFailureText && <ErrorNotice message={timelineFailureText} onRetry={enter3D} />}
 
-      {view === "3d" ? (
+      {view === "3d" && timelineWindow ? (
         <section aria-label={t.chronologyView3D} className="min-w-0">
-          {!timelineWindow ? (
-            <>
+          {entryWindowUsed && (
+            <div
+              role="status"
+              className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
+            >
+              <span>{t.chronology3DEntryFrom(CHRONOLOGY_WINDOW_RADIUS)}</span>
+            </div>
+          )}
+          <div className="timeline-reader">
+            <div className="relative min-w-0 cursor-grab overflow-hidden bg-surface active:cursor-grabbing">
+              <Timeline3DBoundary
+                key={timelineAttempt}
+                fallback={
+                  <div className="p-4">
+                    <Loading label={t.chronology3DLoading} />
+                  </div>
+                }
+                onError={(error) => {
+                  setTimelineError(error.message || String(error));
+                  setView("list");
+                }}
+              >
+                <Suspense
+                  fallback={
+                    <div className="p-4">
+                      <Loading label={t.chronology3DLoading} />
+                    </div>
+                  }
+                >
+                  <Timeline3DView
+                    window={timelineWindow}
+                    dynasties={dynasties}
+                    works={timelineItems}
+                    locale={locale}
+                    theme={theme}
+                    label={t.chronology3DLabel}
+                    onSelectWork={openWork}
+                    onFailure={(error) => {
+                      setTimelineError(error.message || String(error));
+                      setView("list");
+                    }}
+                  />
+                </Suspense>
+              </Timeline3DBoundary>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
+              >
+                {t.chronology3DLate} ↑
+              </span>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
+              >
+                {t.chronology3DEarly} ↓
+              </span>
+            </div>
+            <div className="timeline-directory">
+              <div className="sticky top-0 bg-surface-sunken px-4 py-3">
+                {filteredTotal !== undefined && (
+                  <h2 className="m-0 font-kai text-body text-ink-2">
+                    {t.chronology3DScope(filteredTotal, windowTotal)}
+                  </h2>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {offAxisCount > 0 && (
+                    <span className="font-kai text-caption text-ink-3">
+                      {t.chronology3DOffAxis(offAxisCount)}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={seeAllResults}
+                    className="min-h-[44px] font-kai text-caption text-accent hover:text-accent-strong hover:underline"
+                  >
+                    {t.chronologySeeAllResults}
+                  </button>
+                </div>
+              </div>
+              {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
+              {timelineQuery.isError && (
+                <ErrorNotice
+                  message={String(timelineQuery.error)}
+                  onRetry={() => timelineQuery.refetch()}
+                />
+              )}
+              {timelineQuery.data && markers.length === 0 && (
+                <Empty label={t.chronology3DNoNumeric} />
+              )}
+              <ol>
+                {timelineWorks.map((work) => (
+                  <li key={work.id}>
+                    <button
+                      type="button"
+                      onClick={() => openWork(work.id)}
+                      className="flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft px-4 py-3 text-left wrap-anywhere hover:bg-surface-hover hover:text-accent focus-visible:-outline-offset-2"
+                    >
+                      <span className="font-zh font-semibold">
+                        {(locale === "en" && work.title_en) || work.title_zh}
+                      </span>
+                      <span className="font-kai text-note text-ink-3">
+                        {formatCompositionDate(work.composition_date, locale, work.chronology)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-note text-ink-3">
+            <span>{t.chronology3DCaption}</span>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              className="min-h-[44px] px-2 text-accent hover:text-accent-strong hover:underline"
+            >
+              {t.chronologyBackToList}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
+          {/* 没有可上轴的片段时：就地给可选时期，二维列表继续可读（§02）。 */}
+          {view === "3d" && (
+            <section aria-label={t.chronologyView3D} className="mb-4">
               <Empty
                 label={
-                  year === undefined && selectedDynasty && selectedDynasty.end_year == null
+                  selectedDynasty && selectedDynasty.end_year == null
                     ? t.chronology3DOpenEnded
                     : t.chronology3DNoWindow
                 }
@@ -586,107 +752,9 @@ export function CataloguePage() {
                     </button>
                   ))}
               </div>
-            </>
-          ) : (
-            <>
-              <div className="timeline-reader">
-                <div className="relative min-w-0 cursor-grab overflow-hidden bg-surface active:cursor-grabbing">
-                  <Timeline3DBoundary
-                    key={timelineAttempt}
-                    fallback={
-                      <div className="p-4">
-                        <Loading label={t.chronology3DLoading} />
-                      </div>
-                    }
-                    onError={(error) => {
-                      setTimelineError(error.message || String(error));
-                      setView("list");
-                    }}
-                  >
-                    <Suspense
-                      fallback={
-                        <div className="p-4">
-                          <Loading label={t.chronology3DLoading} />
-                        </div>
-                      }
-                    >
-                      <Timeline3DView
-                        window={timelineWindow}
-                        dynasties={dynasties}
-                        works={timelineItems}
-                        locale={locale}
-                        theme={theme}
-                        label={t.chronology3DLabel}
-                        onSelectWork={openWork}
-                        onFailure={(error) => {
-                          setTimelineError(error.message || String(error));
-                          setView("list");
-                        }}
-                      />
-                    </Suspense>
-                  </Timeline3DBoundary>
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute left-2 top-2 font-kai text-caption text-ink-3"
-                  >
-                    {t.chronology3DLate} ↑
-                  </span>
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute bottom-2 left-2 font-kai text-caption text-ink-3"
-                  >
-                    {t.chronology3DEarly} ↓
-                  </span>
-                </div>
-                <div className="timeline-directory">
-                  <h2 className="sticky top-0 bg-surface-sunken px-4 py-3 font-kai text-body text-ink-2">
-                    {t.chronology3DWorks(markers.length, timelineItems.length)}
-                  </h2>
-                  {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
-                  {timelineQuery.isError && (
-                    <ErrorNotice
-                      message={String(timelineQuery.error)}
-                      onRetry={() => timelineQuery.refetch()}
-                    />
-                  )}
-                  {timelineQuery.data && markers.length === 0 && (
-                    <Empty label={t.chronology3DNoNumeric} />
-                  )}
-                  <ol>
-                    {timelineWorks.map((work) => (
-                      <li key={work.id}>
-                        <button
-                          type="button"
-                          onClick={() => openWork(work.id)}
-                          className="flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-4 border-b border-line-soft px-4 py-3 text-left wrap-anywhere hover:bg-surface-hover hover:text-accent focus-visible:-outline-offset-2"
-                        >
-                          <span className="font-zh font-semibold">
-                            {(locale === "en" && work.title_en) || work.title_zh}
-                          </span>
-                          <span className="font-kai text-note text-ink-3">
-                            {formatCompositionDate(work.composition_date, locale, work.chronology)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-kai text-note text-ink-3">
-                <span>{t.chronology3DCaption}</span>
-                <button
-                  type="button"
-                  onClick={() => setView("list")}
-                  className="min-h-[44px] px-2 text-accent hover:text-accent-strong hover:underline"
-                >
-                  {t.chronologyBackToList}
-                </button>
-              </div>
-            </>
+            </section>
           )}
-        </section>
-      ) : (
-        <>
+
           {worksQuery.isLoading && <ListSkeleton rows={8} />}
 
           {worksQuery.data && items.length === 0 && page > 1 && total > 0 && (

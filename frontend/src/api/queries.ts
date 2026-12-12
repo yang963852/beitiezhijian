@@ -4,7 +4,12 @@
  * Query key 包含筛选参数，使缓存标识明确，避免跨筛选的过期结果。
  */
 
-import { useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  type QueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import {
   api,
   type NoteDetail,
@@ -110,15 +115,18 @@ export function useDynasties(): UseQueryResult<Awaited<ReturnType<typeof api.dyn
  * 作品列表 hook：params 包含 dynasty / category / person / place / q /
  * date_kind / year_start / year_end / page / limit。
  * options.enabled=false 时不发请求（三维窗口未确定时使用）。
+ * options.keepPreviousData 让换筛选参数时保留上一批结果，
+ * 使依赖该结果的派生状态（如展卷片段）在请求途中不消失。
  */
 export function useWorks(
   params: Record<string, string | number> = {},
-  options: { enabled?: boolean } = {}
+  options: { enabled?: boolean; keepPreviousData?: boolean } = {}
 ): UseQueryResult<WorkListResult> {
   return useQuery({
     queryKey: queryKeys.works(params),
     queryFn: async () => normalizeWorkList(await api.works(params), params),
     enabled: options.enabled ?? true,
+    placeholderData: options.keepPreviousData ? keepPreviousData : undefined,
   });
 }
 
