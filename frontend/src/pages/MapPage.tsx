@@ -17,13 +17,7 @@ import { VisitObjects } from "../features/map/VisitObjects";
 import { PlacePreview } from "../features/map/PlacePreview";
 import type { MapBounds } from "../features/map/types";
 import type { createTiandituAdapter } from "../features/map/tianditu";
-import {
-  geolocationDenied,
-  markGeolocationDenied,
-  readStoredRegion,
-  requestCityLocation,
-  writeStoredRegion,
-} from "../features/map/location";
+import { readStoredRegion, requestCityLocation, writeStoredRegion } from "../features/map/location";
 import { useObjects, usePlaces, useRegions } from "../api/queries";
 import { overseasCountries, overseasCountryByPlace } from "../config/overseas-places";
 import { useLocale } from "../i18n/use-locale";
@@ -93,15 +87,17 @@ export function MapPage({
   const isLoading = placesQuery.isLoading || objectsQuery.isLoading;
 
   // 定位：只移动视野，不写 URL/存储坐标；用户已改变筛选时丢弃迟到结果。
+  // 位置只在读者点击「看我附近」后申请（§02）；失败时把焦点交给区域选择。
   const intentSignature = useMemo(() => JSON.stringify(values), [values]);
   const intentSignatureRef = useRef(intentSignature);
   const geoRequestRef = useRef(0);
   const initRef = useRef(false);
+  const regionSelectRef = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     intentSignatureRef.current = intentSignature;
   }, [intentSignature]);
 
-  const requestLocation = useCallback((manual: boolean) => {
+  const requestLocation = useCallback(() => {
     const requestId = geoRequestRef.current + 1;
     geoRequestRef.current = requestId;
     const startedWith = intentSignatureRef.current;
@@ -129,43 +125,28 @@ export function MapPage({
           setGeoState("idle");
           return;
         }
-        // 自动请求失败后不再自动重复；手动按钮仍可再次尝试。
-        markGeolocationDenied();
+        // 拒绝或失败：保留全国列表，把焦点交给区域选择，读者自己决定看哪里。
         setGeoState("failed");
-        void manual;
+        regionSelectRef.current?.focus();
       });
   }, []);
 
   const hasMapIntent = Boolean(province || country || objectType || selectedPlace || bounds);
 
-  // 初始视野优先级（T18 §2.1）：明确链接 > 上次区域 > 首次定位 > 全国。
+  // 初始视野优先级（T18 §2.1）：明确链接 > 上次区域 > 全国。
   useEffect(() => {
     if (initRef.current) return;
     if (hasMapIntent) {
       initRef.current = true;
       return;
     }
-    if (regionsQuery.data) {
-      initRef.current = true;
-      const stored = readStoredRegion();
-      if (stored && (stored.country || regionsQuery.data.provinces.includes(stored.province))) {
-        set(stored, { history: "replace" });
-        return;
-      }
-      if (!geolocationDenied()) {
-        const timer = window.setTimeout(() => requestLocation(false), 0);
-        return () => window.clearTimeout(timer);
-      }
-      return;
+    if (!regionsQuery.data) return;
+    initRef.current = true;
+    const stored = readStoredRegion();
+    if (stored && (stored.country || regionsQuery.data.provinces.includes(stored.province))) {
+      set(stored, { history: "replace" });
     }
-    if (regionsQuery.isError) {
-      initRef.current = true;
-      if (!geolocationDenied()) {
-        const timer = window.setTimeout(() => requestLocation(false), 0);
-        return () => window.clearTimeout(timer);
-      }
-    }
-  }, [hasMapIntent, regionsQuery.data, regionsQuery.isError, requestLocation, set]);
+  }, [hasMapIntent, regionsQuery.data, set]);
 
   function changeRegion(next: string) {
     const nextCountry = overseasCountries.find((code) => next === `country:${code}`);
@@ -213,193 +194,208 @@ export function MapPage({
   const showCountries = provinces.includes("overseas") || Boolean(country);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[clamp(300px,30%,360px)_minmax(0,1fr)] lg:items-start">
-      {/* 首页的页面级标题：视觉上隐藏，供读屏与标题层级使用。 */}
-      <h1 className="sr-only">{t.navMap}</h1>
-      {/* ── 地图：窄屏置顶，桌面 sticky 右栏 ───────────────── */}
-      <div
-        role="region"
-        aria-label={t.mapAttribution}
-        className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-2 lg:h-[calc(100dvh-var(--header-h)-24px)]"
-      >
-        <AtlasMap
-          places={places}
-          selectedPlaceId={values.place ?? null}
-          focusPlaceId={focusRequest.placeId}
-          focusNonce={focusRequest.nonce}
-          viewRequest={viewRequest}
-          intentSignature={intentSignature}
-          fitNonce={fitNonce}
-          bounds={
-            values.bounds
-              ? {
-                  west: values.bounds[0],
-                  south: values.bounds[1],
-                  east: values.bounds[2],
-                  north: values.bounds[3],
-                }
-              : null
-          }
-          loading={isLoading}
-          onSelectPlace={(id) => set({ place: id })}
-          onViewChange={handleViewChange}
-          configured={mapConfigured}
-          adapterFactory={mapAdapterFactory}
-        />
+    <div className="space-y-3">
+      {/* 初访先做选择：先决定去哪一处看，还是直接找作品（§02 初到访碑）。 */}
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => requestLocation(true)}
-          disabled={geoState === "locating"}
-          className="absolute right-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
+          onClick={() => regionSelectRef.current?.focus()}
+          className="min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
         >
-          {geoState === "locating" ? t.locating : t.locateMe}
+          {t.searchPlaces}
         </button>
-        {geoState === "failed" && (
-          <p className="absolute right-3 top-[60px] z-10 m-0 max-w-[220px] rounded-md border border-draft-line bg-draft-wash px-2 py-1 font-kai text-caption leading-[1.5] text-draft">
-            {t.locateFailed}
-          </p>
-        )}
-        {pendingBounds && (
-          <button
-            type="button"
-            onClick={applyAreaSearch}
-            className="absolute left-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
-          >
-            {t.searchThisArea}
-          </button>
-        )}
-        {values.bounds && (
-          <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1 shadow-sm">
-            <span className="font-kai text-caption text-ink-3">{t.areaSearchActive}</span>
-            <button
-              type="button"
-              onClick={clearAreaSearch}
-              className="min-h-[36px] font-kai text-caption text-accent-strong hover:underline"
-            >
-              {t.clearAreaSearch}
-            </button>
-          </div>
-        )}
+        <Link
+          to="/works"
+          className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
+        >
+          {t.findWorks} →
+        </Link>
       </div>
 
-      {/* ── 碑帖实物列表：桌面左栏，窄屏可折叠 ─────────────── */}
-      <section
-        aria-labelledby="places-heading"
-        className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
-      >
-        <header className="px-3.5 pt-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="grid gap-4 lg:grid-cols-[clamp(300px,30%,360px)_minmax(0,1fr)] lg:items-start">
+        {/* 首页的页面级标题：视觉上隐藏，供读屏与标题层级使用。 */}
+        <h1 className="sr-only">{t.navMap}</h1>
+        {/* ── 地图：窄屏置顶，桌面 sticky 右栏 ───────────────── */}
+        <div
+          role="region"
+          aria-label={t.mapAttribution}
+          className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-2 lg:h-[calc(100dvh-var(--header-h)-24px)]"
+        >
+          <AtlasMap
+            places={places}
+            selectedPlaceId={values.place ?? null}
+            focusPlaceId={focusRequest.placeId}
+            focusNonce={focusRequest.nonce}
+            viewRequest={viewRequest}
+            intentSignature={intentSignature}
+            fitNonce={fitNonce}
+            bounds={
+              values.bounds
+                ? {
+                    west: values.bounds[0],
+                    south: values.bounds[1],
+                    east: values.bounds[2],
+                    north: values.bounds[3],
+                  }
+                : null
+            }
+            loading={isLoading}
+            onSelectPlace={(id) => set({ place: id })}
+            onViewChange={handleViewChange}
+            configured={mapConfigured}
+            adapterFactory={mapAdapterFactory}
+          />
+          <button
+            type="button"
+            onClick={() => requestLocation()}
+            disabled={geoState === "locating"}
+            className="absolute right-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
+          >
+            {geoState === "locating" ? t.locating : t.locateMe}
+          </button>
+          {geoState === "failed" && (
+            <p className="absolute right-3 top-[60px] z-10 m-0 max-w-[220px] rounded-md border border-draft-line bg-draft-wash px-2 py-1 font-kai text-caption leading-[1.5] text-draft">
+              {t.locateFailed}
+            </p>
+          )}
+          {pendingBounds && (
+            <button
+              type="button"
+              onClick={applyAreaSearch}
+              className="absolute left-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
+            >
+              {t.searchThisArea}
+            </button>
+          )}
+          {values.bounds && (
+            <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1 shadow-sm">
+              <span className="font-kai text-caption text-ink-3">{t.areaSearchActive}</span>
+              <button
+                type="button"
+                onClick={clearAreaSearch}
+                className="min-h-[36px] font-kai text-caption text-accent-strong hover:underline"
+              >
+                {t.clearAreaSearch}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* ── 碑帖实物列表：桌面左栏，窄屏可折叠 ─────────────── */}
+        <section
+          aria-labelledby="places-heading"
+          className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
+        >
+          <header className="px-3.5 pt-3">
             <h2 id="places-heading" className="m-0 font-zh text-title font-semibold text-ink">
               {t.visitObjectsTitle}
             </h2>
-            <Link to="/works" className="font-kai text-note text-accent-strong hover:underline">
-              {t.navWorks} →
-            </Link>
-          </div>
-          <button
-            type="button"
-            aria-expanded={listOpen}
-            aria-controls="place-list"
-            onClick={() => setListOpen((open) => !open)}
-            className="mt-2 mb-1 min-h-[44px] w-full rounded-full border border-line bg-surface-sunken px-3 font-kai text-note text-ink-2 lg:hidden"
-          >
-            {listOpen ? t.hideVisitObjects : t.showVisitObjects}
-          </button>
-        </header>
-
-        <div className="mt-2 space-y-2 px-3.5 pb-3">
-          <div className="grid grid-cols-2 gap-2">
-            <Select
-              value={country ? `country:${country}` : (province ?? "")}
-              onChange={(e) => changeRegion(e.target.value)}
-              aria-label={t.visitRegionLabel}
-              className="min-w-0"
+            <button
+              type="button"
+              aria-expanded={listOpen}
+              aria-controls="place-list"
+              onClick={() => setListOpen((open) => !open)}
+              className="mt-2 mb-1 min-h-[44px] w-full rounded-full border border-line bg-surface-sunken px-3 font-kai text-note text-ink-2 lg:hidden"
             >
-              <option value="">{t.provinceAll}</option>
-              {provinces
-                .filter((name) => name !== "overseas" || (province === "overseas" && !country))
-                .map((name) => (
-                  <option key={name} value={name}>
-                    {provinceLabel(name, locale)}
-                  </option>
-                ))}
-              {showCountries && (
-                <optgroup label={t.overseasCountriesLabel}>
-                  {overseasCountries.map((code) => (
-                    <option key={code} value={`country:${code}`}>
-                      {regionNames.of(code)}
+              {listOpen ? t.hideVisitObjects : t.showVisitObjects}
+            </button>
+          </header>
+
+          <div className="mt-2 space-y-2 px-3.5 pb-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Select
+                ref={regionSelectRef}
+                value={country ? `country:${country}` : (province ?? "")}
+                onChange={(e) => changeRegion(e.target.value)}
+                aria-label={t.visitRegionLabel}
+                className="min-w-0"
+              >
+                <option value="">{t.provinceAll}</option>
+                {provinces
+                  .filter((name) => name !== "overseas" || (province === "overseas" && !country))
+                  .map((name) => (
+                    <option key={name} value={name}>
+                      {provinceLabel(name, locale)}
                     </option>
                   ))}
-                </optgroup>
-              )}
-            </Select>
-            <Select
-              value={objectType ?? ""}
-              onChange={(e) =>
-                set(
-                  {
-                    object_type: (e.target.value || undefined) as ObjectType | undefined,
-                    place: undefined,
-                  },
-                  { history: "push" }
-                )
-              }
-              aria-label={t.visitObjectTypeLabel}
-              className="min-w-0"
-            >
-              <option value="">{t.visitObjectTypeAll}</option>
-              {Object.entries(objectTypes).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
+                {showCountries && (
+                  <optgroup label={t.overseasCountriesLabel}>
+                    {overseasCountries.map((code) => (
+                      <option key={code} value={`country:${code}`}>
+                        {regionNames.of(code)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </Select>
+              <Select
+                value={objectType ?? ""}
+                onChange={(e) =>
+                  set(
+                    {
+                      object_type: (e.target.value || undefined) as ObjectType | undefined,
+                      place: undefined,
+                    },
+                    { history: "push" }
+                  )
+                }
+                aria-label={t.visitObjectTypeLabel}
+                className="min-w-0"
+              >
+                <option value="">{t.visitObjectTypeAll}</option>
+                {Object.entries(objectTypes).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            {regionsQuery.isError && (
+              <ErrorNotice
+                message={String(regionsQuery.error)}
+                onRetry={() => regionsQuery.refetch()}
+              />
+            )}
           </div>
 
-          {regionsQuery.isError && (
-            <ErrorNotice
-              message={String(regionsQuery.error)}
-              onRetry={() => regionsQuery.refetch()}
-            />
-          )}
-        </div>
+          <PlacePreview placeId={values.place ?? null} onClose={() => set({ place: undefined })} />
 
-        <PlacePreview placeId={values.place ?? null} onClose={() => set({ place: undefined })} />
-
-        <div
-          id="place-list"
-          className={`min-h-0 flex-1 px-3 pb-4 lg:overflow-y-auto ${
-            listOpen ? "block" : "hidden lg:block"
-          }`}
-        >
-          {isLoading && <ListSkeleton rows={6} />}
-          {placesQuery.isError && (
-            <ErrorNotice
-              message={String(placesQuery.error)}
-              onRetry={() => placesQuery.refetch()}
-            />
-          )}
-          {objectsQuery.isError && (
-            <ErrorNotice
-              message={String(objectsQuery.error)}
-              onRetry={() => objectsQuery.refetch()}
-            />
-          )}
-          {!isLoading &&
-            !placesQuery.isError &&
-            !objectsQuery.isError &&
-            (objects.length ? (
-              <VisitObjects
-                objects={objects}
-                objectTypes={objectTypes}
-                selectedPlace={selectedPlace}
-                onShowPlace={selectFromList}
+          <div
+            id="place-list"
+            className={`min-h-0 flex-1 px-3 pb-4 lg:overflow-y-auto ${
+              listOpen ? "block" : "hidden lg:block"
+            }`}
+          >
+            {isLoading && <ListSkeleton rows={6} />}
+            {placesQuery.isError && (
+              <ErrorNotice
+                message={String(placesQuery.error)}
+                onRetry={() => placesQuery.refetch()}
               />
-            ) : (
-              <Empty label={t.noVisitObjects} />
-            ))}
-        </div>
-      </section>
+            )}
+            {objectsQuery.isError && (
+              <ErrorNotice
+                message={String(objectsQuery.error)}
+                onRetry={() => objectsQuery.refetch()}
+              />
+            )}
+            {!isLoading &&
+              !placesQuery.isError &&
+              !objectsQuery.isError &&
+              (objects.length ? (
+                <VisitObjects
+                  objects={objects}
+                  objectTypes={objectTypes}
+                  selectedPlace={selectedPlace}
+                  onShowPlace={selectFromList}
+                />
+              ) : (
+                <Empty label={t.noVisitObjects} />
+              ))}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
