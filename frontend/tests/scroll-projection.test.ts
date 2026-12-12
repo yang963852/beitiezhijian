@@ -85,8 +85,10 @@ describe("projectScrollPoint", () => {
     [800, 520],
     [340, 490],
     [340, 400],
+    [286, 298],
   ])("keeps every paper inside a %ix%i stage and clear of the ruler", (width, height) => {
     const stage = scrollFrame(width, height, SCROLL_MAX_LAYERS);
+    expect(stage.dy).toBeGreaterThan(44);
     for (const angle of [-SCROLL_MAX_ANGLE, -0.5, 0, 0.5, SCROLL_MAX_ANGLE]) {
       for (let layer = 0; layer < SCROLL_MAX_LAYERS; layer += 1) {
         for (const depth of [-1, 1]) {

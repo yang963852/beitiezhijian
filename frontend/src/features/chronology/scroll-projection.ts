@@ -29,9 +29,10 @@ const NARROW_MARGIN = 39;
  * 上下留白按最大转角取：纸层转到侧面时，一端抬高、一端下沉，
  * 留白不够就会顶出画面上缘或压到年尺上（年尺必须始终露在纸外）。
  */
-const TOP = 120;
+const CAPTION_HEIGHT = 60;
 const RULER_BOTTOM = 43;
-const LABEL_BAND = 120;
+const RULER_GAP = 16;
+const EDGE_RATIO = 0.7;
 const PATH_STEPS = 48;
 
 export interface ScrollFrame {
@@ -78,8 +79,14 @@ export function scrollFrame(width: number, height: number, layers: number): Scro
     rulerY,
     layers: count,
     // 少于三层时沿用三层视图的纸幅，纸的大小不随对照件数变化。
-    dy: (rulerY - TOP - LABEL_BAND) / Math.max(count - 1, 2),
+    dy:
+      Math.max(1, rulerY - CAPTION_HEIGHT - RULER_GAP) / (Math.max(count - 1, 2) + 2 * EDGE_RATIO),
   };
+}
+
+/** 纸幅的竖向中心（中间一槽的基线）：空窗口的提示写在这里。 */
+export function paperCenterY(frame: ScrollFrame): number {
+  return CAPTION_HEIGHT + frame.dy * (EDGE_RATIO + 1);
 }
 
 /** 跨公元前后时跳过不存在的 0 年：公元前 1 年与公元 1 年只隔一个刻度。 */
@@ -121,7 +128,7 @@ export function projectScrollPoint(frame: ScrollFrame, input: ScrollProjectInput
       (1 - distance * PERSPECTIVE);
   // 只有一层时放在中间一槽的位置，纸幅与三层视图一致。
   const slot = frame.layers === 1 ? 1 : input.layer;
-  const base = TOP + frame.dy * slot;
+  const base = CAPTION_HEIGHT + frame.dy * (EDGE_RATIO + slot);
 
   const y =
     base +

@@ -18,8 +18,17 @@ export interface ChronologyWindow {
 }
 
 /** 以目标年份为中心的闭区间；只用于展示尺度，不进入 URL。 */
-export function windowAroundYear(year: number): ChronologyWindow {
-  return { start: year - CHRONOLOGY_WINDOW_RADIUS, end: year + CHRONOLOGY_WINDOW_RADIUS };
+export function windowAroundYear(
+  year: number,
+  radius = CHRONOLOGY_WINDOW_RADIUS
+): ChronologyWindow {
+  // 公元前 1 年的下一年是公元 1 年，跨界时不能把 0 算入跨度。
+  const start = year - radius;
+  const end = year + radius;
+  return {
+    start: year > 0 && start <= 0 ? start - 1 : start,
+    end: year < 0 && end >= 0 ? end + 1 : end,
+  };
 }
 
 /** 把 URL 的 year 定位换算为 T50 的 year_start/year_end 请求参数。 */

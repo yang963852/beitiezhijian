@@ -160,7 +160,8 @@ export const enStrings: Strings = {
     "This dynasty has no fixed end year and no work on this page can be placed on the axis; pick a period or keep reading the list below.",
   chronology3DLoading: "Unrolling the years…",
   chronology3DLabel: "3D chronology cylinder: early years at the bottom, later at the top",
-  chronology3DError: (message) => `The cylinder failed to load; the unrolled view is shown: ${message}`,
+  chronology3DError: (message) =>
+    `The cylinder failed to load; the unrolled view is shown: ${message}`,
   chronology3DWebglUnavailable:
     "WebGL 2 is unavailable, so the cylinder cannot be shown; the unrolled view stays readable.",
   chronology3DContextLost:
@@ -181,6 +182,13 @@ export const enStrings: Strings = {
   chronologySpaceLabel: "Comparison space",
   chronologySpaceScroll: "Unrolled",
   chronologySpaceCylinder: "Cylinder",
+  chronologyScrollEmpty: "No works to compare in this period",
+  chronologyZoom: "Time scale",
+  chronologyDecade: "10 years",
+  chronologyHalfCentury: "50 years",
+  chronologyFullDynasty: "Dynasty",
+  chronologyTruncated: (count) =>
+    `Showing the first ${count} works. Narrow the period or see all results.`,
   chronologyScrollLabel:
     "Unrolled comparison: the year ruler stays fixed below, drag sideways to turn the papers, titles always face the reader",
   chronologyScrollViewLabel: "Unrolled view",

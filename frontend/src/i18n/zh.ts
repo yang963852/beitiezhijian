@@ -175,6 +175,12 @@ export interface Strings {
   chronologySpaceScroll: string;
   chronologySpaceCylinder: string;
   chronologyScrollLabel: string;
+  chronologyScrollEmpty: string;
+  chronologyZoom: string;
+  chronologyDecade: string;
+  chronologyHalfCentury: string;
+  chronologyFullDynasty: string;
+  chronologyTruncated: (count: number) => string;
   chronologyScrollViewLabel: string;
   chronologyScrollFront: string;
   chronologyScrollOblique: string;
@@ -392,6 +398,12 @@ export const zhStrings: Strings = {
   chronologySpaceScroll: "展卷",
   chronologySpaceCylinder: "圆柱",
   chronologyScrollLabel: "展卷对照：年尺固定在下，纸层可横向拖动转动，题名始终正对读者",
+  chronologyScrollEmpty: "这一段暂无可对照的作品",
+  chronologyZoom: "时间尺度",
+  chronologyDecade: "十年",
+  chronologyHalfCentury: "五十年",
+  chronologyFullDynasty: "本朝",
+  chronologyTruncated: (count) => `仅展示前 ${count} 件，可缩小时间范围或查看全部结果。`,
   chronologyScrollViewLabel: "展卷视角",
   chronologyScrollFront: "正面看",
   chronologyScrollOblique: "侧面看",
@@ -400,7 +412,8 @@ export const zhStrings: Strings = {
   chronologyScrollSpan: (years) => `前后相距 ${years} 年`,
   chronologyScrollApproximate: "约",
   chronologyScrollOnAxis: "上轴",
-  chronologyScrollMaxLayers: (count) => `展卷最多摊开 ${count} 层，其余留在本目录；点目录即上轴对照。`,
+  chronologyScrollMaxLayers: (count) =>
+    `展卷最多摊开 ${count} 层，其余留在本目录；点目录即上轴对照。`,
 
   notesTitle: "笔记",
   notesHint: "按发布时间阅读作者文章。",

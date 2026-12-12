@@ -269,7 +269,9 @@ describe("CataloguePage 3D entry", () => {
 
     expect(screen.getByTestId("location").textContent).toBe("/chronology");
     expect(
-      directory(container).getByRole("button", { name: /九成宫醴泉铭/ }).closest("li")
+      directory(container)
+        .getByRole("button", { name: /九成宫醴泉铭/ })
+        .closest("li")
     ).toHaveAttribute("aria-current", "true");
   });
 
@@ -317,7 +319,9 @@ describe("CataloguePage 3D entry", () => {
     );
     expect(await screen.findByTestId("scroll-timeline")).toBeInTheDocument();
     expect(
-      directory(container).getByRole("button", { name: /九成宫醴泉铭/ }).closest("li")
+      directory(container)
+        .getByRole("button", { name: /九成宫醴泉铭/ })
+        .closest("li")
     ).toHaveAttribute("aria-current", "true");
   });
 
@@ -330,6 +334,35 @@ describe("CataloguePage 3D entry", () => {
     await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
 
     expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "618-907");
+  });
+
+  it("shares the scale across views and restores it on Back without changing the query", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?dynasty=tang"]);
+    await screen.findByText("九成宫醴泉铭");
+    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    await userEvent.click(screen.getByRole("button", { name: "十年" }));
+    await userEvent.click(screen.getByRole("button", { name: "圆柱" }));
+    expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "627-637");
+    await userEvent.click(screen.getByTestId("timeline-open"));
+    await screen.findByText("作品详情");
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "627-637");
+    expect(screen.getByTestId("location")).toHaveTextContent("/chronology?dynasty=tang#work-w1");
+    await userEvent.click(screen.getByRole("button", { name: "五十年" }));
+    expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "607-657");
+    await userEvent.click(screen.getByRole("button", { name: "本朝" }));
+    expect(await screen.findByTestId("timeline-stub")).toHaveAttribute("data-window", "618-907");
+  });
+
+  it("keeps the ruler when a year has no works and does not guess a dynasty", async () => {
+    vi.stubGlobal("fetch", mockApi([]));
+    renderPage(["/chronology?year=650"]);
+    await userEvent.click(screen.getByRole("button", { name: "展卷看年代" }));
+    expect(await screen.findByText("这一段暂无可对照的作品")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "本朝" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "十年" }));
+    expect(await screen.findByText("645–655")).toBeInTheDocument();
   });
 
   it("returns to the same year and focuses its work after leaving 3D", async () => {

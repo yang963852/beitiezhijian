@@ -27,9 +27,11 @@ import {
 } from "./gesture";
 import {
   axisRatio,
+  axisYear,
   clampScrollAngle,
   paperLinePath,
   paperPath,
+  paperCenterY,
   projectScrollPoint,
   rulerX,
   SCROLL_DRAG_TURNS,
@@ -69,12 +71,14 @@ const ARROW_SPAN = 0.02;
 const CLICK_SUPPRESSION_MS = 150;
 
 /** 标题过宽时截断；完整标题由目录承担。 */
-function fitTitle(title: string): string {
+function fitTitle(title: string, available: number): string {
+  // 给省略号和描边留出空间，窄屏上按标记所在一侧的实际宽度截断。
+  const budget = Math.min(TITLE_BUDGET, Math.floor((available - 22) / 10));
   const chars = [...title];
   let width = 0;
   for (let index = 0; index < chars.length; index += 1) {
-    width += /[⺀-鿿豈-﫿＀-￯]/.test(chars[index]) ? 2 : 1;
-    if (width > TITLE_BUDGET) return `${chars.slice(0, Math.max(index, 1)).join("")}…`;
+    width += /[^\x20-\x7e]|[MW]/.test(chars[index]) ? 2 : 1;
+    if (width > budget) return `${chars.slice(0, Math.max(index, 1)).join("")}…`;
   }
   return title;
 }
@@ -246,7 +250,28 @@ export function ScrollTimeline({
     rulerX(frame, marker.isRange ? marker.endYear : marker.startYear, timelineWindow)
   );
   const years = layers.map((marker) => (marker.isRange ? marker.endYear : marker.startYear));
-  const spanYears = years.length > 1 ? Math.max(...years) - Math.min(...years) : null;
+  // 区间裁剪点与约年都不能用来断言两件作品的确切年差。
+  const spanYears =
+    years.length > 1 && layers.every((marker) => marker.kind === "certain")
+      ? axisYear(Math.max(...years)) - axisYear(Math.min(...years))
+      : null;
+  // 年尺保留所有点，题名旁补充挤不下的年份。当前项优先占用文字位置。
+  const gap = timelineWindow.startYear < 0 ? 106 : 56;
+  const available = (x: number) => x >= gap / 2 && x <= frame.width - gap / 2;
+  const labels = new Set<number>();
+  const occupied: number[] = [];
+  const reserve = (x: number) => {
+    if (!available(x) || occupied.some((other) => Math.abs(x - other) < gap)) return false;
+    occupied.push(x);
+    return true;
+  };
+  const selectedIndex = layers.findIndex((marker) => marker.workId === selectedWorkId);
+  for (const index of new Set([selectedIndex, ...layers.keys()])) {
+    if (index >= 0 && !layers[index].isRange && reserve(anchors[index])) labels.add(index);
+  }
+  const visibleTicks = new Set(
+    ticks.filter((year) => reserve(rulerX(frame, year, timelineWindow)))
+  );
   // 题名的描边底色：与纸面同色，让字压在线条上也读得清。
   const halo = "scroll-halo";
 
@@ -296,9 +321,11 @@ export function ScrollTimeline({
               <stop offset="1" style={{ stopColor: "var(--color-line)" }} />
             </linearGradient>
           </defs>
-          <text x={20} y={28} className="font-kai text-caption fill-ink-3" textAnchor="start">
-            {t.chronologyScrollCaption}
-          </text>
+          {(spanYears === null || frame.width >= (locale === "en" ? 500 : 340)) && (
+            <text x={20} y={28} className="font-kai text-caption fill-ink-3" textAnchor="start">
+              {t.chronologyScrollCaption}
+            </text>
+          )}
           {spanYears !== null && (
             <text
               x={frame.width - 20}
@@ -307,6 +334,17 @@ export function ScrollTimeline({
               textAnchor="end"
             >
               {t.chronologyScrollSpan(spanYears)}
+            </text>
+          )}
+          {layers.length === 0 && (
+            // 窗口里没有可上轴的作品：年尺仍在，告诉读者这一段是空的。
+            <text
+              x={frame.width / 2}
+              y={paperCenterY(frame)}
+              textAnchor="middle"
+              className="font-kai text-note fill-ink-3"
+            >
+              {t.chronologyScrollEmpty}
             </text>
           )}
           {layers.map((marker, index) => (
@@ -340,14 +378,16 @@ export function ScrollTimeline({
                   strokeWidth={0.7}
                   opacity={0.5}
                 />
-                <text
-                  x={x}
-                  y={frame.rulerY + 24}
-                  className="font-reading text-caption tabular-nums fill-ink-3"
-                  textAnchor="middle"
-                >
-                  {formatAxisYear(year, locale)}
-                </text>
+                {visibleTicks.has(year) && (
+                  <text
+                    x={x}
+                    y={frame.rulerY + 24}
+                    className="font-reading text-caption tabular-nums fill-ink-3"
+                    textAnchor="middle"
+                  >
+                    {formatAxisYear(year, locale)}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -366,8 +406,9 @@ export function ScrollTimeline({
             const endRatio = axisRatio(marker.endYear, timelineWindow);
             const pointAt = (ratio: number) =>
               projectScrollPoint(frame, { ratio, layer: index, angle });
-            const left = point.x > frame.width * 0.56;
-            const title = fitTitle((locale === "en" && marker.titleEn) || marker.title);
+            const left = point.x > frame.width / 2;
+            const title = (locale === "en" && marker.titleEn) || marker.title;
+            const labelWidth = (left ? point.x : frame.width - point.x) - LABEL_GAP;
             return (
               <g key={marker.workId}>
                 <line
@@ -462,8 +503,20 @@ export function ScrollTimeline({
                     strokeWidth={4}
                     paintOrder="stroke"
                   >
-                    {title}
+                    {fitTitle(title, labelWidth)}
                   </text>
+                  {!marker.isRange && !labels.has(index) && (
+                    <text
+                      x={point.x + (left ? -LABEL_GAP : LABEL_GAP)}
+                      y={point.y + 14}
+                      textAnchor={left ? "end" : "start"}
+                      className={`font-reading text-caption tabular-nums ${fill} ${halo}`}
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                    >
+                      {formatAxisYear(anchorYear, locale)}
+                    </text>
+                  )}
                   <circle cx={point.x} cy={point.y} r={HIT_RADIUS} fill="transparent" />
                 </g>
                 {/* 年尺上的年标：与圆点同属一件作品，但只做指针，避免重复进入读屏。 */}
@@ -473,16 +526,18 @@ export function ScrollTimeline({
                   className="cursor-pointer"
                 >
                   <circle cx={anchors[index]} cy={frame.rulerY} r={4} className={fill} />
-                  <text
-                    x={anchors[index]}
-                    y={frame.rulerY + 24}
-                    className={`font-reading text-body tabular-nums ${fill} ${halo}`}
-                    textAnchor="middle"
-                    strokeWidth={4}
-                    paintOrder="stroke"
-                  >
-                    {formatAxisYear(anchorYear, locale)}
-                  </text>
+                  {labels.has(index) && (
+                    <text
+                      x={anchors[index]}
+                      y={frame.rulerY + 24}
+                      className={`font-reading text-body tabular-nums ${fill} ${halo}`}
+                      textAnchor="middle"
+                      strokeWidth={4}
+                      paintOrder="stroke"
+                    >
+                      {formatAxisYear(anchorYear, locale)}
+                    </text>
+                  )}
                 </g>
               </g>
             );

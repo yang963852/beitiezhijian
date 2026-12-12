@@ -75,6 +75,27 @@ function pointer(type: string, clientX: number, clientY: number) {
 }
 
 describe("ScrollTimeline", () => {
+  it("does not count a year zero or turn ranges into precise year differences", () => {
+    const { unmount } = renderTimeline(
+      [marker("a", { startYear: -1, endYear: -1 }), marker("b", { startYear: 1, endYear: 1 })],
+      { window: { startYear: -5, endYear: 5 } }
+    );
+    expect(screen.getByText("前后相距 1 年")).toBeInTheDocument();
+    unmount();
+    renderTimeline([marker("a"), marker("b", { kind: "range", isRange: true, endYear: 790 })]);
+    expect(screen.queryByText(/前后相距/)).not.toBeInTheDocument();
+  });
+
+  it("shows nearby years once and keeps the selected year on the ruler", () => {
+    const { container } = renderTimeline(
+      [marker("a"), marker("b", { startYear: 751, endYear: 751 })],
+      { selectedWorkId: "b" }
+    );
+    expect(screen.getAllByText("750")).toHaveLength(1);
+    expect(marks(container)[0]).toHaveTextContent("750");
+    expect(screen.getByText("751").closest("g")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("shows one focusable mark per compared work and keeps at most three layers", () => {
     const { container } = renderTimeline([
       marker("a", { startYear: 720, endYear: 720 }),

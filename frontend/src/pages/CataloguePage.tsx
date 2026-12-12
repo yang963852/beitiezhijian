@@ -187,32 +187,38 @@ function workContainsYear(work: WorkSummary, year: number): boolean {
   return false;
 }
 
-/**
- * 展卷入口的片段：以作品的数值锚点为中心，前后各取一个窗口半宽。
- * 年代待考或仅朝代的作品没有锚点，不给它们编造窗口。
- */
-function entryWindow(work: WorkSummary | null): TimelineWindow | null {
+/** 尺度窗口的中心年：有数值锚点才给；年代待考或仅朝代的作品没有锚点，不给它们编造年份。 */
+function anchorYearOf(work: WorkSummary | null): number | null {
   const info = work ? workChronology(work) : null;
-  if (!info || !info.numeric || info.anchorYear === null) return null;
-  const around = windowAroundYear(info.anchorYear);
-  return { startYear: around.start, endYear: around.end };
+  return info && info.numeric ? info.anchorYear : null;
 }
+
+/** 时间尺度（§03「缩放改用 十年 / 五十年 / 本朝」）：都是围绕同一中心年展开的窗口。 */
+type ChronologyZoom = "decade" | "half" | "dynasty";
+const DECADE_RADIUS = 5;
 
 interface ReaderState {
   view: "list" | "3d";
   space: "scroll" | "cylinder";
+  /** null 表示沿用默认尺度；尺度不进 URL，只留在这次浏览的返回点里。 */
+  zoom: ChronologyZoom | null;
+}
+
+function restoredZoom(value: unknown): ChronologyZoom | null {
+  return value === "decade" || value === "half" || value === "dynasty" ? value : null;
 }
 
 /**
- * 返回原处（§06）：只有本页面在明确动作时写下的返回点才恢复阅读方式与空间。
+ * 返回原处（§06）：只有本页面在明确动作时写下的返回点才恢复阅读方式、空间与尺度。
  * 分享链接与外部直达不带路由状态，因此仍从二维列表开始。
  */
 function restoredReader(state: unknown): ReaderState {
-  if (!state || typeof state !== "object") return { view: "list", space: "scroll" };
-  const value = state as { view?: unknown; space?: unknown };
+  if (!state || typeof state !== "object") return { view: "list", space: "scroll", zoom: null };
+  const value = state as { view?: unknown; space?: unknown; zoom?: unknown };
   return {
     view: value.view === "3d" ? "3d" : "list",
     space: value.space === "cylinder" ? "cylinder" : "scroll",
+    zoom: restoredZoom(value.zoom),
   };
 }
 
@@ -258,6 +264,7 @@ export function CataloguePage() {
     restoredReader(location.state).space === "cylinder" && supportsWebgl2() ? "cylinder" : "scroll"
   );
   const [timelineError, setTimelineError] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(() => restoredReader(location.state).zoom);
   const [timelineAttempt, setTimelineAttempt] = useState(0);
   const [Timeline3DView, setTimeline3DView] = useState(createTimeline3DView);
   // 当前项（§03）：目录与两种空间共用；只有明确点选才会改写。
@@ -335,28 +342,36 @@ export function CataloguePage() {
     () => items.find((work) => workChronology(work).kind === "certain") ?? null,
     [items]
   );
-  const { timelineWindow, entryWindowUsed } = useMemo(() => {
-    if (year !== undefined) {
-      const around = windowAroundYear(year);
-      return {
-        timelineWindow: { startYear: around.start, endYear: around.end },
-        entryWindowUsed: false,
-      };
+  const focusedYear = year ?? anchorYearOf(focusMatch);
+  const centerYear = focusedYear ?? anchorYearOf(entryCandidate);
+  // 不按年份猜测并存政权的归属。本朝只取显式筛选或入口作品的朝代。
+  const periodId = (focusMatch ?? (year === undefined ? entryCandidate : null))?.dynasty_id;
+  const period = selectedDynasty ?? dynasties.find((entry) => entry.id === periodId);
+  const hasPeriod = period?.end_year != null && period.start_year !== 0 && period.end_year !== 0;
+  const defaultDynasty = focusedYear == null && selectedDynasty != null;
+  const activeZoom =
+    hasPeriod && (zoom === "dynasty" || centerYear == null || (!zoom && defaultDynasty))
+      ? "dynasty"
+      : zoom === "decade"
+        ? "decade"
+        : "half";
+  const radius = activeZoom === "decade" ? DECADE_RADIUS : CHRONOLOGY_WINDOW_RADIUS;
+  const timelineWindow = useMemo<TimelineWindow | null>(() => {
+    if (activeZoom === "dynasty" && period?.end_year != null) {
+      return { startYear: period.start_year, endYear: period.end_year };
     }
-    const focused = entryWindow(focusMatch);
-    if (focused) return { timelineWindow: focused, entryWindowUsed: true };
-    if (selectedDynasty && selectedDynasty.end_year != null) {
-      return {
-        timelineWindow: {
-          startYear: selectedDynasty.start_year,
-          endYear: selectedDynasty.end_year,
-        },
-        entryWindowUsed: false,
-      };
-    }
-    const fallback = entryWindow(entryCandidate);
-    return { timelineWindow: fallback, entryWindowUsed: fallback !== null };
-  }, [year, focusMatch, entryCandidate, selectedDynasty]);
+    if (centerYear == null) return null;
+    const around = windowAroundYear(centerYear, radius);
+    return { startYear: around.start, endYear: around.end };
+  }, [activeZoom, centerYear, period, radius]);
+
+  function changeZoom(next: ChronologyZoom) {
+    setZoom(next);
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: { view, space, zoom: next } }
+    );
+  }
 
   /**
    * 明确切换对照空间（§07 两种空间用同一批作品对照）：
@@ -377,7 +392,7 @@ export function CataloguePage() {
     setSpace(next);
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
-      { replace: true, state: { view, space: next } }
+      { replace: true, state: { view, space: next, zoom } }
     );
   }
 
@@ -395,7 +410,7 @@ export function CataloguePage() {
     setView(next);
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
-      { replace: true, state: { view: next, space } }
+      { replace: true, state: { view: next, space, zoom } }
     );
   }
 
@@ -445,8 +460,10 @@ export function CataloguePage() {
   const currentWorkId = useMemo(() => {
     const onAxis = new Set(timelineWorks.map((work) => work.id));
     if (selectedWorkId && onAxis.has(selectedWorkId)) return selectedWorkId;
+    // 本朝目录可能超出二维列表的当前页，后退时仍可按片段恢复选中项。
+    if (hashWorkId && onAxis.has(hashWorkId)) return hashWorkId;
     return focusMatch && onAxis.has(focusMatch.id) ? focusMatch.id : null;
-  }, [selectedWorkId, focusMatch, timelineWorks]);
+  }, [selectedWorkId, hashWorkId, focusMatch, timelineWorks]);
 
   const directoryRows = useRef(new Map<string, HTMLLIElement>());
 
@@ -464,7 +481,8 @@ export function CataloguePage() {
       const picked = comparedIds
         .map((id) => byId.get(id))
         .filter((work): work is WorkSummary => Boolean(work));
-      if (picked.length > 0) return layerOrder(picked);
+      if (picked.length > 0 && (!currentWorkId || comparedIds.includes(currentWorkId)))
+        return layerOrder(picked);
     }
     return layerOrder(
       defaultComparison(timelineWorks, currentWorkId)
@@ -574,22 +592,27 @@ export function CataloguePage() {
 
   // T52/T55：进入详情前把作品片段写回编年条目（replace），
   // 从详情返回时可回到同一处并重新聚焦同一作品。
-  function openWork(workId: string) {
+  function rememberWork(workId: string) {
     const hash = `#work-${encodeURIComponent(workId)}`;
     navigate(`/chronology${location.search}${hash}`, {
       replace: true,
-      state: { view, space },
+      state: { view, space, zoom: activeZoom },
     });
+  }
+
+  function openWork(workId: string) {
+    rememberWork(workId);
     navigate(`/works/${workId}`);
   }
 
   /** 目录或空间的明确点选：只同步当前项，不离开展卷。 */
   function selectWork(workId: string) {
     setSelectedWorkId(workId);
-    if (space !== "scroll") return;
     // 展卷：点目录即上轴对照；满三层时替换最早加入的那一层。
     setComparedIds((previous) => {
-      const current = previous ?? defaultComparison(timelineWorks, currentWorkId);
+      const current =
+        previous?.filter((id) => comparedSet.has(id)) ??
+        defaultComparison(timelineWorks, currentWorkId);
       if (current.includes(workId)) return current;
       const next = [...current];
       if (next.length >= SCROLL_MAX_LAYERS) next.shift();
@@ -716,7 +739,7 @@ export function CataloguePage() {
       </div>
 
       {/* ── 年份定位提示：year 只定位，清除后回到全部年代 ── */}
-      {year !== undefined && (
+      {year !== undefined && view === "list" && (
         <div
           role="status"
           className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
@@ -735,7 +758,7 @@ export function CataloguePage() {
         </div>
       )}
 
-      {timelineFailureText && (
+      {view === "3d" && timelineFailureText && (
         <ErrorNotice message={timelineFailureText} onRetry={() => changeSpace("cylinder")} />
       )}
 
@@ -755,18 +778,44 @@ export function CataloguePage() {
                 </button>
               ))}
             </div>
-            {entryWindowUsed && (
+            <div role="group" aria-label={t.chronologyZoom} className="chronology-mode">
+              {(["decade", "half", "dynasty"] as const).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={activeZoom === level}
+                  disabled={level === "dynasty" ? !hasPeriod : centerYear == null}
+                  onClick={() => changeZoom(level)}
+                  className="font-zh text-note disabled:opacity-50"
+                >
+                  {level === "decade"
+                    ? t.chronologyDecade
+                    : level === "half"
+                      ? t.chronologyHalfCentury
+                      : t.chronologyFullDynasty}
+                </button>
+              ))}
+            </div>
+            <span className="font-reading text-note tabular-nums">
+              {formatAxisYear(timelineWindow.startYear, locale)}–
+              {formatAxisYear(timelineWindow.endYear, locale)}
+            </span>
+            {activeZoom !== "dynasty" && (
               <p
                 role="status"
                 className="m-0 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
               >
-                {t.chronology3DEntryFrom(CHRONOLOGY_WINDOW_RADIUS)}
+                {year === undefined
+                  ? t.chronology3DEntryFrom(radius)
+                  : t.chronologyYearFocus(year, radius)}
               </p>
             )}
           </div>
           <div className="timeline-reader">
             <div className="relative min-w-0 overflow-hidden bg-surface">
-              {space === "scroll" ? (
+              {!timelineQuery.data ? (
+                timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />
+              ) : space === "scroll" ? (
                 <ScrollTimeline
                   window={timelineWindow}
                   markers={scrollMarkers}
@@ -824,12 +873,17 @@ export function CataloguePage() {
             </div>
             <div className="timeline-directory">
               <div className="sticky top-0 bg-surface-sunken px-4 py-3">
-                {filteredTotal !== undefined && (
+                {filteredTotal !== undefined && timelineQuery.data && (
                   <h2 className="m-0 font-kai text-body text-ink-2">
                     {t.chronology3DScope(filteredTotal, windowTotal)}
                   </h2>
                 )}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {timelineQuery.data && windowTotal > timelineItems.length && (
+                    <span className="font-kai text-caption text-ink-3">
+                      {t.chronologyTruncated(timelineItems.length)}
+                    </span>
+                  )}
                   {offAxisCount > 0 && (
                     <span className="font-kai text-caption text-ink-3">
                       {t.chronology3DOffAxis(offAxisCount)}
@@ -849,7 +903,6 @@ export function CataloguePage() {
                   </p>
                 )}
               </div>
-              {timelineQuery.isLoading && <Loading label={t.chronology3DLoading} />}
               {timelineQuery.isError && (
                 <ErrorNotice
                   message={String(timelineQuery.error)}
@@ -902,14 +955,7 @@ export function CataloguePage() {
                           <Link
                             to={`/works/${work.id}`}
                             aria-label={`${title} · ${t.detailLabel}`}
-                            onClick={() => {
-                              // 先把当前项写回编年条目，后退时回到同一处。
-                              const hash = `#work-${encodeURIComponent(work.id)}`;
-                              navigate(`/chronology${location.search}${hash}`, {
-                                replace: true,
-                                state: { view, space },
-                              });
-                            }}
+                            onClick={() => rememberWork(work.id)}
                             className="text-accent no-underline hover:underline"
                           >
                             {t.detailLabel} →
