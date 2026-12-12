@@ -25,6 +25,10 @@ describe("windowAroundYear", () => {
       year_end: 804,
     });
   });
+  it("keeps the requested radius across the BCE boundary without a year zero", () => {
+    expect(windowAroundYear(5, 5)).toEqual({ start: -1, end: 10 });
+    expect(windowAroundYear(-1, 5)).toEqual({ start: -6, end: 5 });
+  });
 });
 
 describe("workChronology", () => {

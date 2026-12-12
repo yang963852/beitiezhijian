@@ -2,8 +2,6 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  geolocationDenied,
-  markGeolocationDenied,
   readStoredRegion,
   requestCityLocation,
   writeStoredRegion,
@@ -35,15 +33,6 @@ describe("stored region", () => {
     writeStoredRegion({ province: "陕西" });
     writeStoredRegion(null);
     expect(readStoredRegion()).toBeNull();
-  });
-});
-
-describe("geolocation preference", () => {
-  it("records and reads the denied marker", () => {
-    expect(geolocationDenied()).toBe(false);
-    markGeolocationDenied();
-    expect(geolocationDenied()).toBe(true);
-    expect(localStorage.getItem("beitie.map.geolocation")).toBe("denied");
   });
 });
 

@@ -205,4 +205,77 @@ describe("Timeline3D label selection", () => {
 
     unmount();
   });
+
+  it("opens the work only when the already selected label is clicked again", async () => {
+    const onSelectWork = vi.fn();
+    const onOpenWork = vi.fn();
+    const onFailure = vi.fn();
+    const { unmount } = render(
+      <Timeline3D
+        window={{ startYear: 700, endYear: 800 }}
+        dynasties={[]}
+        works={[work as never]}
+        locale="zh"
+        theme="light"
+        label="三维编年"
+        selectedWorkId="w1"
+        onSelectWork={onSelectWork}
+        onOpenWork={onOpenWork}
+        onFailure={onFailure}
+        createCanvas={fakeCanvas}
+        measureText={(text) => [...text].length * 20}
+      />
+    );
+
+    await waitFor(() => expect(rendererState.instances.length).toBe(1));
+    const renderer = rendererState.instances[0] as unknown as {
+      domElement: HTMLCanvasElement;
+      camera: PerspectiveCamera;
+    };
+    const canvas = renderer.domElement;
+    Object.defineProperty(canvas, "getBoundingClientRect", {
+      configurable: true,
+      value: vi.fn(() => ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      })),
+    });
+
+    // 唯一标签的本地角度为 0，转到正面后仍在原处。
+    const labelWorld = new Vector3(
+      0,
+      ATLAS_WORLD_HEIGHT / 2,
+      CYLINDER_RADIUS + LABEL_RADIUS_EXTRA
+    ).project(renderer.camera);
+    const point = projectClick(labelWorld);
+    const firePointer = (type: string, clientX: number, clientY: number) => {
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX,
+          clientY,
+          bubbles: true,
+        })
+      );
+    };
+
+    firePointer("pointerdown", point.clientX, point.clientY);
+    firePointer("pointerup", point.clientX, point.clientY);
+
+    expect(onOpenWork).toHaveBeenCalledWith("w1");
+    expect(onSelectWork).not.toHaveBeenCalled();
+
+    unmount();
+  });
 });

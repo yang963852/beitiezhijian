@@ -21,6 +21,8 @@ export const enStrings: Strings = {
   routeLoadError: "A page resource failed to load. Reload to try again.",
   backHome: "Back to map",
   backToWorks: "Works",
+  originBackToPerson: "Back to calligrapher",
+  originBackToPersonDynasty: (dynasty) => `Back to calligrapher · ${dynasty}`,
   retry: "Retry",
   notFoundTitle: "Record not found",
   notFoundHint: "It may have been removed, or the link is wrong.",
@@ -56,9 +58,12 @@ export const enStrings: Strings = {
   detailLabel: "Details",
   selectedPlaceLabel: "Selected place",
   closePreviewLabel: "Close preview",
-  locateMe: "Locate me",
+  locateMe: "Near me",
   locating: "Locating…",
-  locateFailed: "Location unavailable; choose a province manually.",
+  locateFailed:
+    "Location unavailable; choose a province or country. The list still shows the whole country.",
+  searchPlaces: "Search places",
+  findWorks: "Find works",
   searchThisArea: "Search this area",
   clearAreaSearch: "Clear area search",
   areaSearchActive: "Showing results within the map area",
@@ -147,27 +152,56 @@ export const enStrings: Strings = {
     `No work for ${year} on this page; page through or show all years.`,
   chronologyViewModeLabel: "Reading mode",
   chronologyView2D: "List view",
-  chronologyView3D: "3D view",
+  chronologyView3D: "Unroll the years",
   chronologyBackToList: "Back to list",
   chronology3DNoWindow:
-    "Choose a dynasty or enter the chronology from a work's year to open the 3D view.",
+    "No work on this page can be placed on the axis; pick a period or keep reading the list below.",
   chronology3DOpenEnded:
-    "This dynasty has no fixed end year, so no 3D window can be built; enter from a work year.",
-  chronology3DLoading: "Loading the 3D chronology…",
+    "This dynasty has no fixed end year and no work on this page can be placed on the axis; pick a period or keep reading the list below.",
+  chronology3DLoading: "Unrolling the years…",
   chronology3DLabel: "3D chronology cylinder: early years at the bottom, later at the top",
-  chronology3DError: (message) => `The 3D view failed to load: ${message}`,
-  chronology3DWebglUnavailable: "WebGL 2 is unavailable; the list view is shown.",
+  chronology3DError: (message) =>
+    `The cylinder failed to load; the unrolled view is shown: ${message}`,
+  chronology3DWebglUnavailable:
+    "WebGL 2 is unavailable, so the cylinder cannot be shown; the unrolled view stays readable.",
   chronology3DContextLost:
-    "The 3D context was lost; the list view is shown and can be retried manually.",
+    "The cylinder was interrupted; the unrolled view is shown and the cylinder can be retried manually.",
   chronology3DLowFps:
-    "The 3D frame rate is too low; the list view is shown and can be retried manually.",
+    "The cylinder's frame rate is too low; the unrolled view is shown and the cylinder can be retried manually.",
   chronology3DEarly: "Early",
   chronology3DLate: "Late",
   chronology3DCaption:
     "Early years at the bottom, later at the top; drag to rotate or switch to the list at any time.",
   chronology3DNoNumeric:
     "No works in this window can be placed on the axis; see the list for date-uncertain works.",
-  chronology3DWorks: (numeric, total) => `${numeric} on the axis / ${total} in the window`,
+  chronology3DScope: (filtered, windowed) =>
+    `${filtered} in the filter · ${windowed} in this time window`,
+  chronology3DOffAxis: (count) => `${count} of them have uncertain dates and stay off the axis`,
+  chronology3DEntryFrom: (radius) => `Unrolled from here, ${radius} years on each side`,
+  chronologySeeAllResults: "See all results",
+  chronologySpaceLabel: "Comparison space",
+  chronologySpaceScroll: "Unrolled",
+  chronologySpaceCylinder: "Cylinder",
+  chronologyScrollEmpty: "No works to compare in this period",
+  chronologyZoom: "Time scale",
+  chronologyDecade: "10 years",
+  chronologyHalfCentury: "50 years",
+  chronologyFullDynasty: "Dynasty",
+  chronologyTruncated: (count) =>
+    `Showing the first ${count} works. Narrow the period or see all results.`,
+  chronologyScrollLabel:
+    "Unrolled comparison: the year ruler stays fixed below, drag sideways to turn the papers, titles always face the reader",
+  chronologyScrollViewLabel: "Unrolled view",
+  chronologyScrollFront: "Front view",
+  chronologyScrollOblique: "Side view",
+  chronologyScrollHint:
+    "Drag sideways to turn; click a title to preview, click again for the detail page.",
+  chronologyScrollCaption: "Same-era comparison / one work per layer",
+  chronologyScrollSpan: (years) => `${years} years apart`,
+  chronologyScrollApproximate: "c.",
+  chronologyScrollOnAxis: "On the scroll",
+  chronologyScrollMaxLayers: (count) =>
+    `At most ${count} layers are unrolled; the rest stay in this list. Pick a row to unroll it.`,
 
   notesTitle: "Notes",
   notesHint: "Read the author's articles by publication date.",

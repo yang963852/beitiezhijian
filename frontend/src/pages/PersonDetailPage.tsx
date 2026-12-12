@@ -30,6 +30,7 @@ import {
 import { WorkCard } from "../components/WorkCard";
 import { MarkdownProse } from "../components/MarkdownProse";
 import { formatPersonLifeDates } from "../lib/dates";
+import type { OriginState } from "../lib/origin";
 import { isSafeSourceUrl } from "../lib/url-safety";
 import {
   attributionRolesEn,
@@ -82,6 +83,11 @@ export function PersonDetailPage() {
   const primaryName = locale === "en" && person.title_en ? person.title_en : person.title_zh;
   const secondaryName = primaryName === person.title_zh ? person.title_en : person.title_zh;
 
+  // §02 从人读到帖：来路经路由 state 传给作品与实物，不写 URL。
+  const originState: OriginState = {
+    origin: { personId: person.id, name: primaryName, dynasty: dynastyName },
+  };
+
   const workLinks = person.work_links ?? [];
   const primaryWorks = workLinks.filter((link) => link.primary_attribution);
   const otherWorks = workLinks.filter((link) => !link.primary_attribution);
@@ -120,7 +126,7 @@ export function PersonDetailPage() {
     <ul className="list-none mt-2 p-0">
       {links.map((link) => (
         <li key={link.work.id}>
-          <WorkCard work={link.work} locale={locale} showDate />
+          <WorkCard work={link.work} locale={locale} showDate state={originState} />
           <p className="mt-0.5 mb-2 font-kai text-caption text-ink-3">
             {attributionText(link.attributions)}
           </p>
@@ -265,6 +271,7 @@ export function PersonDetailPage() {
                 <li key={item.object.id} className="border-b border-line-soft last:border-b-0">
                   <Link
                     to={`/objects/${item.object.id}`}
+                    state={originState}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                   >
                     <span lang="zh-Hans" className="block text-lead text-ink">

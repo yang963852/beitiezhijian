@@ -23,6 +23,7 @@ export function WorkCard({
   showObjectStats = true,
   indexLabel,
   className = "",
+  state,
 }: {
   work: WorkSummary;
   /** 页面当前语言：决定年代文案，不改变中文专名的展示。 */
@@ -32,10 +33,12 @@ export function WorkCard({
   /** CJK 编号（检索页的目录感）；不传则不渲染编号列。 */
   indexLabel?: string;
   className?: string;
+  /** 来路（§02）：经路由 state 传给作品详情，不写 URL。 */
+  state?: unknown;
 }) {
   const { t } = useLocale();
   return (
-    <Link to={`/works/${work.id}`} className={`work-row row-accent ${className}`}>
+    <Link to={`/works/${work.id}`} state={state} className={`work-row row-accent ${className}`}>
       {indexLabel !== undefined && (
         <span className="work-index font-kai text-note text-ink-3" aria-hidden>
           {indexLabel}

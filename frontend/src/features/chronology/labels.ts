@@ -272,6 +272,12 @@ export class TimelineLabels {
     return this.placements;
   }
 
+  /** 作品在柱面上的本地角度（弧度）；未上轴或不在当前窗口时为 null。 */
+  angleOf(workId: string): number | null {
+    const placement = this.placements.find((item) => item.workId === workId);
+    return placement ? placement.angle : null;
+  }
+
   getHiddenCounts(): { back: number; collision: number; cap: number } {
     let back = 0;
     let collision = 0;

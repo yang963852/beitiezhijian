@@ -93,7 +93,7 @@ export function Select({
   children,
   className = "",
   ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+}: React.ComponentPropsWithRef<"select">) {
   return (
     <span className="relative inline-flex min-w-0">
       <select

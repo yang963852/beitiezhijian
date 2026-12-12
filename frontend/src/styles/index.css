@@ -696,6 +696,37 @@ figcaption {
   border-left: 1px solid var(--color-line);
 }
 
+/* 展卷：横向拖动转动纸层，竖向手势仍留给页面滚动（§03）。 */
+.scroll-timeline-stage {
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+
+.scroll-timeline-stage:active {
+  cursor: grabbing;
+}
+
+.scroll-marker {
+  cursor: pointer;
+  outline: none;
+}
+
+/* 焦点环画在圆点外圈，而不是整个分组的包围盒上。 */
+.scroll-marker-ring {
+  opacity: 0;
+}
+
+.scroll-marker:focus-visible .scroll-marker-ring {
+  opacity: 1;
+}
+
+/* 题名、约年与年标的描边底色：与纸面同色，压在线条上仍读得清。 */
+.scroll-halo {
+  stroke: var(--color-surface);
+  stroke-opacity: 0.92;
+}
+
 @media (max-width: 720px) {
   .timeline-reader {
     grid-template-columns: minmax(0, 1fr);

@@ -19,9 +19,9 @@ To determine whether the project runs, read only "Quick Start", "Verification", 
 
 The first release is organized around four main sections:
 
-- **Steles**: a two-column map and place list; filter by province, city, kind, and keyword; select a place to see its objects. If no map key is configured, the list remains fully usable.
-- In **Chronology**, use the dynasty index to jump within the current page or the dropdown to filter all works. The list preserves original dates and groups uncertain and dynasty-only entries separately. Rotate the optional 3D cylinder or open works from its companion list. The page returns to the list if WebGL is unavailable or the frame rate is too low.
-- **Calligraphers**: browse the calligrapher catalogue by era, with biographies, life dates, roles, and related works/objects.
+- **Steles** lets readers browse places and their objects or search for works. Only the nearby button requests location. The list still works without location permission or a map key.
+- **Chronology** groups works by dynasty, retains original dates and lists uncertain dates separately. Unroll the scroll to compare up to three works on a fixed ruler. Drag horizontally to rotate the layers, select a directory entry to bring it into view, then open its details. Switch between a decade, half a century or a dynasty where dates permit. An optional 3D cylinder shares the same time window.
+- **Calligraphers** lists people by era. A link back to the person stays above the title when you follow their attributed works to physical objects.
 - **Notes**: read the author's public articles with bilingual Markdown, title search, publication dates, and explicit missing-translation notices.
 - **Works and details**: a separate work-search entry; works, objects, places, and people link to each other while preserving dates, sources, attributions, and collection evidence.
 - **Bilingual UI and themes**: Chinese/English switching and light/dark themes persisted locally; filters are synchronized to the URL so links can be shared.
@@ -140,7 +140,7 @@ docs/               # designs, contributor docs, and deployment runbook
 ## Map and 3D Fallbacks
 
 - No Tianditu key, script failure, timeout, or SDK error: the place list and retry notice remain; stele browsing is not blocked.
-- WebGL 2 unavailable, context lost, or low frame rate at entry: automatically return to the 2D chronology list, with manual retry.
+- The scroll uses SVG. Only the cylinder loads Three.js. If WebGL 2 is unavailable, the context is lost or the frame rate drops too low, the scroll and directory remain available. You can retry the cylinder manually.
 - The 2D list is always the complete reading path; 3D is an enhancement.
 
 ## Known Limitations and Unverified Items

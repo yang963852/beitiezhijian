@@ -236,8 +236,18 @@ describe("MapPage layout", () => {
     expect(screen.getByRole("region", { name: "天地图" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "访碑" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "碑帖实物" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /碑帖作品/ })).toHaveAttribute("href", "/works");
+    expect(screen.getByRole("link", { name: /找作品/ })).toHaveAttribute("href", "/works");
+    expect(screen.getByRole("button", { name: "搜地点" })).toBeInTheDocument();
     expect(screen.getByTestId("atlas-map")).toBeInTheDocument();
+  });
+
+  it("hands focus to the region select from the search-places entry", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage();
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
+
+    await userEvent.click(screen.getByRole("button", { name: "搜地点" }));
+    expect(screen.getByLabelText("省份或国家")).toHaveFocus();
   });
 
   it("collapses and expands the list on narrow screens without losing the toggle", async () => {
@@ -440,6 +450,9 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/"], { mapConfigured: true, mapAdapterFactory: factory });
 
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "看我附近" }));
     await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
     // 成功率先生效：只移动视野，不写 URL。
     await act(async () => {
@@ -452,7 +465,7 @@ describe("MapPage layout", () => {
     getCurrentPosition.mockImplementation((success: (value: unknown) => void) => {
       resolvePosition = success;
     });
-    await userEvent.click(screen.getByRole("button", { name: "定位我的位置" }));
+    await userEvent.click(screen.getByRole("button", { name: "看我附近" }));
     await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(2));
     await screen.findByRole("option", { name: "陕西" });
     await userEvent.selectOptions(screen.getByLabelText("省份或国家"), "陕西");
@@ -461,7 +474,7 @@ describe("MapPage layout", () => {
       resolvePosition?.(successPosition(121.5, 31.2));
     });
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "定位我的位置" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "看我附近" })).toBeEnabled();
     });
     expect(adapter.setView.mock.calls.length).toBe(setViewCalls);
     expect(new URLSearchParams(locationSearch()).get("province")).toBe("陕西");
@@ -543,6 +556,8 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/"]);
 
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
+    await userEvent.click(screen.getByRole("button", { name: "看我附近" }));
     await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
     await waitFor(() => {
       const search = locationSearch();
@@ -555,7 +570,7 @@ describe("MapPage layout", () => {
     expect(JSON.stringify(localStorage)).not.toContain("108.9");
   });
 
-  it("records a refused automatic location and lets the user retry manually", async () => {
+  it("keeps the national list and hands focus to the region select when location is refused", async () => {
     const getCurrentPosition = vi.fn((_success, error: (value: unknown) => void) => {
       error({ code: 1 });
     });
@@ -563,12 +578,21 @@ describe("MapPage layout", () => {
     vi.stubGlobal("fetch", mockMapApi());
     renderPage(["/"]);
 
-    await waitFor(() => expect(localStorage.getItem("beitie.map.geolocation")).toBe("denied"));
-    await userEvent.click(screen.getByRole("button", { name: "定位我的位置" }));
+    await screen.findByRole("link", { name: /曹全碑拓本/ });
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "看我附近" }));
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByLabelText("省份或国家")).toHaveFocus());
+    expect(screen.getByRole("link", { name: /日本所藏拓本/ })).toBeInTheDocument();
+    expect(new URLSearchParams(locationSearch()).get("province")).toBeNull();
+
+    // 拒绝后仍可再次点击申请。
+    await userEvent.click(screen.getByRole("button", { name: "看我附近" }));
     await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(2));
   });
 
-  it("does not auto-locate when the URL already has map intent", async () => {
+  it("does not request location when the URL already has map intent", async () => {
     const getCurrentPosition = vi.fn();
     stubGeolocation(getCurrentPosition);
     vi.stubGlobal("fetch", mockMapApi());

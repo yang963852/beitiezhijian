@@ -4,7 +4,7 @@
  * 隐私边界：
  * - 只把上次选择的区域写入 localStorage；绝不存经纬度。
  * - 定位结果只用于地图视野，不写 URL、不入日志、不持久化坐标。
- * - 拒绝/失败后记录“不再自动请求”标记；手动按钮仍可再次请求。
+ * - 只有读者点击「看我附近」才会申请定位（§02 初到访碑）。
  */
 
 import { overseasCountries, type OverseasCountry } from "../../config/overseas-places";
@@ -18,8 +18,6 @@ export interface LocatedPoint {
 }
 
 const REGION_KEY = "beitie.map.region";
-const GEOLOCATION_KEY = "beitie.map.geolocation";
-const DENIED_VALUE = "denied";
 
 /** 旧的省市偏好只恢复省份。 */
 export function readStoredRegion(): StoredRegion | null {
@@ -51,28 +49,6 @@ export function writeStoredRegion(region: StoredRegion | null): void {
     localStorage.setItem(REGION_KEY, JSON.stringify(region));
   } catch {
     // 存储受限只影响下次恢复。
-  }
-}
-
-/** 是否已记录拒绝/不再自动定位。 */
-export function geolocationDenied(): boolean {
-  try {
-    return (
-      typeof localStorage !== "undefined" && localStorage.getItem(GEOLOCATION_KEY) === DENIED_VALUE
-    );
-  } catch {
-    return false;
-  }
-}
-
-/** 记录不再自动请求定位；手动按钮不受影响。 */
-export function markGeolocationDenied(): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(GEOLOCATION_KEY, DENIED_VALUE);
-    }
-  } catch {
-    // 存储受限时仅本次会话不再自动请求。
   }
 }
 
