@@ -25,7 +25,8 @@ export const ATLAS_FONT_SIZE = 30;
 export const ATLAS_FONT = `500 ${ATLAS_FONT_SIZE}px ${ATLAS_FONT_FAMILY}`;
 /** 图集按设备像素比放大，上限 2，避免高分屏上标签发虚。 */
 export const ATLAS_MAX_PIXEL_RATIO = 2;
-export const ATLAS_WORLD_HEIGHT = 0.16;
+// 约占柱高的 1/15，让常规桌面视口下正面的题名字高接近正文。
+export const ATLAS_WORLD_HEIGHT = 0.4;
 export const MAX_LABELS = 120;
 
 export interface AtlasSlot {

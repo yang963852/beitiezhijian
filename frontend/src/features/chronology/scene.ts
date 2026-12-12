@@ -188,7 +188,9 @@ export class TimelineScene {
     // 窄屏时后退相机，保证圆柱（含未来标签余量）不被横向裁切。
     const halfFov = (this.camera.fov * Math.PI) / 360;
     const neededDistance = (CYLINDER_RADIUS + 0.5) / (Math.tan(halfFov) * this.camera.aspect);
-    this.camera.position.z = Math.max(CAMERA_DISTANCE, neededDistance);
+    // 上下边缘最近处位于圆柱前壁，按中心距取景会切掉两端的刻度和标题。
+    const fitHeight = CYLINDER_RADIUS + (CYLINDER_HEIGHT / 2 + 0.25) / Math.tan(halfFov);
+    this.camera.position.z = Math.max(CAMERA_DISTANCE, neededDistance, fitHeight);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
     this.render();

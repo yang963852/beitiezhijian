@@ -13,7 +13,14 @@ import { useLocale } from "../i18n/use-locale";
 import { NOTES_PARAM_SPEC, useListParams, type NotesParams } from "../lib/url-params";
 import { formatPublishedDate } from "../lib/dates";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, ListSkeleton, TextInput } from "../components/ui";
+import {
+  Button,
+  Empty,
+  ErrorNotice,
+  CollectionHeading,
+  ListSkeleton,
+  SearchInput,
+} from "../components/ui";
 
 const PAGE_LIMIT = 20;
 
@@ -44,18 +51,15 @@ export function NotesPage() {
 
   return (
     <div className="page">
-      <header className="mb-[var(--stack-4)]">
-        <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
-          {t.notesTitle}
-        </h1>
-        <p className="font-kai text-body text-ink-3 mb-1">{t.notesHint}</p>
-        {data && <p className="font-kai text-caption text-ink-4 mt-0">{t.notesTotal(total)}</p>}
-      </header>
+      <CollectionHeading
+        title={t.notesTitle}
+        hint={t.notesHint}
+        count={data ? t.notesTotal(total) : undefined}
+      />
 
-      {/* 标签栏留空：检索、列表与分页统一挂在正文栏。 */}
-      <div className="lanes">
-        <div className="flex flex-wrap gap-2 py-3 mb-2">
-          <TextInput
+      <div className="max-w-reading mx-auto">
+        <div className="collection-search">
+          <SearchInput
             value={q}
             onChange={(event) => {
               const next = event.target.value || undefined;
@@ -76,7 +80,6 @@ export function NotesPage() {
             }}
             placeholder={t.searchNotes}
             aria-label={t.searchNotes}
-            className="flex-1"
           />
         </div>
 

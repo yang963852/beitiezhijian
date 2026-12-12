@@ -20,7 +20,7 @@ To determine whether the project runs, read only "Quick Start", "Verification", 
 The first release is organized around four main sections:
 
 - **Steles**: a two-column map and place list; filter by province, city, kind, and keyword; select a place to see its objects. If no map key is configured, the list remains fully usable.
-- **Chronology**: a traditional two-dimensional list is always available, browsed by dynasty and date. An optional 3D cylinder view falls back to the list when WebGL is unavailable or the frame rate is too low.
+- In **Chronology**, use the dynasty index to jump within the current page or the dropdown to filter all works. The list preserves original dates and groups uncertain and dynasty-only entries separately. Rotate the optional 3D cylinder or open works from its companion list. The page returns to the list if WebGL is unavailable or the frame rate is too low.
 - **Calligraphers**: browse the calligrapher catalogue by era, with biographies, life dates, roles, and related works/objects.
 - **Notes**: read the author's public articles with bilingual Markdown, title search, publication dates, and explicit missing-translation notices.
 - **Works and details**: a separate work-search entry; works, objects, places, and people link to each other while preserving dates, sources, attributions, and collection evidence.

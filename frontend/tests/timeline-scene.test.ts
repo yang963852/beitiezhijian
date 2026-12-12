@@ -152,6 +152,9 @@ describe("TimelineScene", () => {
     expect(scene.geometry.parameters.radialSegments).toBe(64);
     expect(scene.geometry.parameters.openEnded).toBe(true);
     expect(scene.camera.aspect).toBeCloseTo(800 / 600);
+    const frontDistance = scene.camera.position.z - scene.geometry.parameters.radiusTop;
+    const visibleHeight = 2 * frontDistance * Math.tan((scene.camera.fov * Math.PI) / 360);
+    expect(visibleHeight).toBeGreaterThan(scene.geometry.parameters.height);
     expect(scene.material.map).not.toBeNull();
 
     scene.dispose();

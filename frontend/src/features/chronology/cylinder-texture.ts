@@ -17,7 +17,8 @@ import {
 import { withAlpha, type TimelineTheme } from "./theme";
 
 export const CYLINDER_TEXTURE_WIDTH = 1024;
-export const CYLINDER_TEXTURE_HEIGHT = 2048;
+// 展开面宽约为高的 1.68 倍，横向纹理可减轻刻度数字被拉宽的问题。
+export const CYLINDER_TEXTURE_HEIGHT = 768;
 /** 朝代名与年份刻度沿用全站衬线，避免三维里的字与页面字体不一致。 */
 export const CYLINDER_FONT_FAMILY =
   '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
@@ -78,7 +79,7 @@ export function buildCylinderTexture(options: CylinderTextureOptions): CylinderT
   context.fillRect(0, 0, width, height);
 
   const bands = dynastyBands(options.dynasties, window, locale);
-  const bandPalette = [theme.accent, theme.draft, theme.ink3];
+  const bandPalette = [theme.ink3, theme.accent, theme.draft];
   bands.forEach((band, index) => {
     const top = yearPixel(band.endYear, window, height);
     const bottom = yearPixel(band.startYear, window, height);
@@ -87,17 +88,17 @@ export function buildCylinderTexture(options: CylinderTextureOptions): CylinderT
     context.fillRect(0, top, width, bandHeight);
     if (bandHeight > 56) {
       context.fillStyle = theme.ink3;
-      context.font = `500 ${Math.min(34, Math.floor(bandHeight / 2))}px ${CYLINDER_FONT_FAMILY}`;
+      context.font = `500 ${Math.min(23, Math.floor(bandHeight / 2))}px ${CYLINDER_FONT_FAMILY}`;
       context.textAlign = "left";
       context.textBaseline = "middle";
-      context.fillText(band.label, 24, top + bandHeight / 2);
+      context.fillText(band.label, width * 0.5, top + bandHeight / 2);
     }
   });
 
   const ticks = yearTicks(window, 8);
   context.textAlign = "left";
   context.textBaseline = "middle";
-  context.font = `400 26px ${CYLINDER_FONT_FAMILY}`;
+  context.font = `500 20px ${CYLINDER_FONT_FAMILY}`;
   for (const year of ticks) {
     const y = yearPixel(year, window, height);
     context.strokeStyle = withAlpha(theme.line, 0.9);
@@ -107,7 +108,7 @@ export function buildCylinderTexture(options: CylinderTextureOptions): CylinderT
     context.lineTo(width, y);
     context.stroke();
     context.fillStyle = withAlpha(theme.ink2, 0.9);
-    context.fillText(formatAxisYear(year, locale), 24, y + 22);
+    context.fillText(formatAxisYear(year, locale), 16, y + 16 > height - 10 ? y - 16 : y + 16);
   }
 
   return { canvas, width, height, ticks, bands };

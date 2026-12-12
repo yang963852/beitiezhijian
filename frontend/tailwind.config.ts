@@ -129,7 +129,7 @@ export default {
       boxShadow: {
         sm: "0 1px 2px rgba(30,40,32,0.08)",
         md: "0 10px 24px -16px rgba(30,40,32,0.18)",
-        lg: "0 26px 50px -24px rgba(30,40,32,0.22)",
+        lg: "0 clamp(28px, 3vw, 38px) 50px -24px rgba(30,40,32,0.22)",
       },
 
       /* ── 圆角：与原生 CSS 共用令牌 ─────────────────────────── */
@@ -146,14 +146,14 @@ export default {
          避免令牌与局部行高互相覆盖。 */
       fontSize: {
         micro: "11.5px",
-        caption: "12.5px",
-        note: "13px",
-        label: "13.5px",
-        body: "14.5px",
+        caption: "13px",
+        note: "14px",
+        label: "14px",
+        body: "15px",
         lead: "15px",
-        title: "15.5px",
+        title: "17px",
         // 列表页标题与详情页标题
-        heading: "26px",
+        heading: "clamp(28px, 3vw, 38px)",
         display: "clamp(25px, 2.1vw, 31px)",
       },
 

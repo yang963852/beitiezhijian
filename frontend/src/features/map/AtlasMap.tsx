@@ -295,7 +295,11 @@ export function AtlasMap({
         </div>
       )}
       <span className="map-attribution">{t.mapAttribution}</span>
-      {noKey && <p className="map-hint">{t.mapMissingKeyHint}</p>}
+      {noKey && (
+        <p className="map-offline font-kai" role="status">
+          {t.mapMissingKeyHint}
+        </p>
+      )}
       {showNoCoordinatesHint && (
         <p className="map-hint">
           {loading || status === "loading" ? t.mapLoading : t.mapNoCoordinatesHint}

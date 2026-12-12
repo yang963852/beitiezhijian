@@ -16,7 +16,15 @@ import { useLocale } from "../i18n/use-locale";
 import { PERSONS_PARAM_SPEC, useListParams, type PersonsParams } from "../lib/url-params";
 import { PersonCard } from "../components/PersonCard";
 import { Pagination } from "../components/Pagination";
-import { Button, Empty, ErrorNotice, ListSkeleton, Select, TextInput } from "../components/ui";
+import {
+  Button,
+  Empty,
+  ErrorNotice,
+  CollectionHeading,
+  ListSkeleton,
+  Select,
+  SearchInput,
+} from "../components/ui";
 
 const PAGE_LIMIT = 100;
 
@@ -96,21 +104,17 @@ export function LibraryPage() {
 
   return (
     <div className="page">
-      <header className="mb-[var(--stack-4)]">
-        <h1 className="font-zh text-heading font-semibold tracking-[0.03em] mt-0 mb-1">
-          {t.personsTitle}
-        </h1>
-        <p className="font-kai text-body text-ink-3 mb-1">{t.personsHint}</p>
-        {data && (
-          <p className="font-kai text-caption text-ink-4 mt-0">
-            {scope === "all" ? t.personsTotalAll(total) : t.personsTotal(total)}
-          </p>
-        )}
-      </header>
+      <CollectionHeading
+        title={t.personsTitle}
+        hint={t.personsHint}
+        count={
+          data ? (scope === "all" ? t.personsTotalAll(total) : t.personsTotal(total)) : undefined
+        }
+      />
 
       {/* ── 朝代筛选 + 姓名检索（正文栏） ─────────────────── */}
       <div className="lanes">
-        <div className="flex flex-wrap gap-2 py-3 mb-2">
+        <div className="collection-search">
           <Select
             value={dynasty}
             onChange={(event) =>
@@ -125,7 +129,7 @@ export function LibraryPage() {
               </option>
             ))}
           </Select>
-          <TextInput
+          <SearchInput
             value={q}
             onChange={(event) => {
               const next = event.target.value || undefined;
@@ -146,7 +150,6 @@ export function LibraryPage() {
             }}
             placeholder={t.searchPersons}
             aria-label={t.searchPersons}
-            className="flex-1"
           />
         </div>
 
@@ -177,7 +180,7 @@ export function LibraryPage() {
         <nav className="grid gap-6" aria-label={t.personsTitle}>
           {groups.map((group) => (
             <section key={group.key} className="lanes">
-              <h2 className="lane-label font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
+              <h2 className="lane-label self-start font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
                 {group.key === "__undated__"
                   ? t.periodUnknownLabel
                   : (group.dynastyName ??

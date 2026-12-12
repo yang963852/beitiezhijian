@@ -365,18 +365,19 @@ export function Timeline3D({
   }, []);
 
   useEffect(() => {
-    sceneRef.current?.update({
-      window: timelineWindow,
-      dynasties,
-      locale,
-      theme: readTimelineTheme(),
-    });
     try {
       labelsRef.current?.update({
         markers: numericMarkers(works, timelineWindow),
         window: timelineWindow,
         theme: readTimelineTheme(),
         locale,
+      });
+      // 场景更新会立即绘制，先换好标签，避免异步数据到达后停在旧帧。
+      sceneRef.current?.update({
+        window: timelineWindow,
+        dynasties,
+        locale,
+        theme: readTimelineTheme(),
       });
     } catch (error) {
       callbacks.current.onFailure?.(error instanceof Error ? error : new Error(String(error)));

@@ -137,6 +137,7 @@ export const enStrings: Strings = {
   chronologyPendingLabel: "Date uncertain / dynasty only",
   chronologyTotal: (total) => `${total} ${total === 1 ? "work" : "works"}`,
   chronologySearch: "Search chronology",
+  chronologyIndex: "Dynasties on this page",
   chronologyFilterYear: (year) => `Year: ${year}`,
   chronologyPageCount: (count) => `${count} on this page`,
   chronologyViewYear: (year) => `Locate ${year} in chronology`,

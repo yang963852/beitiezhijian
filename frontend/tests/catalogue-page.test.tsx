@@ -293,6 +293,16 @@ describe("CataloguePage", () => {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
+  it("focuses a pending work from its detail link without inventing a year", async () => {
+    vi.stubGlobal("fetch", mockApi([pendingTang]));
+    renderPage(["/chronology?dynasty=tang#work-tang-2"]);
+    const pending = (await screen.findByText("待考唐碑")).closest("li");
+    await waitFor(() => expect(pending).toHaveFocus());
+    expect(screen.getByText("待考")).toBeInTheDocument();
+    expect(pending).not.toHaveTextContent("618");
+    expect(screen.getByText("618–907")).toBeInTheDocument();
+  });
+
   it("tells the reader when the requested year is not on the current page", async () => {
     const pointWork = work("tang-point", "tang", "同年作品", {
       kind: "certain",
@@ -314,6 +324,18 @@ describe("CataloguePage", () => {
       expect(param("year")).toBeNull();
       expect(param("dynasty")).toBe("tang");
     });
+  });
+
+  it("jumps within the current page without replacing the search or stealing focus for a year", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?q=碑&year=632"]);
+    const link = await screen.findByRole("link", { name: "汉" });
+    expect(link.getAttribute("href")).toContain("#chronology-han");
+    await userEvent.click(link);
+    await waitFor(() => expect(screen.getByRole("group", { name: "汉" })).toHaveFocus());
+    await waitFor(() => expect(link).toHaveAttribute("aria-current", "location"));
+    expect(param("q")).toBe("碑");
+    expect(param("year")).toBe("632");
   });
 
   it("filters by dynasty and resets the page", async () => {

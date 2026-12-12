@@ -34,7 +34,9 @@ vi.mock("three", async (importOriginal) => {
       /* no-op */
     }
 
-    render() {
+    camera?: PerspectiveCamera;
+    render(_scene: unknown, camera: PerspectiveCamera) {
+      this.camera = camera;
       this.calls.render += 1;
     }
 
@@ -49,7 +51,10 @@ vi.mock("three", async (importOriginal) => {
   return { ...actual, WebGLRenderer: FakeWebGLRenderer };
 });
 
-import { PerspectiveCamera, Vector3 } from "three";
+import { type PerspectiveCamera, Vector3 } from "three";
+import { ATLAS_WORLD_HEIGHT } from "../src/features/chronology/label-atlas";
+import { LABEL_RADIUS_EXTRA } from "../src/features/chronology/label-layout";
+import { CYLINDER_RADIUS } from "../src/features/chronology/scene";
 import { Timeline3D } from "../src/features/chronology/Timeline3D";
 
 function fakeCanvas() {
@@ -128,6 +133,7 @@ describe("Timeline3D label selection", () => {
     await waitFor(() => expect(rendererState.instances.length).toBe(1));
     const renderer = rendererState.instances[0] as unknown as {
       domElement: HTMLCanvasElement;
+      camera: PerspectiveCamera;
     };
     const canvas = renderer.domElement;
     const rect = vi.fn(() => ({
@@ -147,12 +153,12 @@ describe("Timeline3D label selection", () => {
     });
     expect(onFailure).not.toHaveBeenCalled();
 
-    // 与场景相同的相机参数：aspect = 640/480（容器无尺寸时的回退）。
-    const camera = new PerspectiveCamera(45, 640 / 480, 0.1, 100);
-    camera.position.set(0, 0, 8.5);
-    camera.lookAt(0, 0, 0);
-    camera.updateMatrixWorld(true);
-    const labelWorld = new Vector3(0, 0.08, 1.68).project(camera);
+    // 年份恰在窗口中心，按实际渲染相机投影标签中心。
+    const labelWorld = new Vector3(
+      0,
+      ATLAS_WORLD_HEIGHT / 2,
+      CYLINDER_RADIUS + LABEL_RADIUS_EXTRA
+    ).project(renderer.camera);
     const point = projectClick(labelWorld);
     const firePointer = (type: string, clientX: number, clientY: number) => {
       canvas.dispatchEvent(

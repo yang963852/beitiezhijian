@@ -140,6 +140,7 @@ export interface Strings {
   chronologyPendingLabel: string;
   chronologyTotal: (total: number) => string;
   chronologySearch: string;
+  chronologyIndex: string;
   chronologyFilterYear: (year: number) => string;
   chronologyPageCount: (count: number) => string;
   chronologyViewYear: (year: number) => string;
@@ -334,6 +335,7 @@ export const zhStrings: Strings = {
   chronologyPendingLabel: "年代待考 / 仅朝代",
   chronologyTotal: (total) => `共 ${total} 件`,
   chronologySearch: "搜索编年",
+  chronologyIndex: "本页朝代",
   chronologyFilterYear: (year) => `年份：${year}`,
   chronologyPageCount: (count) => `本页 ${count} 件`,
   chronologyViewYear: (year) => `在编年中定位 ${year} 年`,
