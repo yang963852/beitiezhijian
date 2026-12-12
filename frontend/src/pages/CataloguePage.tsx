@@ -2,11 +2,11 @@
  * 编年目录（T51）：不依赖 WebGL 的完整二维浏览。
  *
  * 数据全部由服务端按 T15 稳定排序并分页；页面只负责：
- * - 把 URL 的筛选（dynasty/q/year/page）同步为请求参数；
+ * - 把 URL 的筛选（dynasty/q/year）同步为请求参数；
  * - 把 year 定位换算成 T50 的年份窗口（±25 年，内部参数，不写 URL）；
  * - 按朝代分组（服务端已排好序，不在前端重排）；
  * - 每个朝代内把数值年代作品与「待考/仅朝代」分开显示；
- * - 复用 WorkCard 与共享 Pagination，不再用 surviving_object_count 断言原石。
+ * - 自动接续读取后续批次，让朝代索引覆盖全部结果。
  */
 
 import {
@@ -22,7 +22,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { Dynasty, WorkSummary } from "../api/client";
-import { prefetchWorks, useDynasties, useWorks } from "../api/queries";
+import { prefetchWorks, useChronologyWorks, useDynasties, useWorks } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { useTheme } from "../theme/use-theme";
 import { CHRONOLOGY_PARAM_SPEC, useListParams, type ChronologyParams } from "../lib/url-params";
@@ -39,9 +39,7 @@ import { supportsWebgl2 } from "../features/chronology/webgl-support";
 import { formatCompositionDate } from "../lib/dates";
 import { formatAxisYear } from "../features/chronology/cylinder-texture";
 import { WorkCard } from "../components/WorkCard";
-import { Pagination } from "../components/Pagination";
 import {
-  Button,
   Empty,
   ErrorNotice,
   ListSkeleton,
@@ -50,8 +48,6 @@ import {
   CollectionHeading,
   SearchInput,
 } from "../components/ui";
-
-const PAGE_LIMIT = 100;
 
 // 三维主包只在进入三维模式时加载（T19 F1）；二维列表不 import three。
 // 每次进入三维创建新的 lazy 类型，避免 React.lazy 永久缓存失败的 promise；
@@ -86,12 +82,13 @@ interface DynastyGroup {
   pending: WorkSummary[];
 }
 
-/** 只索引本页已有区段，朝代筛选仍由全量下拉框负责。 */
+/** 按已加载的朝代区段建立索引，朝代筛选仍由全量下拉框负责。 */
 function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
   const { t, locale } = useLocale();
   const { search, hash, key } = useLocation();
   const navigation = useNavigationType();
   const bar = useRef<HTMLElement>(null);
+  const positionedKey = useRef<string | null>(null);
   const [current, setCurrent] = useState(groups[0].dynasty.id);
 
   useEffect(() => {
@@ -104,7 +101,9 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
     // 列表异步到达时补做片段定位。历史后退若已恢复阅读位置，不再拉回段首。
     const destination = sections.find(({ element }) => element && hash === "#" + element.id);
     const target = destination?.element;
-    if (target && !(navigation === "POP" && window.scrollY > 0)) {
+    // 续载会更新分组，已经定位过的链接不能再次拉回段首。
+    if (target && positionedKey.current !== key && !(navigation === "POP" && window.scrollY > 0)) {
+      positionedKey.current = key;
       target.scrollIntoView?.({ block: "start" });
       target.focus({ preventScroll: true });
     }
@@ -286,12 +285,6 @@ export function CataloguePage() {
   const year = values.year;
   const dynasty = values.dynasty ?? "";
   const q = values.q ?? "";
-  const page = values.page ?? 1;
-
-  // 年份定位窗口通常远小于 100 件；用 500 上限保证目标作品在本页可定位，
-  // 超过 500 件的窗口仍可翻页（T15 分页上限）。
-  const limit = year !== undefined ? 500 : PAGE_LIMIT;
-
   // 文本编辑会话：首键 push 返回点，其后逐键 replace（与作品页一致）。
   const editPushed = useRef(false);
 
@@ -301,20 +294,27 @@ export function CataloguePage() {
       ...(dynasty ? { dynasty } : {}),
       ...(q ? { q } : {}),
       ...windowParams,
-      page,
-      limit,
     }),
-    [dynasty, q, windowParams, page, limit]
+    [dynasty, q, windowParams]
   );
 
   const dynastiesQuery = useDynasties();
   // 展卷时保留上一批结果：换筛选参数的请求途中，派生出的片段窗口不会先消失。
-  const worksQuery = useWorks(params, { keepPreviousData: view === "3d" });
+  const worksQuery = useChronologyWorks(params, view === "3d");
+  const { hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage } = worksQuery;
+  // 提前接续，读者可以直接从朝代轴跳到末段，无需先滚到每批末尾。
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isError && !isPlaceholderData) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage, worksQuery.data]);
 
   const dynasties = useMemo(() => dynastiesQuery.data ?? [], [dynastiesQuery.data]);
-  const items = useMemo(() => worksQuery.data?.items ?? [], [worksQuery.data]);
-  const total = worksQuery.data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const items = useMemo(
+    () => worksQuery.data?.pages.flatMap((batch) => batch.items) ?? [],
+    [worksQuery.data]
+  );
+  const total = worksQuery.data?.pages[0].total ?? 0;
 
   // T52：优先按作品 ID（#work-<id>）定位；没有该片段时退回年份相交。
   const hashWorkId = useMemo(() => {
@@ -337,7 +337,7 @@ export function CataloguePage() {
   );
 
   // 展卷入口先给一段可读的片段（§02 第一次点展卷）：
-  // 作品焦点 > 已选朝代 > 本页第一个确年作品 > 就地给可选时期并保留列表。
+  // 作品焦点 > 已选朝代 > 第一个确年作品 > 就地给可选时期并保留列表。
   const entryCandidate = useMemo(
     () => items.find((work) => workChronology(work).kind === "certain") ?? null,
     [items]
@@ -428,7 +428,7 @@ export function CataloguePage() {
         : {},
     [dynasty, q, timelineWindow]
   );
-  // 只在三维模式且窗口确定时请求；二维列表与它共享同参缓存。
+  // 只在三维模式且窗口确定时请求；与二维列表的连续读取分开缓存。
   const timelineQuery = useWorks(timelineParams, {
     enabled: view === "3d" && timelineWindow !== null,
   });
@@ -445,7 +445,8 @@ export function CataloguePage() {
     [dynasty, q]
   );
   const filterQuery = useWorks(filterParams, { enabled: view === "3d" && year !== undefined });
-  const filteredTotal = year === undefined ? worksQuery.data?.total : filterQuery.data?.total;
+  const filteredTotal =
+    year === undefined ? worksQuery.data?.pages[0].total : filterQuery.data?.total;
   const windowTotal = timelineQuery.data?.total ?? timelineItems.length;
   const offAxisCount = timelineItems.length - markers.length;
 
@@ -585,11 +586,6 @@ export function CataloguePage() {
     .filter(Boolean)
     .join(" · ");
 
-  function goToPage(next: number) {
-    const target = Math.min(Math.max(next, 1), totalPages);
-    set({ page: target <= 1 ? undefined : target }, { history: "push" });
-  }
-
   // T52/T55：进入详情前把作品片段写回编年条目（replace），
   // 从详情返回时可回到同一处并重新聚焦同一作品。
   function rememberWork(workId: string) {
@@ -635,7 +631,7 @@ export function CataloguePage() {
       />
     );
   }
-  if (worksQuery.isError) {
+  if (worksQuery.isError && !worksQuery.data) {
     return <ErrorNotice message={String(worksQuery.error)} onRetry={() => worksQuery.refetch()} />;
   }
 
@@ -745,9 +741,11 @@ export function CataloguePage() {
           className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-kai text-note text-ink-2"
         >
           <span>{t.chronologyYearFocus(year, CHRONOLOGY_WINDOW_RADIUS)}</span>
-          {view === "list" && worksQuery.data && items.length > 0 && !focusMatch && (
-            <span className="text-ink-3">{t.chronologyYearNotOnPage(year)}</span>
-          )}
+          {view === "list" &&
+            worksQuery.data &&
+            items.length > 0 &&
+            !hasNextPage &&
+            !focusMatch && <span className="text-ink-3">{t.chronologyYearMissing(year)}</span>}
           <button
             type="button"
             onClick={() => set({ year: undefined }, { history: "push" })}
@@ -1011,16 +1009,7 @@ export function CataloguePage() {
 
           {worksQuery.isLoading && <ListSkeleton rows={8} />}
 
-          {worksQuery.data && items.length === 0 && page > 1 && total > 0 && (
-            <div role="status" className="py-3">
-              <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
-              <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
-                {t.backToFirstPage}
-              </Button>
-            </div>
-          )}
-
-          {worksQuery.data && items.length === 0 && !(page > 1 && total > 0) && (
+          {worksQuery.data && items.length === 0 && (
             <Empty label={t.noWorks} detail={activeFilterDetail || undefined} />
           )}
 
@@ -1050,7 +1039,7 @@ export function CataloguePage() {
                         </p>
                       )}
                       <p className="font-kai text-note text-ink-3">
-                        {t.chronologyPageCount(works.length + pending.length)}
+                        {t.chronologyGroupCount(works.length + pending.length)}
                       </p>
                     </header>
                     <div className="min-w-0">
@@ -1068,7 +1057,10 @@ export function CataloguePage() {
                 ))}
               </div>
 
-              <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+              {worksQuery.isFetchingNextPage && <Loading />}
+              {worksQuery.isFetchNextPageError && (
+                <ErrorNotice message={String(worksQuery.error)} onRetry={() => fetchNextPage()} />
+              )}
 
               <p className="mt-6 text-center font-kai text-caption text-ink-4">
                 <Link to="/works" className="text-accent no-underline hover:underline">

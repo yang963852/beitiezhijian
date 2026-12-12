@@ -1,5 +1,5 @@
 /**
- * CataloguePage（T51）：服务端排序/分页、年份定位窗口、待考分组与 URL 恢复。
+ * CataloguePage（T51）：服务端排序/连续阅读、年份定位窗口、待考分组与 URL 恢复。
  */
 
 import type { ReactNode } from "react";
@@ -146,7 +146,7 @@ describe("CataloguePage", () => {
     expect(screen.getByText("共 3 件")).toBeInTheDocument();
   });
 
-  it("requests the first page with the 100-item limit instead of a fixed 500", async () => {
+  it("requests the largest supported batch", async () => {
     const fetchMock = mockApi();
     vi.stubGlobal("fetch", fetchMock);
     renderPage();
@@ -154,8 +154,7 @@ describe("CataloguePage", () => {
     await screen.findByText("九成宫醴泉铭");
     const last = workCalls(fetchMock).at(-1) ?? "";
     expect(last).toContain("page=1");
-    expect(last).toContain("limit=100");
-    expect(last).not.toContain("limit=500");
+    expect(last).toContain("limit=500");
   });
 
   it("does not infer a surviving original stele from object counts", async () => {
@@ -217,18 +216,12 @@ describe("CataloguePage", () => {
     expect(screen.getByText("年份：5000")).toBeInTheDocument();
   });
 
-  it("shows the paged-out state and returns to the first page", async () => {
-    const fetchMock = mockApi([], 250);
+  it("ignores obsolete page numbers and preserves a work anchor", async () => {
+    const fetchMock = mockApi();
     vi.stubGlobal("fetch", fetchMock);
-    renderPage(["/chronology?page=99"]);
-
-    expect(await screen.findByText("这一页没有结果。")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "回到第一页" }));
-
-    await waitFor(() => {
-      expect(param("page")).toBeNull();
-      expect(workCalls(fetchMock).at(-1) ?? "").toContain("page=1");
-    });
+    renderPage(["/chronology?page=99#work-han-1"]);
+    await waitFor(() => expect(screen.getByText("曹全碑").closest("li")).toHaveFocus());
+    expect(workCalls(fetchMock)[0]).toContain("page=1");
   });
 
   it("waits for data and focuses the work whose interval contains the year", async () => {
@@ -303,7 +296,7 @@ describe("CataloguePage", () => {
     expect(screen.getByText("618–907")).toBeInTheDocument();
   });
 
-  it("tells the reader when the requested year is not on the current page", async () => {
+  it("tells the reader when the requested year is missing from the results", async () => {
     const pointWork = work("tang-point", "tang", "同年作品", {
       kind: "certain",
       start_year: 740,
@@ -313,7 +306,7 @@ describe("CataloguePage", () => {
 
     renderPage(["/chronology?year=730"]);
 
-    expect(await screen.findByText(/当前页未找到 730 年的作品/)).toBeInTheDocument();
+    expect(await screen.findByText(/未找到 730 年的作品/)).toBeInTheDocument();
   });
 
   it("drops a non-positive year from the URL", async () => {
@@ -355,19 +348,24 @@ describe("CataloguePage", () => {
     });
   });
 
-  it("paginates beyond the first page", async () => {
-    const fetchMock = mockApi([numericTang], 250);
-    vi.stubGlobal("fetch", fetchMock);
-    renderPage();
-
-    expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
-    expect(screen.getByText("第 1 / 3 页")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "下一页" }));
-
-    await waitFor(() => {
-      expect(param("page")).toBe("2");
-      expect(workCalls(fetchMock).at(-1) ?? "").toContain("page=2");
+  it("joins batches within a dynasty and focuses a later work without pagination", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/api/dynasties")) return jsonResponse(dynasties);
+      const page = Number(new URL(url, "http://local").searchParams.get("page"));
+      return jsonResponse({
+        items: [[numericHan], [numericTang], [pendingTang]][page - 1],
+        total: 3,
+        page,
+        limit: 1,
+      });
     });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/chronology#work-tang-2"]);
+    await waitFor(() => expect(screen.getByText("待考唐碑").closest("li")).toHaveFocus());
+    expect(screen.getByRole("group", { name: "唐" })).toHaveTextContent("2 件");
+    expect(screen.getByText("曹全碑")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
+    expect(workCalls(fetchMock)).toHaveLength(3);
   });
 
   it("retries a failed work request exactly once", async () => {

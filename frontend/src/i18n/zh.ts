@@ -146,11 +146,11 @@ export interface Strings {
   chronologySearch: string;
   chronologyIndex: string;
   chronologyFilterYear: (year: number) => string;
-  chronologyPageCount: (count: number) => string;
+  chronologyGroupCount: (count: number) => string;
   chronologyViewYear: (year: number) => string;
   chronologyViewApproximateYear: (year: number) => string;
   chronologyViewDynasty: string;
-  chronologyYearNotOnPage: (year: number) => string;
+  chronologyYearMissing: (year: number) => string;
   chronologyViewModeLabel: string;
   chronologyView2D: string;
   chronologyView3D: string;
@@ -365,13 +365,13 @@ export const zhStrings: Strings = {
   chronologyPendingLabel: "年代待考 / 仅朝代",
   chronologyTotal: (total) => `共 ${total} 件`,
   chronologySearch: "搜索编年",
-  chronologyIndex: "本页朝代",
+  chronologyIndex: "朝代导航",
   chronologyFilterYear: (year) => `年份：${year}`,
-  chronologyPageCount: (count) => `本页 ${count} 件`,
+  chronologyGroupCount: (count) => `${count} 件`,
   chronologyViewYear: (year) => `在编年中定位 ${year} 年`,
   chronologyViewApproximateYear: (year) => `在编年中查看约 ${year} 年`,
   chronologyViewDynasty: "在编年中查看该朝代",
-  chronologyYearNotOnPage: (year) => `当前页未找到 ${year} 年的作品，可翻页或查看全部年代。`,
+  chronologyYearMissing: (year) => `未找到 ${year} 年的作品，可查看全部年代。`,
   chronologyViewModeLabel: "阅读方式",
   chronologyView2D: "二维列表",
   chronologyView3D: "展卷看年代",

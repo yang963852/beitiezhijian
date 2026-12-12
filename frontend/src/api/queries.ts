@@ -6,6 +6,7 @@
 
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useQuery,
   type QueryClient,
   type UseQueryResult,
@@ -109,6 +110,23 @@ export function prefetchWorks(
 /** 朝代表 hook */
 export function useDynasties(): UseQueryResult<Awaited<ReturnType<typeof api.dynasties>>> {
   return useQuery({ queryKey: queryKeys.dynasties, queryFn: api.dynasties });
+}
+
+/** 编年沿用服务端稳定顺序，批次只用于传输，不进入阅读链接。 */
+export function useChronologyWorks(filters: Record<string, string | number>, retain: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["chronology", filters],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) => {
+      const params = { ...filters, page: pageParam, limit: 500 };
+      return normalizeWorkList(await api.works(params), params);
+    },
+    getNextPageParam: (last) =>
+      last.paged && last.items.length && last.page * last.limit < last.total
+        ? last.page + 1
+        : undefined,
+    placeholderData: retain ? keepPreviousData : undefined,
+  });
 }
 
 /**
