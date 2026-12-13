@@ -62,7 +62,6 @@ export const enStrings: Strings = {
   locating: "Locating…",
   locateFailed:
     "Location unavailable; choose a province or country. The list still shows the whole country.",
-  searchPlaces: "Search places",
   findWorks: "Find works",
   searchThisArea: "Search this area",
   clearAreaSearch: "Clear area search",

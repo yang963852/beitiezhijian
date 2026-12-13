@@ -237,17 +237,49 @@ describe("MapPage layout", () => {
     expect(screen.getByRole("heading", { level: 1, name: "访碑" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "碑帖实物" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /找作品/ })).toHaveAttribute("href", "/works");
-    expect(screen.getByRole("button", { name: "搜地点" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "搜地点" })).not.toBeInTheDocument();
     expect(screen.getByTestId("atlas-map")).toBeInTheDocument();
   });
 
-  it("hands focus to the region select from the search-places entry", async () => {
+  it("reframes on province, country and history changes, discarding old area bounds", async () => {
+    const adapter = {
+      mount: vi.fn().mockResolvedValue(undefined),
+      setMarkers: vi.fn(),
+      setSelected: vi.fn(),
+      focus: vi.fn(),
+      setView: vi.fn(),
+      fitBounds: vi.fn(),
+      fit: vi.fn(),
+      getBounds: vi.fn(() => null),
+      destroy: vi.fn(),
+    };
     vi.stubGlobal("fetch", mockMapApi());
-    renderPage();
-    await screen.findByRole("link", { name: /曹全碑拓本/ });
-
-    await userEvent.click(screen.getByRole("button", { name: "搜地点" }));
-    expect(screen.getByLabelText("省份或国家")).toHaveFocus();
+    renderPage(["/?bounds=100,30,110,40"], {
+      mapConfigured: true,
+      mapAdapterFactory: () => adapter,
+    });
+    await waitFor(() => expect(adapter.fitBounds).toHaveBeenCalled());
+    const region = screen.getByLabelText("省份或国家");
+    const before = adapter.fit.mock.calls.length;
+    await userEvent.selectOptions(region, "陕西");
+    await waitFor(() => expect(adapter.fit).toHaveBeenCalledTimes(before + 1));
+    expect(locationSearch()).not.toContain("bounds");
+    expect(adapter.setMarkers).toHaveBeenLastCalledWith([
+      expect.objectContaining({ placeId: "p1" }),
+    ]);
+    expect(adapter.setMarkers.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      adapter.fit.mock.invocationCallOrder.at(-1)!
+    );
+    await userEvent.selectOptions(region, "country:US");
+    await waitFor(() => expect(adapter.fit).toHaveBeenCalledTimes(before + 2));
+    expect(adapter.setMarkers).toHaveBeenLastCalledWith([
+      expect.objectContaining({ placeId: "place-met-museum" }),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(adapter.fit).toHaveBeenCalledTimes(before + 3));
+    await userEvent.selectOptions(region, "");
+    await waitFor(() => expect(adapter.setView).toHaveBeenCalledWith(104.2, 35.9, 4));
+    expect(adapter.mount).toHaveBeenCalledTimes(1);
   });
 
   it("collapses and expands the list on narrow screens without losing the toggle", async () => {
