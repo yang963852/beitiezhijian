@@ -242,6 +242,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/person-relations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Person Relations
+     * @description 仅展示带有关系级出处的记录，保留方向、关系类型与校对状态。
+     */
+    get: operations["list_person_relations_api_person_relations_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/people": {
     parameters: {
       query?: never;
@@ -836,6 +856,29 @@ export interface components {
       page: number;
       /** Limit */
       limit: number;
+    };
+    /**
+     * PersonRelation
+     * @description 书家星图的有向关系，来源只取这条关系本身的引文。
+     */
+    PersonRelation: {
+      /** From Id */
+      from_id: string;
+      /** To Id */
+      to_id: string;
+      /** Type */
+      type: string;
+      /** Label Zh */
+      label_zh?: string | null;
+      /** Label En */
+      label_en?: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "draft" | "reviewed";
+      /** Sources */
+      sources: components["schemas"]["Source"][];
     };
     /**
      * PersonSummary
@@ -1620,6 +1663,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_person_relations_api_person_relations_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PersonRelation"][];
         };
       };
     };

@@ -426,6 +426,17 @@ class PersonObjectLink(BaseModel):
     primary_attribution: bool = False
 
 
+class PersonRelation(Omittable):
+    """书家星图的有向关系，来源只取这条关系本身的引文。"""
+    from_id: str
+    to_id: str
+    type: str
+    label_zh: Optional[str] = None
+    label_en: Optional[str] = None
+    state: Literal["draft", "reviewed"]
+    sources: list[Source]
+
+
 class PersonSummary(Omittable):
     """人物摘要（列表项）。
 

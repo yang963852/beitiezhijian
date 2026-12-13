@@ -225,6 +225,8 @@ export const NOTES_PARAM_SPEC: ParamSpec<NotesParams> = {
 /* ── 书家页参数契约（T10 §3.4 / T16 §3） ───────────────────────────── */
 
 export interface PersonsParams {
+  view?: "stars";
+  star?: string;
   q?: string;
   dynasty?: string;
   /** 目录范围：页面默认 calligrapher；显式 scope=all 保留全人物查询。 */
@@ -233,6 +235,8 @@ export interface PersonsParams {
 }
 
 export const PERSONS_PARAM_SPEC: ParamSpec<PersonsParams> = {
+  view: enumCodec(["stars"] as const),
+  star: stringCodec,
   q: stringCodec,
   dynasty: stringCodec,
   scope: enumCodec(["all", "calligrapher"] as const),

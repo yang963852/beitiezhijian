@@ -23,7 +23,9 @@ const MAX_ZOOM = 12; // 最近视野（建筑级）
  * 经度度数随纬度缩小，所以两个跨度需在同一单位下比较后再选缩放。
  * 缩放是世界宽度的 2 的幂次，故使用对数；常数裁剪视口边缘的留白。
  */
-export function computeView(markers: MapMarker[]): MapView {
+export function computeView<T extends Pick<MapMarker, "longitude" | "latitude">>(
+  markers: T[]
+): MapView {
   if (markers.length === 0) return { ...DEFAULT_VIEW };
 
   const first = markers[0];

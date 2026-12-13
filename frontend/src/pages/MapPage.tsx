@@ -69,7 +69,7 @@ export function MapPage({
   const objectsQuery = useObjects(objectType ? { object_type: objectType } : {});
   const regionsQuery = useRegions();
   const geographicallyFiltered = Boolean(province || country || bounds);
-  const { objects, places } = useMemo(() => {
+  const { objects, places, scopedPlaces } = useMemo(() => {
     // 地点接口已应用省份与视野范围。用实物的馆藏地 ID 与该结果对齐，
     // 让列表和地图显示同一批结果，且无需为每个收藏地点另发请求。
     const scopedPlaces = (placesQuery.data ?? []).filter(
@@ -82,7 +82,11 @@ export function MapPage({
         (object.collection_place && scopedIds.has(object.collection_place.id))
     );
     const objectPlaceIds = new Set(objects.map((object) => object.collection_place?.id));
-    return { objects, places: scopedPlaces.filter((place) => objectPlaceIds.has(place.id)) };
+    return {
+      objects,
+      scopedPlaces,
+      places: scopedPlaces.filter((place) => objectPlaceIds.has(place.id)),
+    };
   }, [country, geographicallyFiltered, objectsQuery.data, placesQuery.data]);
   const isLoading = placesQuery.isLoading || objectsQuery.isLoading;
 
@@ -154,7 +158,12 @@ export function MapPage({
     writeStoredRegion(
       nextCountry ? { country: nextCountry } : nextProvince ? { province: nextProvince } : null
     );
-    set({ province: nextProvince, country: nextCountry, place: undefined }, { history: "push" });
+    // 地区选择替代旧框选，否则两个不相交的范围会把新地点全部筛掉。
+    setPendingBounds(null);
+    set(
+      { province: nextProvince, country: nextCountry, place: undefined, bounds: undefined },
+      { history: "push" }
+    );
   }
 
   function selectFromList(placeId: string) {
@@ -195,23 +204,6 @@ export function MapPage({
 
   return (
     <div className="space-y-3">
-      {/* 初访先做选择：先决定去哪一处看，还是直接找作品（§02 初到访碑）。 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => regionSelectRef.current?.focus()}
-          className="min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
-        >
-          {t.searchPlaces}
-        </button>
-        <Link
-          to="/works"
-          className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
-        >
-          {t.findWorks} →
-        </Link>
-      </div>
-
       <div className="grid gap-4 lg:grid-cols-[clamp(300px,30%,360px)_minmax(0,1fr)] lg:items-start">
         {/* 首页的页面级标题：视觉上隐藏，供读屏与标题层级使用。 */}
         <h1 className="sr-only">{t.navMap}</h1>
@@ -223,6 +215,8 @@ export function MapPage({
         >
           <AtlasMap
             places={places}
+            region={placesQuery.data && objectsQuery.data ? (country ?? province ?? "") : undefined}
+            regionPlaces={scopedPlaces}
             selectedPlaceId={values.place ?? null}
             focusPlaceId={focusRequest.placeId}
             focusNonce={focusRequest.nonce}
@@ -287,9 +281,17 @@ export function MapPage({
           className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
         >
           <header className="px-3.5 pt-3">
-            <h2 id="places-heading" className="m-0 font-zh text-title font-semibold text-ink">
-              {t.visitObjectsTitle}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="places-heading" className="m-0 font-zh text-title font-semibold text-ink">
+                {t.visitObjectsTitle}
+              </h2>
+              <Link
+                to="/works"
+                className="inline-flex min-h-[44px] items-center gap-1 font-kai text-note text-accent-strong hover:underline"
+              >
+                {t.findWorks} <span aria-hidden="true">→</span>
+              </Link>
+            </div>
             <button
               type="button"
               aria-expanded={listOpen}

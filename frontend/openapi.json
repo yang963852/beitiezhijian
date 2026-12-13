@@ -771,6 +771,29 @@
         }
       }
     },
+    "/api/person-relations": {
+      "get": {
+        "summary": "List Person Relations",
+        "description": "仅展示带有关系级出处的记录，保留方向、关系类型与校对状态。",
+        "operationId": "list_person_relations_api_person_relations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonRelation"
+                  },
+                  "type": "array",
+                  "title": "Response List Person Relations Api Person Relations Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/people": {
       "get": {
         "summary": "List People",
@@ -2209,6 +2232,60 @@
         "required": ["total", "page", "limit"],
         "title": "PersonPage",
         "description": "人物分页信封（T16 §3.2）：仅在请求带 page 参数时返回。"
+      },
+      "PersonRelation": {
+        "properties": {
+          "from_id": {
+            "type": "string",
+            "title": "From Id"
+          },
+          "to_id": {
+            "type": "string",
+            "title": "To Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "label_zh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Zh"
+          },
+          "label_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label En"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["draft", "reviewed"],
+            "title": "State"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": ["from_id", "to_id", "type", "state", "sources"],
+        "title": "PersonRelation",
+        "description": "书家星图的有向关系，来源只取这条关系本身的引文。"
       },
       "PersonSummary": {
         "properties": {

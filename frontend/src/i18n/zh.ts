@@ -65,7 +65,6 @@ export interface Strings {
   locateMe: string;
   locating: string;
   locateFailed: string;
-  searchPlaces: string;
   findWorks: string;
   searchThisArea: string;
   clearAreaSearch: string;
@@ -180,6 +179,27 @@ export interface Strings {
   noteMissingZh: string;
   personsTitle: string;
   personsHint: string;
+  personList: string;
+  personView: string;
+  starMap: string;
+  starHint: string;
+  starOverview: string;
+  starBack: string;
+  starClose: string;
+  starZoomIn: string;
+  starZoomOut: string;
+  starReset: string;
+  starLinks: string;
+  starNone: string;
+  starFailed: string;
+  starShortNames: Record<string, string>;
+  starGuide: string;
+  starSelect: string;
+  starDrag: string;
+  starProfile: string;
+  starSource: string;
+  starUnknown: string;
+
   peopleCountLabel: string;
   searchPersons: string;
   personsTotal: (total: number) => string;
@@ -264,7 +284,6 @@ export const zhStrings: Strings = {
   locateMe: "看我附近",
   locating: "定位中…",
   locateFailed: "无法获取位置，请选择省份或国家；列表仍是全国藏品。",
-  searchPlaces: "搜地点",
   findWorks: "找作品",
   searchThisArea: "搜索此区域",
   clearAreaSearch: "退出区域搜索",
@@ -377,6 +396,26 @@ export const zhStrings: Strings = {
   noteNoBody: "暂无正文。",
   noteMissingEn: "暂无英文译文",
   noteMissingZh: "暂无中文正文",
+  personList: "图录",
+  personView: "书家视图",
+  starMap: "星图",
+  starHint: "点入朝代星系，循书家间的连线读师承与取法。",
+  starOverview: "历代星系",
+  starBack: "返回全图",
+  starClose: "收起书家资料",
+  starZoomIn: "放大星图",
+  starZoomOut: "缩小星图",
+  starReset: "重置视野",
+  starLinks: "人物关系",
+  starNone: "暂未收录有出处的书家关系。",
+  starFailed: "人物关系加载失败",
+  starShortNames: {},
+  starGuide: "数字为书家人数，连线为跨朝关系",
+  starSelect: "点选书家，查看署名与关系",
+  starDrag: "拖动浏览",
+  starProfile: "书家详情",
+  starSource: "出处",
+  starUnknown: "相关记载",
   personsTitle: "书家",
   personsHint: "按时代编次浏览历代书家，从其作品进入碑帖。",
   peopleCountLabel: "位书家",

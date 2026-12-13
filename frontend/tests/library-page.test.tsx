@@ -127,6 +127,68 @@ afterEach(() => {
 });
 
 describe("LibraryPage", () => {
+  it("loads all stars, follows a cited connection across periods and restores the list", async () => {
+    const catalogue = mockApi();
+    const fetchMock = vi.fn((url: string) => {
+      if (url === "/api/person-relations") {
+        return Promise.resolve(
+          jsonResponse([
+            {
+              from_id: "cai-xiang",
+              to_id: "cao-quan-writer",
+              type: "model",
+              label_zh: "合成取法记录",
+              state: "draft",
+              sources: [{ id: "ref", title: "合成文献", url: "https://example.org/book" }],
+            },
+          ])
+        );
+      }
+      if (url === "/api/people?scope=calligrapher") return Promise.resolve(jsonResponse(people));
+      return catalogue(url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "星图" }));
+    expect(await screen.findByRole("button", { name: "时代待考" })).toBeInTheDocument();
+    expect(peopleCalls(fetchMock)).toContain("/api/people?scope=calligrapher");
+    await userEvent.click(screen.getByRole("button", { name: "北宋" }));
+    await userEvent.click(screen.getByRole("button", { name: "蔡襄" }));
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "view=stars&dynasty=northern-song&star=cai-xiang"
+    );
+    expect(await screen.findByText("合成取法记录")).toBeVisible();
+    expect(screen.getByRole("link", { name: /合成文献/ })).toHaveAttribute(
+      "href",
+      "https://example.org/book"
+    );
+    expect(screen.getByText("草稿")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /东汉书者/ }));
+    expect(screen.getByRole("button", { name: "东汉书者" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "dynasty=eastern-han&star=cao-quan-writer"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "返回全图" }));
+    await userEvent.click(screen.getByRole("button", { name: "图录" }));
+    expect(screen.getByTestId("location").textContent).toBe("/persons");
+  });
+
+  it("keeps the profile and its attribution warning usable if connections fail", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/persons?view=stars&dynasty=__undated__&star=unknown-era"]);
+    expect(await screen.findByText("争议署名")).toBeVisible();
+    expect(await screen.findByRole("button", { name: /人物关系加载失败/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /时代待考者/ })).toHaveAttribute(
+      "href",
+      "/persons/unknown-era"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "收起书家资料" }));
+    expect(screen.getByTestId("location").textContent).not.toContain("star=");
+  });
+
   it("requests the calligrapher scope with pagination and no per-card details", async () => {
     const fetchMock = mockApi();
     vi.stubGlobal("fetch", fetchMock);
