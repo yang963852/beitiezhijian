@@ -21,7 +21,7 @@ The first release is organized around four main sections:
 
 - **Steles** centres the map on the chosen province or country. Filter objects by type or search for works. Only the nearby button requests location. The list still works without location permission or a map key.
 - **Chronology** lets you scroll continuously from the pre-Qin period to the present. Swipe or drag the dynasty bar and select a period to jump to it. The list groups works by dynasty, retains original dates and lists uncertain dates separately. Drag the **Dynasty tree** to rotate it. Select a branch to explore its horizontal timeline, then open a work by title or date. Returning restores your position. Undated works sit beyond the dated axis.
-- **Calligraphers** lists people by era. A link back to the person stays above the title when you follow their attributed works to physical objects.
+- **Calligraphers** lists people by era. Switch to the star map (`/persons?view=stars`) to explore each dynasty and select a planet for attributed works and cited connections. Only sourced links between listed calligraphers appear. Drafts are labelled and distances carry no historical meaning. A link back to the person stays above the title when you follow their attributed works to physical objects.
 - **Notes**: read the author's public articles with bilingual Markdown, title search, publication dates, and explicit missing-translation notices.
 - **Works and details**: a separate work-search entry; works, objects, places, and people link to each other while preserving dates, sources, attributions, and collection evidence.
 - **Bilingual UI and themes**: Chinese/English switching and light/dark themes persisted locally; filters are synchronized to the URL so links can be shared.

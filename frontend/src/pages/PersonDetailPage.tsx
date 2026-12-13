@@ -12,7 +12,7 @@
  *         useDynasties() 把 dynasty_id 映射为朝代名。
  */
 
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError, type AttributionRef } from "../api/client";
 import { useDynasties, usePerson } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -51,6 +51,11 @@ import {
 export function PersonDetailPage() {
   const { t, locale } = useLocale();
   const { personId } = useParams();
+  const { state } = useLocation();
+  const starSearch =
+    typeof state?.starSearch === "string" && state.starSearch.startsWith("?")
+      ? state.starSearch
+      : "";
   const query = usePerson(personId);
   const dynastiesQuery = useDynasties();
 
@@ -333,7 +338,7 @@ export function PersonDetailPage() {
         </Section>
       )}
 
-      <BackLink to="/persons" label={t.navPersons} />
+      <BackLink to={"/persons" + starSearch} label={starSearch ? t.starMap : t.navPersons} />
     </article>
   );
 }

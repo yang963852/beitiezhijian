@@ -28,6 +28,7 @@ export function PersonCard({
   locale,
   dynastyName,
   showDynasty = true,
+  starSearch,
 }: {
   person: PersonSummary;
   /** 当前界面语言：决定标签与朝代文案，不改变中文专名。 */
@@ -35,6 +36,8 @@ export function PersonCard({
   dynastyName?: string | null;
   /** 图录分组标题已含朝代时可关闭。 */
   showDynasty?: boolean;
+  /** 从星图进入详情时，保留原来的朝代与选中星球。 */
+  starSearch?: string;
 }) {
   const { t } = useLocale();
   const stateLabels = locale === "zh" ? calligrapherStatesZh : calligrapherStatesEn;
@@ -56,6 +59,7 @@ export function PersonCard({
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <Link
           to={`/persons/${person.id}`}
+          state={starSearch ? { starSearch } : undefined}
           className="font-zh font-medium text-title text-ink no-underline hover:text-accent hover:underline"
         >
           <span lang="zh-Hans">{person.title_zh}</span>
@@ -91,7 +95,7 @@ export function PersonCard({
                 className="text-accent no-underline hover:underline"
               >
                 <span lang="zh-Hans">{work.title_zh}</span>
-                {work.title_en && (
+                {work.title_en && (!starSearch || locale === "en") && (
                   <span lang="en" className="ml-1">
                     {work.title_en}
                   </span>
