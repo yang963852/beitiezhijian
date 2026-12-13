@@ -34,6 +34,7 @@ export type WorkPreview = Schema["WorkPreview"]; // 人物卡片作品预览
 export type LifeDateEstimate = Schema["LifeDateEstimate"]; // 单侧生卒年估计
 export type PersonLifeDates = Schema["PersonLifeDates"]; // 人物生卒信息
 export type PersonSummary = Schema["PersonSummary"]; // 人物摘要
+export type PersonRelation = Schema["PersonRelation"];
 export type PersonPage = Schema["PersonPage"]; // 人物分页信封（带 page 参数时）
 export type PersonDetail = Schema["PersonDetail"]; // 人物详情
 export type PersonWorkLink = Schema["PersonWorkLink"]; // 人物—作品关联
@@ -106,6 +107,7 @@ export const api = {
     // GET /api/places?province=&city=&kind=&q=&west=&south=&east=&north=
     fetchJson<PlaceSummary[]>(withQuery("/api/places", params)),
   place: (id: string) => fetchJson<PlaceDetail>(`/api/places/${id}`), // GET /api/places/{id}
+  personRelations: () => fetchJson<PersonRelation[]>("/api/person-relations"),
   people: (params: Record<string, string | number> = {}) =>
     // GET /api/people?q=&dynasty=&scope=&page=&limit=
     // 不传 page 时后端返回裸数组；传 page 时返回 {items,total,page,limit}。

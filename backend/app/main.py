@@ -6,9 +6,8 @@
   - 碑帖作品检索与详情
   - 实物详情（馆藏、流传、考证、来源）
   - 文献来源查询
-  - 人物浏览
+  - 人物、附出处的书家关系及公开笔记
 
-其余数据（笔记、人物关系等）已存入数据库但暂不暴露端点（YAGNI 原则）。
 所有端点均为 GET，只读操作，无需认证。
 """
 
@@ -52,6 +51,7 @@ from .models import (
     Object as DbObject,
     ObjectRelationship,
     Person,
+    PersonRelation,
     Place,
     ProvenanceEvent,
     Source,
@@ -77,6 +77,7 @@ from .schemas import (
     PersonDetail,
     PersonObjectLink,
     PersonPage,
+    PersonRelation as PersonRelationSchema,
     PersonSummary,
     PersonWorkLink,
     PlaceDetail,
@@ -1471,6 +1472,27 @@ def get_source(source_id: str, session: Session = Depends(get_session)):
     if not src:
         raise HTTPException(status_code=404, detail=f"source {source_id} not found")
     return src
+
+
+@app.get("/api/person-relations", response_model=list[PersonRelationSchema])
+def list_person_relations(session: Session = Depends(get_session)):
+    """仅展示带有关系级出处的记录，保留方向、关系类型与校对状态。"""
+    rows = session.scalars(
+        select(PersonRelation).order_by(
+            PersonRelation.from_id, PersonRelation.to_id, PersonRelation.type
+        )
+    )
+    # 与语料导入器约定一致。自增主键随重建而变，不能用于查找引文。
+    relations = {f"{row.from_id}->{row.to_id}:{row.type}": row for row in rows}
+    sources = _sources_map(session, "relation", list(relations))
+    return [
+        PersonRelationSchema(
+            from_id=row.from_id, to_id=row.to_id, type=row.type,
+            label_zh=row.label_zh, label_en=row.label_en,
+            state=row.state, sources=sources[key],
+        )
+        for key, row in relations.items() if key in sources
+    ]
 
 
 @app.get("/api/people", response_model=list[PersonSummary] | PersonPage)

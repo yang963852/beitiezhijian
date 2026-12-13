@@ -86,6 +86,7 @@ export const queryKeys = {
   regions: ["regions"] as const, // 省市选项（无参数）
   places: (params: Record<string, string | number>) => ["places", params] as const, // 地点列表（含筛选参数）
   place: (id: string) => ["place", id] as const, // 地点详情
+  personRelations: ["person-relations"] as const,
   people: (params: Record<string, string | number>) => ["people", params] as const, // 人物列表（含搜索参数）
   person: (id: string) => ["person", id] as const, // 人物详情
   notes: (params: Record<string, string | number>) => ["notes", params] as const, // 公开笔记列表
@@ -203,6 +204,10 @@ export function usePeople(
     queryKey: queryKeys.people(params),
     queryFn: async () => normalizePersonList(await api.people(params), params),
   });
+}
+
+export function usePersonRelations() {
+  return useQuery({ queryKey: queryKeys.personRelations, queryFn: api.personRelations });
 }
 
 /** 人物详情 hook */
