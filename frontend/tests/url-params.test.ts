@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   cleanListParams,
   compactParams,
-  isListParamsClean,
   PLACES_PARAM_SPEC,
   placesQueryParams,
   readListParams,
@@ -44,7 +43,7 @@ describe("cleanListParams", () => {
       WORKS_PARAM_SPEC
     );
     expect(cleaned.toString()).toBe("dynasty=tang&tag=keep&q=%E7%9F%B3%E9%97%A8");
-    expect(isListParamsClean(cleaned, WORKS_PARAM_SPEC)).toBe(true);
+    expect(cleanListParams(cleaned, WORKS_PARAM_SPEC).toString()).toBe(cleaned.toString());
   });
 
   it("treats an all-invalid known query as clean after removal", () => {
@@ -61,6 +60,17 @@ describe("compactParams", () => {
 });
 
 describe("PLACES_PARAM_SPEC", () => {
+  it("does not move incomplete map bounds to the equator or prime meridian", () => {
+    for (const raw of [",30,110,35", "108,%20,110,35", "108,,110,35"]) {
+      const search = params(`bounds=${raw}&place=p1`);
+      expect(readListParams(search, PLACES_PARAM_SPEC).bounds).toBeUndefined();
+      expect(cleanListParams(search, PLACES_PARAM_SPEC).toString()).toBe("place=p1");
+    }
+    expect(readListParams(params("bounds=0,0,10,10"), PLACES_PARAM_SPEC).bounds).toEqual([
+      0, 0, 10, 10,
+    ]);
+  });
+
   it("parses a valid bounds tuple and rejects invalid ones", () => {
     const valid = readListParams<PlacesParams>(
       params("bounds=108,30,110,35&place=p1"),

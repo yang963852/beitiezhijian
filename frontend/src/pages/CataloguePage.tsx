@@ -283,7 +283,13 @@ export function CataloguePage() {
   // T52：优先按作品 ID（#work-<id>）定位；没有该片段时退回年份相交。
   const hashWorkId = useMemo(() => {
     const match = /^#work-(.+)$/.exec(location.hash);
-    return match ? decodeURIComponent(match[1]) : null;
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      // 分享链接可能在百分号编码中间被截断，仍可按年份阅读。
+      return null;
+    }
   }, [location.hash]);
 
   const focusMatch = useMemo(() => {

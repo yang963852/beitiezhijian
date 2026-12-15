@@ -10,10 +10,12 @@ import type { Locale } from "./use-locale";
 const UI_MESSAGES = {
   zh: {
     validationError: "请求参数校验失败",
+    invalidResponse: "服务器返回的数据格式有误，请稍后重试。",
     networkError: "网络连接失败，请稍后重试。",
   },
   en: {
     validationError: "Invalid request parameters",
+    invalidResponse: "Unexpected response from the server. Please try again.",
     networkError: "Network request failed. Please try again.",
   },
 } satisfies Record<Locale, Record<string, string>>;

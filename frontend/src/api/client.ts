@@ -81,7 +81,13 @@ async function fetchJson<T>(path: string): Promise<T> {
     }
     throw new ApiError(res.status, message);
   }
-  return (await res.json()) as T;
+  try {
+    return (await res.json()) as T;
+  } catch (error) {
+    // 代理也可能以 200 返回 HTML，不把解析器截取的响应正文显示到页面。
+    if (error instanceof SyntaxError) throw new ApiError(res.status, uiMessage("invalidResponse"));
+    throw new ApiError(0, uiMessage("networkError"));
+  }
 }
 
 /** 将参数对象拼接为查询字符串，返回完整 URL */
