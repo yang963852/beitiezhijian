@@ -131,6 +131,20 @@ afterEach(() => {
 });
 
 describe("CataloguePage", () => {
+  it("uses the year when a shared work fragment has broken percent encoding", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?year=185#work-%E4%B8"]);
+    await waitFor(() => expect(screen.getByText("曹全碑").closest("li")).toHaveFocus());
+  });
+
+  it("keeps the work fragment while cleaning an invalid list parameter", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    renderPage(["/chronology?page=0&tag=x#work-han-1"]);
+    await waitFor(() => expect(screen.getByText("曹全碑").closest("li")).toHaveFocus());
+    expect(param("page")).toBeNull();
+    expect(param("tag")).toBe("x");
+  });
+
   it("groups server-ordered works by dynasty and keeps pending items separate", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();

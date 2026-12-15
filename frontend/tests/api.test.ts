@@ -16,11 +16,40 @@ afterEach(() => {
 });
 
 describe("api client", () => {
+  it.each([
+    ["zh-Hans", "服务器返回的数据格式有误，请稍后重试。"],
+    ["en", "Unexpected response from the server. Please try again."],
+  ])("localizes malformed successful responses in %s", async (lang, message) => {
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = lang;
+    try {
+      global.fetch = vi.fn().mockResolvedValue(new Response("<html>Unavailable</html>"));
+      await expect(api.dynasties()).rejects.toMatchObject({
+        name: "ApiError",
+        status: 200,
+        message,
+      });
+    } finally {
+      document.documentElement.lang = previous;
+    }
+  });
+
   it("returns parsed JSON on success", async () => {
     global.fetch = mockResponse([{ id: "d1" }]);
     await expect(api.dynasties()).resolves.toEqual([{ id: "d1" }]);
     expect(global.fetch).toHaveBeenCalledWith("/api/dynasties", {
       headers: { Accept: "application/json" },
+    });
+  });
+
+  it("reports a network error when the body stream fails after the headers", async () => {
+    const response = new Response();
+    vi.spyOn(response, "json").mockRejectedValue(new TypeError("interrupted"));
+    global.fetch = vi.fn().mockResolvedValue(response);
+    await expect(api.dynasties()).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      message: "网络连接失败，请稍后重试。",
     });
   });
 

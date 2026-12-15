@@ -1,7 +1,7 @@
 /**
  * 列表页 URL 参数读写工具（T27）。
  *
- * 契约见 docs/DESIGN-T10-状态归属与URL参数设计.md：
+ * 各页约定见 docs/ENGINEERING.md。
  * - URL 是列表筛选的唯一权威来源，页面不镜像进 useState；
  * - 读取时清理空值与非法值，保留未知参数（兼容旧分享链接）；
  * - 文本输入逐键 replace，明确选择 / 失焦确认 push；
@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { overseasCountries, type OverseasCountry } from "../config/overseas-places";
 import { objectTypesZh, type ObjectType } from "./labels";
 
@@ -91,16 +91,7 @@ export function cleanListParams<T extends object>(
     if (serialized !== undefined) next.append(key, serialized);
   }
 
-  // 已知键若在 URL 中完全缺失，无需处理；未知键已保留。
   return next;
-}
-
-/** 判断清理是否改变了查询串（用于避免无意义的历史写入）。 */
-export function isListParamsClean<T extends object>(
-  searchParams: URLSearchParams,
-  spec: ParamSpec<T>
-): boolean {
-  return cleanListParams(searchParams, spec).toString() === searchParams.toString();
 }
 
 /** 将类型化值压缩为 API/查询键参数对象，保持 spec 的键顺序并剔除空值。 */
@@ -125,15 +116,18 @@ export interface ListParamsController<T extends object> {
  */
 export function useListParams<T extends object>(spec: ParamSpec<T>): ListParamsController<T> {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash, state } = useLocation();
+  const navigate = useNavigate();
 
   const values = useMemo(() => readListParams(searchParams, spec), [searchParams, spec]);
 
-  // 读取侧清理：非法/空值静默移除，用 replace 避免污染历史。
+  // 清理分享链接时保留作品锚点和阅读状态。setSearchParams 会丢弃 hash。
   useEffect(() => {
-    if (!isListParamsClean(searchParams, spec)) {
-      setSearchParams(cleanListParams(searchParams, spec), { replace: true });
+    const search = cleanListParams(searchParams, spec).toString();
+    if (search !== searchParams.toString()) {
+      void navigate({ search, hash }, { replace: true, state });
     }
-  }, [searchParams, setSearchParams, spec]);
+  }, [searchParams, spec, hash, state, navigate]);
 
   const set = useCallback(
     (updates: ParamUpdates<T>, options?: WriteOptions) => {
@@ -264,7 +258,8 @@ export interface PlacesParams {
 const boundsCodec: ParamCodec<BoundsTuple> = {
   parse: (raw) => {
     if (!raw) return undefined;
-    const parts = raw.split(",").map((part) => Number(part));
+    // Number("") 会把缺失值变成合法的零度坐标。
+    const parts = raw.split(",").map((part) => (part.trim() ? Number(part) : NaN));
     if (parts.length !== 4 || parts.some((value) => !Number.isFinite(value))) return undefined;
     const [west, south, east, north] = parts as [number, number, number, number];
     if (west < -180 || west > 180 || east < -180 || east > 180) return undefined;
