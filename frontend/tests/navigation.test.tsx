@@ -87,6 +87,7 @@ describe("active column", () => {
         .filter((link) => link.getAttribute("aria-current") === "page");
       expect(current).toHaveLength(expected ? 1 : 0);
       if (expected) expect(current[0]).toHaveTextContent(expected);
+      expect(document.title).toBe(expected ? `碑帖之间 · ${expected}` : "碑帖之间");
     });
   });
 });
@@ -126,11 +127,13 @@ describe("keyboard operation", () => {
     screen.getByRole("link", { name: "编年" }).focus();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/chronology"));
+    await waitFor(() => expect(document.title).toBe("碑帖之间 · 编年"));
 
     const en = screen.getByRole("button", { name: "EN" });
     en.focus();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("Between Steles")).toBeInTheDocument());
+    await waitFor(() => expect(document.title).toBe("Between Steles · Chronology"));
     expect(screen.getByRole("link", { name: "GitHub repository" })).toBeInTheDocument();
 
     const theme = screen.getByRole("button", { name: /主题|Theme/ });

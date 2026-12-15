@@ -30,7 +30,12 @@ export function Shell() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const active = activeNavItem(location.pathname);
+  const sectionTitle = active ? `${t.brand} · ${t[active.labelKey]}` : t.brand;
   const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    document.title = sectionTitle;
+  }, [sectionTitle]);
 
   // 报头高度随语言与换行变化：实测后写入 CSS 变量，页面只用 var(--header-h)。
   useLayoutEffect(() => {
@@ -147,7 +152,7 @@ export function Shell() {
 
       {/* ── 页脚：品牌 + 当前栏目，水平居中 ──────────────────── */}
       <footer className="frame py-4 border-t border-line text-center text-ink-4 font-kai text-caption leading-[1.7] tracking-[0.04em]">
-        <p className="m-0">{active ? `${t.brand} · ${t[active.labelKey]}` : t.brand}</p>
+        <p className="m-0">{sectionTitle}</p>
       </footer>
     </div>
   );
