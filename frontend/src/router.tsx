@@ -4,7 +4,7 @@
  * 抽成可导出的 routes 数组，App 用 createBrowserRouter 创建浏览器路由；
  * 测试可用 createMemoryRouter 复现真实路由，无需复制一份映射。
  *
- * 路径约定见 docs/DESIGN-T09-信息架构与路由设计.md：
+ * 路径约定见 docs/ENGINEERING.md。
  *   四栏目  /（访碑）、/chronology（编年）、/persons（书家）、/notes（笔记）
  *   详情    /works/:workId、/objects/:objectId、/places/:placeId、
  *           /persons/:personId、/notes/:noteId

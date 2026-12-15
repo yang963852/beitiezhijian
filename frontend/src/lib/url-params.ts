@@ -1,7 +1,7 @@
 /**
  * 列表页 URL 参数读写工具（T27）。
  *
- * 契约见 docs/DESIGN-T10-状态归属与URL参数设计.md：
+ * 各页约定见 docs/ENGINEERING.md。
  * - URL 是列表筛选的唯一权威来源，页面不镜像进 useState；
  * - 读取时清理空值与非法值，保留未知参数（兼容旧分享链接）；
  * - 文本输入逐键 replace，明确选择 / 失焦确认 push；
