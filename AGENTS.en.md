@@ -4,7 +4,7 @@
 
 ## Before editing
 
-1. Check the OS, `git status -sb` and branch. Use `dev/windows` on Windows and `dev/wsl` in WSL. External contributors use feature branches. Preserve other contributors’ work and investigate conflicts before resolving them.
+1. Check the OS, `git status -sb` and branch. Use `dev/windows` on Windows and `dev/ubuntu` on Ubuntu. External contributors use feature branches. Preserve other contributors’ work and investigate conflicts before resolving them.
 2. Run `git fetch origin` and sync with `origin/main` at the start and before pushing. Fast-forward when possible. Inspect divergent history before merging and never overwrite shared history with a force push.
 3. In-scope changes and local tests can proceed directly. Discuss benefits, cost and verification before adding dependencies, refactoring across modules or changing performance characteristics. Get maintainer approval for these changes and design review for architecture or high-risk security work. Migrations, production access, merges and releases require maintainer authorization.
 
