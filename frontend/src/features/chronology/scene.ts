@@ -1,9 +1,12 @@
 import {
   AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
   CatmullRomCurve3,
   Color,
   DirectionalLight,
   Group,
+  Matrix3,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
@@ -49,6 +52,63 @@ function wood(points: Vector3[], base: number, tip: number, steps: number) {
 
 function spine(y: number) {
   return new Vector3(8 * Math.sin(y / 88) + 3 * Math.sin(y / 32), y, 6 * Math.sin(y / 73));
+}
+
+/** 把所有枝干烘焙成一个网格：材质相同，合批后每帧只需一次绘制调用。 */
+function mergeLimbs(meshes: Mesh[]): BufferGeometry {
+  let vertexCount = 0;
+  let indexCount = 0;
+  for (const mesh of meshes) {
+    const geometry = mesh.geometry;
+    vertexCount += geometry.getAttribute("position").count;
+    const index = geometry.getIndex();
+    indexCount += index ? index.count : geometry.getAttribute("position").count;
+  }
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const indices = new Uint32Array(indexCount);
+  const point = new Vector3();
+  const normal = new Vector3();
+  const normalMatrix = new Matrix3();
+  let vertexOffset = 0;
+  let indexOffset = 0;
+  for (const mesh of meshes) {
+    const geometry = mesh.geometry;
+    const position = geometry.getAttribute("position");
+    const normalAttr = geometry.getAttribute("normal");
+    const index = geometry.getIndex();
+    const matrix = mesh.matrixWorld;
+    normalMatrix.getNormalMatrix(matrix);
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(matrix);
+      normal.fromBufferAttribute(normalAttr, i).applyMatrix3(normalMatrix).normalize();
+      const offset = (vertexOffset + i) * 3;
+      positions[offset] = point.x;
+      positions[offset + 1] = point.y;
+      positions[offset + 2] = point.z;
+      normals[offset] = normal.x;
+      normals[offset + 1] = normal.y;
+      normals[offset + 2] = normal.z;
+    }
+    if (index) {
+      for (let i = 0; i < index.count; i++) {
+        indices[indexOffset + i] = vertexOffset + index.getX(i);
+      }
+      indexOffset += index.count;
+    } else {
+      for (let i = 0; i < position.count; i++) {
+        indices[indexOffset + i] = vertexOffset + i;
+      }
+      indexOffset += position.count;
+    }
+    vertexOffset += position.count;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 export function createTree(branches: Branch[], width: number, tone: string) {
@@ -126,6 +186,18 @@ export function createTree(branches: Branch[], width: number, tone: string) {
     }
     return { angle, group, tip: point(1), target: point(0.55) };
   });
+  // 保留空枝组供按钮定位，几何体统一合并后只保留一个 Mesh。
+  tree.updateMatrixWorld(true);
+  const limbs: Mesh[] = [];
+  tree.traverse((obj) => {
+    if (obj instanceof Mesh) limbs.push(obj);
+  });
+  const geometry = mergeLimbs(limbs);
+  for (const mesh of limbs) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+  }
+  tree.add(new Mesh(geometry, material));
   return {
     tree,
     tips,
@@ -165,6 +237,9 @@ export function mountTree(
   let model: ReturnType<typeof createTree> | undefined;
   let angle = initialAngle,
     frame = 0;
+  const center = new Vector3();
+  const target = new Vector3();
+  const world = new Vector3();
   function draw(rotation: number, progress = 0, index = -1) {
     if (!model) return;
     const { tree, tips, height } = model;
@@ -172,15 +247,17 @@ export function mountTree(
     tree.rotation.y =
       rotation + (selected ? normalizeAngle(-selected.angle - rotation) * progress : 0);
     tree.updateMatrixWorld(true);
-    const center = new Vector3(0, height / 2, 0);
-    if (selected) center.lerp(selected.group.localToWorld(selected.target.clone()), progress);
+    center.set(0, height / 2, 0);
+    if (selected) {
+      center.lerp(selected.group.localToWorld(target.copy(selected.target)), progress);
+    }
     camera.position.set(center.x, center.y, 1200);
     camera.zoom = 1 + progress * 5;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     if (progress > 0) return;
     tips.forEach(({ group, tip }, i) => {
-      const pos = group.localToWorld(tip.clone());
+      const pos = group.localToWorld(world.copy(tip));
       const side = pos.x < 0 ? -1 : 1;
       const x = side * Math.max(24, Math.abs(pos.x));
       const button = buttons[i];
