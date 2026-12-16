@@ -1320,18 +1320,28 @@ def list_objects(
     rows = session.execute(stmt).scalars().all()
     if not rows:
         return []
-    object_counts = _object_counts(
-        session, [o.collection_place_id for o in rows if o.collection_place_id]
+    place_ids = sorted({o.collection_place_id for o in rows if o.collection_place_id})
+    places = (
+        {
+            place.id: place
+            for place in session.execute(
+                select(Place).where(Place.id.in_(place_ids))
+            )
+            .scalars()
+            .all()
+        }
+        if place_ids
+        else {}
     )
+    object_counts = _object_counts(session, place_ids)
     out = []
     for o in rows:
         summary = ObjectSummary.model_validate(o)
-        # 关联馆藏地点摘要：与 /api/places 同源同值，批量计数避免 N+1。
+        # 关联馆藏地点摘要：与 /api/places 同源同值，一次查询批量取回避免 N+1。
         summary.collection_place = None
-        if o.collection_place_id:
-            place = session.get(Place, o.collection_place_id)
-            if place:
-                summary.collection_place = _place_summary(session, place, object_counts)
+        place = places.get(o.collection_place_id) if o.collection_place_id else None
+        if place:
+            summary.collection_place = _place_summary(session, place, object_counts)
         out.append(summary)
     return out
 
