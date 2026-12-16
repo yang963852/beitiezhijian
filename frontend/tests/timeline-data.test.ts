@@ -1,3 +1,8 @@
+/**
+ * 编年树布局契约：并存与空朝代按 sort_order 保留；同年作品共用根部且密集
+ * 题签不裁切；无年代作品分入待考区；年轴跳过公元零年并按朝代开放端延伸。
+ */
+
 import { describe, it, expect } from "vitest";
 import type { WorkSummary } from "../src/api/client";
 import {

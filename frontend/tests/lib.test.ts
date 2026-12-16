@@ -1,3 +1,8 @@
+/**
+ * 标签映射契约：已知枚举返回双语标签，未知值原样显示以便暴露数据缺口，
+ * 并保证数据库中的实物类型都有对应文案。
+ */
+
 import { describe, expect, it } from "vitest";
 import {
   labelOf,

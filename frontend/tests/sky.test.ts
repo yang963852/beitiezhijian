@@ -1,3 +1,8 @@
+/**
+ * 星图排布与样式契约：总图两侧留出题签边距、窄屏分行且单人居中，
+ * 墨色与转角只由 ID 决定，人数增长时星系权重封顶。
+ */
+
 import { describe, expect, it } from "vitest";
 import { starPositions, starStyle } from "../src/features/stars/sky";
 

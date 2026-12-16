@@ -1,3 +1,9 @@
+/**
+ * 编年三维朝代树的页面级契约：题签年代格式、近景返回后的滚动与焦点恢复、
+ * 仅知朝代的作品可读，以及 WebGL 不可用时回退二维列表并可重新加载。
+ * 场景模块被 mock，只验证页面状态与路由配合，不渲染真实 WebGL。
+ */
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

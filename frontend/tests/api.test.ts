@@ -1,3 +1,8 @@
+/**
+ * api/client 契约测试：成功响应解析、查询串拼接，以及网络中断、HTML 响应、
+ * 非 JSON 错误体与校验错误数组的本地化 ApiError 包装。
+ */
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api/client";
 
