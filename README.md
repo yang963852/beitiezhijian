@@ -56,6 +56,14 @@ npm run dev -- --host 127.0.0.1
 
 **接口变更**　重启后端，在 `frontend` 运行 `npm run gen:api`，提交生成的规范与类型，再运行两端检查。
 
+**增量语料导入（维护者）**　真实增量包留在仓库外，结构见 [load_catalogue.py](backend/scripts/load_catalogue.py) 文档字符串。目标库需已有迁移、旧版语料和此前增量包。脚本默认试写并回滚；`--database` 必须与 `DATABASE_URL` 的库名一致，确认输出后再加 `--apply` 提交。生产库写入前须按[部署手册](docs/DEPLOY.md)备份并另行授权。
+
+```sh
+cd backend
+.venv/bin/python scripts/load_catalogue.py --catalogue /path/outside/repo/catalogue.json --database beitiezhijian
+.venv/bin/python scripts/load_catalogue.py --catalogue /path/outside/repo/catalogue.json --database beitiezhijian --apply
+```
+
 ## 贡献与许可
 
 通过 [Issues](https://github.com/yang963852/beitiezhijian/issues) 反馈问题。史料订正请附出处，图片请注明授权。代码采用 [MIT](LICENSE)，文档采用 [CC BY-SA 4.0](LICENSE-DOCS)。第三方字体和素材保留原许可，分发时请保留声明。

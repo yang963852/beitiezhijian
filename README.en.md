@@ -48,4 +48,12 @@ Open [the site](http://127.0.0.1:5173/). Vite proxies `/api` to port 8000. To en
 - Under `frontend` run `npm run lint`, `npm run format:check`, `npm test` and `npm run build`.
 - After API changes, restart the backend, run `npm run gen:api` under `frontend` and commit the generated schema and types. Check both suites again.
 
+**Incremental corpus import (maintainers)** — Keep real packages outside the repository; see the [load_catalogue.py](backend/scripts/load_catalogue.py) docstring for the schema. The target database must already contain the migrations, legacy corpus and earlier increments. The script dry-runs inside a transaction and rolls back by default; `--database` must match the name in `DATABASE_URL`. Review the output before adding `--apply`. Back up production first under the [deployment guide](docs/DEPLOY.md) and obtain separate authorization.
+
+```sh
+cd backend
+.venv/bin/python scripts/load_catalogue.py --catalogue /path/outside/repo/catalogue.json --database beitiezhijian
+.venv/bin/python scripts/load_catalogue.py --catalogue /path/outside/repo/catalogue.json --database beitiezhijian --apply
+```
+
 Report issues [on GitHub](https://github.com/yang963852/beitiezhijian/issues). Include sources for historical corrections and permissions for images. Code is licensed under [MIT](LICENSE) and documentation under [CC BY-SA 4.0](LICENSE-DOCS). Retain third-party notices, including font licenses.
