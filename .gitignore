@@ -29,3 +29,9 @@ backups/
 .DS_Store
 .vscode/
 .idea/
+
+# 本地代理工作目录与本机记录：只保留源码和项目文档，临时产物不入库
+.workbuddy-ai/
+.workbuddy/
+.trae/
+.agentbuddy/
