@@ -11,7 +11,7 @@
 
 import type { Ref } from "react";
 import { ChevronDownIcon } from "./icons";
-import { Link } from "react-router-dom";
+import { LocalLink } from "./LocalLink";
 import type { WorkSummary } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
 import { useLocale } from "../i18n/use-locale";
@@ -43,7 +43,7 @@ export function WorkCard({
 }) {
   const { t } = useLocale();
   return (
-    <Link
+    <LocalLink
       ref={ref}
       to={`/works/${work.id}`}
       state={state}
@@ -84,6 +84,6 @@ export function WorkCard({
         )}
       </span>
       <ChevronDownIcon className="work-arrow -rotate-90 text-ink-3" />
-    </Link>
+    </LocalLink>
   );
 }

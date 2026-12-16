@@ -9,7 +9,7 @@
  */
 
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { LocalLink } from "./LocalLink";
 import { useLocale } from "../i18n/use-locale";
 import { ChevronDownIcon } from "./icons";
 
@@ -414,9 +414,9 @@ export function BackLink({ to, label, state }: { to: string; label?: string; sta
   const { t } = useLocale();
   return (
     <p className="mt-[var(--stack-4)]">
-      <Link to={to} state={state} className="font-sans text-note text-accent hover:underline">
+      <LocalLink to={to} state={state} className="font-sans text-note text-accent hover:underline">
         {label ?? t.backHome}
-      </Link>
+      </LocalLink>
     </p>
   );
 }

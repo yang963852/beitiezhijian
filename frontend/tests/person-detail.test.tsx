@@ -277,7 +277,10 @@ describe("PersonDetailPage", () => {
     expect(screen.getByText("Northern Song")).toBeInTheDocument();
     expect(screen.getByText("English biography.")).toBeInTheDocument();
     expect(screen.getByText(/Xi'an Beilin Museum/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Calligraphers" })).toHaveAttribute("href", "/persons");
+    expect(screen.getByRole("link", { name: "Calligraphers" })).toHaveAttribute(
+      "href",
+      "/en/persons"
+    );
   });
 
   it("marks draft records with a dedicated draft label", async () => {

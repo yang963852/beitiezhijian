@@ -8,7 +8,7 @@
  */
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
+import { LocalLink } from "../../components/LocalLink";
 import { useLocale } from "../../i18n/use-locale";
 import { formatCompositionDate } from "../../lib/dates";
 import { branchLayout, formatAxisYear, type Branch, type TreePosition } from "./timeline-data";
@@ -187,7 +187,7 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
                     )
                   : fullDate;
                 return (
-                  <Link
+                  <LocalLink
                     key={work.id}
                     to={"/works/" + work.id}
                     draggable={false}
@@ -209,7 +209,7 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
                   >
                     <span className="font-zh">{title}</span>
                     <small className="font-kai">{date}</small>
-                  </Link>
+                  </LocalLink>
                 );
               })}
             </div>

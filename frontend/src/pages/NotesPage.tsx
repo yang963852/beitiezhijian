@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { useNotes } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NOTES_PARAM_SPEC, useListParams, type NotesParams } from "../lib/url-params";
@@ -111,7 +111,7 @@ export function NotesPage() {
                 const summary = locale === "zh" ? note.summary_zh : note.summary_en;
                 return (
                   <li key={note.id}>
-                    <Link
+                    <LocalLink
                       to={`/notes/${note.id}`}
                       className="row-accent block py-[12px] px-1 border-b border-line-soft"
                     >
@@ -140,7 +140,7 @@ export function NotesPage() {
                           {summary}
                         </span>
                       )}
-                    </Link>
+                    </LocalLink>
                   </li>
                 );
               })}

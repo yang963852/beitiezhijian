@@ -6,7 +6,8 @@
  * 数据流：useParams() 获取 :objectId → useObject(objectId) 获取详情
  */
 
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { ApiError } from "../api/client";
 import { useObject, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -103,13 +104,13 @@ export function ObjectDetailPage() {
       {/* ── 事实表 ────────────────────────────────────── */}
       <dl className="rule-above">
         <Fact term={t.belongsToWorkLabel}>
-          <Link
+          <LocalLink
             to={`/works/${obj.work_id}`}
             state={originState}
             className="text-accent no-underline hover:underline"
           >
             {workQuery.data?.title_zh ?? t.belongsToWorkLabel}
-          </Link>
+          </LocalLink>
           {workQuery.data?.title_en && (
             <span lang="en" className="ml-1 text-caption text-ink-4">
               · {workQuery.data.title_en}
@@ -119,13 +120,13 @@ export function ObjectDetailPage() {
         {obj.collection_place && (
           <Fact term={labelOf(collectionKinds, obj.collection_kind)}>
             <span className="inline-flex flex-wrap items-center gap-1.5">
-              <Link
+              <LocalLink
                 to={`/places/${obj.collection_place.id}`}
                 lang={collectionPlaceLang}
                 className="text-accent no-underline hover:underline"
               >
                 {collectionPlaceName}
-              </Link>
+              </LocalLink>
               {obj.collection_place.coords_state === "institution" ? (
                 <Tag variant="ok">{t.institutionVerifiedLabel}</Tag>
               ) : obj.collection_place.coords_state === "secondary" ? (
@@ -135,12 +136,12 @@ export function ObjectDetailPage() {
               )}
               {obj.collection_place.coords_state !== "unknown" &&
                 obj.collection_kind !== "unknown" && (
-                  <Link
+                  <LocalLink
                     to={`/?place=${obj.collection_place.id}`}
                     className="font-kai text-caption text-accent no-underline hover:underline"
                   >
                     {t.viewOnMap} →
-                  </Link>
+                  </LocalLink>
                 )}
             </span>
           </Fact>
@@ -218,13 +219,13 @@ export function ObjectDetailPage() {
                       {t.historicalPlaceLabel}
                       {t.labelSeparator}
                       {e.place_id ? (
-                        <Link
+                        <LocalLink
                           to={`/places/${e.place_id}`}
                           lang="zh-Hans"
                           className="text-accent no-underline hover:underline"
                         >
                           {e.place_wording ?? e.short_label ?? t.historicalPlaceLabel}
-                        </Link>
+                        </LocalLink>
                       ) : (
                         <span lang="zh-Hans">{e.place_wording}</span>
                       )}
@@ -243,13 +244,13 @@ export function ObjectDetailPage() {
           <ul className="list-none mt-2 p-0 grid gap-1">
             {obj.relationships.map((r) => (
               <li key={r.to_object_id}>
-                <Link
+                <LocalLink
                   to={`/objects/${r.to_object_id}`}
                   state={originState}
                   className="block py-[9px] px-1 text-lead hover:bg-surface-hover rounded-sm"
                 >
                   {r.type}
-                </Link>
+                </LocalLink>
               </li>
             ))}
           </ul>

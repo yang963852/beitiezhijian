@@ -9,7 +9,8 @@
  *         useObjects({work_id}, {enabled}) 仅在 workId 存在时请求实物。
  */
 
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { ApiError } from "../api/client";
 import { useDynasties, useObjects, useWork } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -155,7 +156,7 @@ export function WorkDetailPage() {
           )}
           {chronologyLink && (
             <span className="block mt-0.5">
-              <Link
+              <LocalLink
                 to={chronologyLink.to}
                 className="font-kai text-caption text-accent no-underline hover:underline"
               >
@@ -164,7 +165,7 @@ export function WorkDetailPage() {
                     ? t.chronologyViewApproximateYear(chronologyLink.year)
                     : t.chronologyViewYear(chronologyLink.year)
                   : t.chronologyViewDynasty}
-              </Link>
+              </LocalLink>
             </span>
           )}
         </Fact>
@@ -217,13 +218,13 @@ export function WorkDetailPage() {
                     [{labelOf(roleLabels, attribution.role)}]
                   </span>
                   {attribution.person_id ? (
-                    <Link
+                    <LocalLink
                       to={`/persons/${attribution.person_id}`}
                       lang={primaryLang}
                       className="font-zh text-lead text-accent no-underline hover:underline"
                     >
                       {primary}
-                    </Link>
+                    </LocalLink>
                   ) : (
                     <span lang={primaryLang} className="font-zh text-lead text-ink">
                       {primary}
@@ -290,7 +291,7 @@ export function WorkDetailPage() {
               ].filter(Boolean);
               return (
                 <li key={object.id}>
-                  <Link
+                  <LocalLink
                     to={`/objects/${object.id}`}
                     state={originState}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
@@ -306,7 +307,7 @@ export function WorkDetailPage() {
                     <span className="block mt-0.5 font-kai text-caption text-ink-3">
                       {meta.join(" · ")}
                     </span>
-                  </Link>
+                  </LocalLink>
                 </li>
               );
             })}

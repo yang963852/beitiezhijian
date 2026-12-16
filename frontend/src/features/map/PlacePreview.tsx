@@ -5,7 +5,7 @@
  * 写到 B 上；无效 ID 只影响预览，不影响列表与其他筛选。
  */
 
-import { Link } from "react-router-dom";
+import { LocalLink } from "../../components/LocalLink";
 import { ApiError } from "../../api/client";
 import { usePlace } from "../../api/queries";
 import { useLocale } from "../../i18n/use-locale";
@@ -110,12 +110,12 @@ export function PlacePreview({
         </div>
       )}
 
-      <Link
+      <LocalLink
         to={`/places/${place.id}`}
         className="mt-2 inline-block font-kai text-note text-accent-strong hover:underline"
       >
         {t.detailLabel} →
-      </Link>
+      </LocalLink>
     </section>
   );
 }

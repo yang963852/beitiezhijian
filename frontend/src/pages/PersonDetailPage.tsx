@@ -12,7 +12,8 @@
  *         useDynasties() 把 dynasty_id 映射为朝代名。
  */
 
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { ApiError, type AttributionRef } from "../api/client";
 import { useDynasties, usePerson } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -198,12 +199,12 @@ export function PersonDetailPage() {
               : t.periodUnknownLabel)}
           {person.dynasty_id && (
             <span className="block mt-0.5">
-              <Link
+              <LocalLink
                 to={`/chronology?dynasty=${encodeURIComponent(person.dynasty_id)}`}
                 className="font-kai text-caption text-accent no-underline hover:underline"
               >
                 {t.chronologyViewDynasty}
-              </Link>
+              </LocalLink>
             </span>
           )}
         </Fact>
@@ -274,7 +275,7 @@ export function PersonDetailPage() {
               ].filter(Boolean);
               return (
                 <li key={item.object.id} className="border-b border-line-soft last:border-b-0">
-                  <Link
+                  <LocalLink
                     to={`/objects/${item.object.id}`}
                     state={originState}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
@@ -290,7 +291,7 @@ export function PersonDetailPage() {
                     <span className="block mt-0.5 font-kai text-caption text-ink-3">
                       {meta.join(" · ")}
                     </span>
-                  </Link>
+                  </LocalLink>
                   {item.attributions.length > 0 && (
                     <p className="mt-0.5 mb-2 font-kai text-caption text-ink-3">
                       {attributionText(item.attributions)}

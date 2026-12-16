@@ -8,7 +8,7 @@
  * - 只有实物署名时显示实物数量，不因无作品而隐藏人物。
  */
 
-import { Link } from "react-router-dom";
+import { LocalLink } from "./LocalLink";
 import type { PersonSummary } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
 import { useLocale } from "../i18n/use-locale";
@@ -57,7 +57,7 @@ export function PersonCard({
   return (
     <article className="py-[10px] px-1 border-b border-line-soft last:border-b-0">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <Link
+        <LocalLink
           to={`/persons/${person.id}`}
           state={starSearch ? { starSearch } : undefined}
           className="font-zh font-medium text-title text-ink no-underline hover:text-accent hover:underline"
@@ -68,7 +68,7 @@ export function PersonCard({
               {person.title_en}
             </span>
           )}
-        </Link>
+        </LocalLink>
         <Tag>{labelOf(stateLabels, person.calligrapher_state)}</Tag>
         {person.state === "draft" && <Tag variant="warn">{t.draftLabel}</Tag>}
       </div>
@@ -89,7 +89,7 @@ export function PersonCard({
           </span>
           <span className="inline-flex flex-wrap gap-x-2 gap-y-0.5">
             {worksPreview.map((work) => (
-              <Link
+              <LocalLink
                 key={work.id}
                 to={`/works/${work.id}`}
                 className="text-accent no-underline hover:underline"
@@ -113,7 +113,7 @@ export function PersonCard({
                         work.certainty
                       )})`}
                 </span>
-              </Link>
+              </LocalLink>
             ))}
           </span>
         </div>

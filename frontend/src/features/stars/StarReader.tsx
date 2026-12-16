@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { LocalLink } from "../../components/LocalLink";
 import type { PersonSummary } from "../../api/client";
 import { usePeople, usePersonRelations } from "../../api/queries";
 import { PersonCard } from "../../components/PersonCard";
@@ -46,13 +47,13 @@ export function StarReader({ person, onVisit, onClose }: Props) {
   return (
     <aside className="star-reader" ref={panel} aria-label={person.title_zh}>
       <header>
-        <Link
+        <LocalLink
           to={"/persons/" + person.id}
           state={{ starSearch: search }}
           className="text-accent-strong font-kai"
         >
           {t.starProfile} →
-        </Link>
+        </LocalLink>
         <button
           type="button"
           onClick={() => {

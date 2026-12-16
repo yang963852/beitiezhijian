@@ -10,7 +10,8 @@
  * 数据流：useParams() 获取 :placeId → usePlace(placeId) 获取详情。
  */
 
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { ApiError } from "../api/client";
 import { usePlace } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -106,12 +107,12 @@ export function PlaceDetailPage() {
       {hasCoords ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {stateTag}
-          <Link
+          <LocalLink
             to={`/?place=${place.id}`}
             className="font-kai text-note text-accent no-underline hover:underline"
           >
             {t.viewOnMap} →
-          </Link>
+          </LocalLink>
         </div>
       ) : (
         <p className="mt-3 font-kai text-caption text-ink-3">
@@ -122,12 +123,12 @@ export function PlaceDetailPage() {
       )}
 
       <p className="mt-3">
-        <Link
+        <LocalLink
           to={`/works?place=${place.id}`}
           className="font-kai text-note text-accent no-underline hover:underline"
         >
           {t.relatedWorksLabel} →
-        </Link>
+        </LocalLink>
       </p>
 
       {/* ── 坐标元数据（溯源详情原样展示） ──────────────── */}
@@ -178,7 +179,7 @@ export function PlaceDetailPage() {
           <ul className="list-none mt-2 p-0 grid gap-1">
             {place.objects.map((object) => (
               <li key={object.id}>
-                <Link
+                <LocalLink
                   to={`/objects/${object.id}`}
                   className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                 >
@@ -195,7 +196,7 @@ export function PlaceDetailPage() {
                     {labelOf(survival, object.survival_status)} ·{" "}
                     {labelOf(collectionKinds, object.collection_kind)}
                   </span>
-                </Link>
+                </LocalLink>
               </li>
             ))}
           </ul>

@@ -4,11 +4,14 @@
  */
 
 import { Navigate, useLocation, useParams } from "react-router-dom";
+import { localeFromPath, localePath } from "../lib/paths";
 
 type LegacyParams = Readonly<Record<string, string | undefined>>;
 
 export function LegacyRedirect({ build }: { build: (params: LegacyParams) => string }) {
   const params = useParams();
-  const { search, hash, state } = useLocation();
-  return <Navigate to={{ pathname: build(params), search, hash }} replace state={state} />;
+  const { pathname, search, hash, state } = useLocation();
+  // 旧路径同样分语言：/en/catalogue 回到 /en/chronology，中文旧路径不变。
+  const target = localePath(build(params), localeFromPath(pathname));
+  return <Navigate to={{ pathname: target, search, hash }} replace state={state} />;
 }

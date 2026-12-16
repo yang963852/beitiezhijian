@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { COMPOSITION_KINDS } from "../lib/dates";
 import type { OriginState } from "../lib/origin";
+import { stripLocalePrefix } from "../lib/paths";
 import { useDynasties, usePerson, usePlace, useWorks } from "../api/queries";
 import { useLocale, type Locale } from "../i18n/use-locale";
 import {
@@ -69,7 +70,10 @@ export function WorksPage() {
   const { values, set } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
   const location = useLocation();
   const navigationType = useNavigationType();
-  const originState: OriginState = { worksList: `/works${location.search}${location.hash}` };
+  // 来路只记录中文基准路径，返回时由 LocalLink 按当前语言补 /en 前缀。
+  const originState: OriginState = {
+    worksList: `${stripLocalePrefix(location.pathname)}${location.search}${location.hash}`,
+  };
   const returnRow = useRef<HTMLAnchorElement>(null);
   const allCategories = useRef<HTMLButtonElement>(null);
 

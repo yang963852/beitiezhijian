@@ -15,11 +15,13 @@
  */
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Link, Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { useLocale } from "../../i18n/use-locale";
 import { useTheme } from "../../theme/use-theme";
 import { activeNavItem, NAV_ITEMS } from "../../config/navigation";
 import { LOCALE_OPTIONS } from "../../config/locales";
+import { stripLocalePrefix } from "../../lib/paths";
+import { LocalLink } from "../LocalLink";
 import githubBlack from "../../assets/github-invertocat-black.svg";
 import githubWhite from "../../assets/github-invertocat-white.svg";
 import { MoonIcon, SunIcon } from "../icons";
@@ -29,7 +31,8 @@ export function Shell() {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigationType = useNavigationType();
-  const active = activeNavItem(location.pathname);
+  // 栏目归属只看中文基准路径：/en/works 与 /works 同属「访碑」。
+  const active = activeNavItem(stripLocalePrefix(location.pathname));
   const sectionTitle = active ? `${t.brand} · ${t[active.labelKey]}` : t.brand;
   const headerRef = useRef<HTMLElement | null>(null);
 
@@ -72,23 +75,23 @@ export function Shell() {
       {/* ── 报头 ─────────────────────────────────────────────── */}
       <header ref={headerRef} className="site-header sticky top-0 z-40">
         <div className="site-header-layout frame">
-          <Link to="/" className="site-brand font-zh">
+          <LocalLink to="/" className="site-brand font-zh">
             <img src="/favicon.svg" alt="" className="site-seal" width="42" height="42" />
             <span>{t.brand}</span>
-          </Link>
+          </LocalLink>
 
           <nav className="site-nav" aria-label={t.navLabel}>
             {NAV_ITEMS.map((item) => {
               const isActive = active === item;
               return (
-                <Link
+                <LocalLink
                   key={item.to}
                   to={item.to}
                   aria-current={isActive ? "page" : undefined}
                   className="nav-link font-zh"
                 >
                   {t[item.labelKey]}
-                </Link>
+                </LocalLink>
               );
             })}
           </nav>
