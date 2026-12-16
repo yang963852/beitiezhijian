@@ -14,7 +14,8 @@
 import type { ChronologyBlock } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
 
-export type CompositionKind = "certain" | "approximate" | "range" | "dynasty" | "unknown";
+export const COMPOSITION_KINDS = ["certain", "approximate", "range", "dynasty", "unknown"] as const;
+export type CompositionKind = (typeof COMPOSITION_KINDS)[number];
 
 export interface CompositionDateInfo {
   kind: CompositionKind;

@@ -1,16 +1,17 @@
 /**
  * 碑帖作品检索页（T46）。
  *
- * 顶部：碑/帖切换 + 朝代下拉 + 关键词 + 书家/地点筛选回显。
+ * 顶部：碑/帖切换 + 朝代与纪年 + 关键词 + 书家/地点筛选回显。
  * 列表：共享 WorkCard（T45），整行为作品详情链接。
  * 分页：后端 page 信封提供 total；翻页只改 URL 的 page，筛选变化回到第一页。
  *
- * 筛选状态全部在 URL 中（?dynasty=&category=&q=&person=&place=&page=&limit=），
+ * 筛选状态全部在 URL 中（?dynasty=&category=&date_kind=&q=&person=&place=&page=&limit=），
  * 可分享可恢复。person/place 通常由书家页、地点页或地图预览带入。
  */
 
 import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
+import { COMPOSITION_KINDS } from "../lib/dates";
 import type { OriginState } from "../lib/origin";
 import { useDynasties, usePerson, usePlace, useWorks } from "../api/queries";
 import { useLocale, type Locale } from "../i18n/use-locale";
@@ -128,29 +129,32 @@ export function WorksPage() {
       <CollectionHeading title={t.worksTitle} hint={t.worksHint} />
 
       <div>
-        <div className="lanes items-start">
-          {/* ── 碑 / 帖 切换标签 ──────────────────────────────── */}
-          <div className="lane-label flex gap-5 mb-4">
+        <div className="works-filters">
+          <div role="group" aria-label={t.workCategory} className="chronology-mode">
+            <button
+              type="button"
+              aria-pressed={!category}
+              onClick={() => category && set({ category: undefined }, { history: "push" })}
+              className="font-zh text-note"
+            >
+              {t.studyAll}
+            </button>
             {(["bei", "tie"] as const).map((c) => (
               <button
+                type="button"
                 key={c}
                 aria-pressed={category === c}
                 onClick={() =>
                   set({ category: category === c ? undefined : c }, { history: "push" })
                 }
-                className={`min-h-[44px] min-w-[44px] lg:min-h-[40px] px-[0.1rem] border-b-2 font-zh font-medium text-[0.95rem] tracking-[0.12em] cursor-pointer transition-colors ${
-                  category === c
-                    ? "border-accent text-accent font-semibold bg-transparent"
-                    : "border-transparent text-ink-3 hover:text-accent"
-                }`}
+                className="font-zh text-note"
               >
                 {c === "bei" ? t.studyBei : t.studyTie}
               </button>
             ))}
           </div>
 
-          {/* ── 朝代 + 搜索 ───────────────────────────────────── */}
-          <div className="collection-search">
+          <div className="works-period">
             <Select
               value={dynasty}
               onChange={(e) => set({ dynasty: e.target.value || undefined }, { history: "push" })}
@@ -163,30 +167,47 @@ export function WorksPage() {
                 </option>
               ))}
             </Select>
-            <SearchInput
-              value={q}
-              onChange={(e) => {
-                const next = e.target.value || undefined;
-                if (!editPushed.current) {
-                  editPushed.current = true;
-                  set({ q: next }, { history: "push" });
-                } else {
-                  set({ q: next });
-                }
-              }}
-              onFocus={() => {
-                editPushed.current = false;
-              }}
-              onKeyDown={(e) => {
-                // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.currentTarget.blur();
-                }
-              }}
-              placeholder={t.searchWorks}
-              aria-label={t.searchWorks}
-            />
+            <Select
+              value={values.date_kind ?? ""}
+              onChange={(e) =>
+                set(
+                  { date_kind: WORKS_PARAM_SPEC.date_kind.parse(e.target.value) },
+                  { history: "push" }
+                )
+              }
+              aria-label={t.dateKindLabel}
+            >
+              <option value="">{t.dateKindAll}</option>
+              {COMPOSITION_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t.dateKinds[kind]}
+                </option>
+              ))}
+            </Select>
           </div>
+          <SearchInput
+            value={q}
+            onChange={(e) => {
+              const next = e.target.value || undefined;
+              if (!editPushed.current) {
+                editPushed.current = true;
+                set({ q: next }, { history: "push" });
+              } else {
+                set({ q: next });
+              }
+            }}
+            onFocus={() => {
+              editPushed.current = false;
+            }}
+            onKeyDown={(e) => {
+              // 中文输入法用 Enter 确认候选，不应在组合态中失焦。
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder={t.searchWorks}
+            aria-label={t.searchWorks}
+          />
         </div>
         {/* ── 书家 / 地点筛选回显（来自深链接或跨栏目跳转） ── */}
         {(personLabel || placeLabel) && (
@@ -239,12 +260,14 @@ export function WorksPage() {
 
         {/* ── 作品目录：共享 WorkCard ──────────────────────── */}
         {items.length > 0 && (
-          <ol className="list-none p-0 m-0">
+          <ol className="works-list list-none p-0 m-0">
             {items.map((work, index) => (
               <li key={work.id}>
                 <WorkCard
                   work={work}
                   locale={locale}
+                  showDate
+                  showCategory
                   state={originState}
                   ref={work.id === location.state?.returnWorkId ? returnRow : undefined}
                   indexLabel={catalogNumber((page - 1) * limit + index, locale)}

@@ -165,6 +165,42 @@ describe("WorksPage filter flow", () => {
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
   });
 
+  it("shows the original date and category and sends the date type with the other filters", async () => {
+    const fetchMock = mockApi([
+      { ...works[0], composition_date: { raw: "贞观六年", year: 632, certainty: "certain" } },
+    ]);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?date_kind=certain&dynasty=tang&page=2&limit=1&tag=keep"]);
+    const row = await screen.findByRole("link", { name: /九成宫醴泉铭/ });
+    expect(row).toHaveTextContent("贞观六年");
+    expect(row).toHaveTextContent("碑");
+    expect(screen.getByLabelText("纪年类型")).toHaveValue("certain");
+    expect(workCalls(fetchMock).at(-1)).toContain("date_kind=certain");
+    await userEvent.selectOptions(screen.getByLabelText("纪年类型"), "approximate");
+    await waitFor(() => expect(workCalls(fetchMock).at(-1)).toContain("date_kind=approximate"));
+    expect(param("dynasty")).toBe("tang");
+    expect(param("tag")).toBe("keep");
+    expect(param("page")).toBeNull();
+    expect(param("limit")).toBe("1");
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(param("date_kind")).toBe("certain"));
+    expect(param("page")).toBe("2");
+  });
+
+  it("can browse all categories without losing date constraints and clear the date separately", async () => {
+    const fetchMock = mockApi(works);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?category=tie&date_kind=unknown"], undefined, "en");
+    expect(screen.getByLabelText("Date type")).toHaveDisplayValue("Date unknown");
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(param("category")).toBeNull();
+    expect(param("date_kind")).toBe("unknown");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.selectOptions(screen.getByLabelText("Date type"), "");
+    expect(param("date_kind")).toBeNull();
+    await waitFor(() => expect(workCalls(fetchMock).at(-1)).not.toContain("date_kind="));
+  });
+
   it("retries a failed request exactly once and clears the error on success", async () => {
     let workCalls = 0;
     const fetchMock = vi.fn((url: string) => {
