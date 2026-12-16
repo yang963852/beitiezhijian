@@ -73,9 +73,7 @@ export function Shell() {
       <header ref={headerRef} className="site-header sticky top-0 z-40">
         <div className="site-header-layout frame">
           <Link to="/" className="site-brand font-zh">
-            <span aria-hidden="true" className="site-seal font-kai">
-              碑
-            </span>
+            <img src="/favicon.svg" alt="" className="site-seal" width="42" height="42" />
             <span>{t.brand}</span>
           </Link>
 
