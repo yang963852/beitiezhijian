@@ -4,6 +4,8 @@
 
 Explore Chinese calligraphy by collection, date or artist. A work can have several physical objects, each with its own location and history. The site also offers notes and a searchable catalogue at `/works`.
 
+Chinese is the default language at unprefixed paths; the English edition lives under `/en` and can be switched from the header.
+
 The repository includes code, migrations and synthetic test fixtures. A fresh database starts empty. Historical records, production backups, server addresses and credentials are kept separately.
 
 ## Run locally

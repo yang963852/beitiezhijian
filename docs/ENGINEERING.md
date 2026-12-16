@@ -32,6 +32,16 @@
 - [朝代树](../frontend/src/features/chronology/scene.ts)的花叶仅示意疏密，件数以题签为准，逐件纪年见[枝干近景](../frontend/src/features/chronology/BranchReader.tsx)。
 - [星图](../frontend/src/features/stars/StarAtlas.tsx)用数字标示每朝的书家人数。只有关系数据生成的连线表示人物关联，星点间距和亮度没有史料含义。
 
+## 中英文分版
+
+中文是默认语言，地址不带前缀（`/`、`/works`、`/chronology` 等），旧中文链接保持不变。英文是独立版本，统一加 `/en` 前缀（`/en`、`/en/works`、`/en/chronology` 等），旧路径在英文下同样保留（`/en/catalogue` → `/en/chronology`）。
+
+- [语言路径工具](../frontend/src/lib/paths.ts) 从 URL 判断语言并生成带前缀的站内地址；[根布局](../frontend/src/components/RootLayout.tsx) 把语言交给 `LocaleProvider`，切换语言时跳到对应前缀并保留路径、查询串与锚点。
+- 站内链接统一走 [LocalLink](../frontend/src/components/LocalLink.tsx)，禁止直接写死无前缀的英文链接；旧路径重定向与作品检索的来路同样按当前语言加前缀。
+- 页面内容严格按语言分离：中文页只显示中文（保留原始纪年与中文专名），英文页只显示英文。[内容选择规则](../frontend/src/lib/localized.ts) 在英文缺译时只显示缺译标记，不回退中文正文；[拼音回退](../frontend/src/lib/pinyin.ts) 用实体 ID 的拼音 slug（如 `cao-quan-bei` → Cao Quan Bei）与常用字表替代中文专名。
+- 单语字段（书体、朝代修饰、事件类型、省市、卷页、书名等）在 [标签字典](../frontend/src/lib/labels.ts) 中按语言转换，未收录的中文按拼音回退。
+- 后端接口仍同时返回 `_zh` / `_en` 字段以兼容既有客户端；按语言挑选与投影集中在前端内容层，页面组件不再各自判断。
+
 ## 改完如何核对
 
 - 路由或筛选改动要测试直接打开、刷新、后退、非法参数和缺失记录。参考[深链接](../frontend/tests/deep-links.test.tsx)与[参数测试](../frontend/tests/url-params.test.ts)。
