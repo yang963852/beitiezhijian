@@ -11,6 +11,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PersonRelation, PersonSummary } from "../../api/client";
 import { usePersonRelations } from "../../api/queries";
 import { useLocale } from "../../i18n/use-locale";
+import { entityName } from "../../lib/localized";
 import { drawSky, starPositions, starStyle } from "./sky";
 import { StarReader } from "./StarReader";
 import "./stars.css";
@@ -47,7 +48,7 @@ function connections(groups: PersonGroup[], relations: PersonRelation[], overvie
 }
 
 export function StarAtlas({ groups, group, selectedId, searching, onExplore }: AtlasProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const relations = usePersonRelations();
   // 搜索结果只剩一个朝代时直接展开近景，省去用户再点一次星系；
   // 其他情况下总图展示全部有书家的朝代。
@@ -59,7 +60,7 @@ export function StarAtlas({ groups, group, selectedId, searching, onExplore }: A
       focused
         ? focused.people.map((person) => ({
             id: person.id,
-            name: person.title_zh,
+            name: entityName(person, locale),
             size: 0,
           }))
         : groups.map((item) => ({
@@ -67,7 +68,7 @@ export function StarAtlas({ groups, group, selectedId, searching, onExplore }: A
             name: item.dynastyName ?? t.periodUnknownLabel,
             size: item.people.length,
           })),
-    [groups, focused, t]
+    [groups, focused, locale, t]
   );
   // 近景只连接当前朝代内两端都在场的书家；总图按朝代聚合关系线。
   const edges = connections(focused ? [focused] : groups, relations.data ?? [], !focused);

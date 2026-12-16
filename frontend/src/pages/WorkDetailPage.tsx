@@ -34,17 +34,30 @@ import {
   attributionRolesZh,
   certaintyEn,
   certaintyZh,
+  citationLabel,
   claimKindsEn,
   claimKindsZh,
   collectionKindsEn,
   collectionKindsZh,
+  dynastyQualifierLabel,
   labelOf,
+  locatorLabel,
   objectTypesEn,
   objectTypesZh,
+  scriptLabel,
   survivalEn,
   survivalZh,
 } from "../lib/labels";
-import { missingTranslationLabel, pickLocalizedList, pickLocalizedText } from "../lib/localized";
+import {
+  claimValueText,
+  claimVoiceText,
+  entityLang,
+  entityName,
+  missingTranslationLabel,
+  pickLocalizedList,
+  pickLocalizedText,
+  unilingualLabel,
+} from "../lib/localized";
 import { formatCompositionDate, formatCompositionDateDetail } from "../lib/dates";
 import { chronologyLocation, workChronology } from "../lib/chronology";
 import { isSafeSourceUrl } from "../lib/url-safety";
@@ -89,25 +102,15 @@ export function WorkDetailPage() {
     ? (dynasties?.find((d) => d.id === work.dynasty_id)?.[locale] ?? work.dynasty_id)
     : null;
 
-  // 导读按界面语言回退：缺译时展示可用原文并明确标注，不渲染空占位。
-  const guide = (() => {
-    const zh = work.guide_zh?.trim();
-    const en = work.guide_en?.trim();
-    if (locale === "zh") {
-      if (zh) return { text: zh, lang: "zh-Hans" as const, missing: null };
-      if (en) return { text: en, lang: "en" as const, missing: t.guideMissingZh };
-    } else {
-      if (en) return { text: en, lang: "en" as const, missing: null };
-      if (zh) return { text: zh, lang: "zh-Hans" as const, missing: t.guideMissingEn };
-    }
-    return null;
-  })();
+  // 导读按界面语言选择：中文页中文优先；英文页只显示英文，缺译时标注。
+  const guide = pickLocalizedText(work.guide_zh, work.guide_en, locale);
+  const guideMissing = guide ? missingTranslationLabel(guide.missing, t) : null;
 
-  // 背景同样按界面语言回退：只有英文时也不能被吞掉；缺译时明确标注。
+  // 背景同样按界面语言选择，英文缺译时不混入中文原文。
   const background = pickLocalizedText(work.background_zh, work.background_en, locale);
   const backgroundMissing = background ? missingTranslationLabel(background.missing, t) : null;
 
-  // 编辑按语与待考同样优先当前语言；缺译回退另一语言并标注。
+  // 编辑按语与待考同样只取当前语言；缺译时明确标注。
   const reviewNote = pickLocalizedText(work.review_note_zh, work.review_note_en, locale);
   const notes = pickLocalizedList(work.notes_zh, work.notes_en, locale);
   const reviewMissing = reviewNote ? missingTranslationLabel(reviewNote.missing, t) : null;
@@ -127,6 +130,10 @@ export function WorkDetailPage() {
   const survivalLabels = locale === "zh" ? survivalZh : survivalEn;
   const collectionKindLabels = locale === "zh" ? collectionKindsZh : collectionKindsEn;
 
+  const title = entityName(work, locale);
+  const script = scriptLabel(work.script, locale);
+  const dynastyText = dynastyQualifierLabel(work.dynasty_qualifier, dynastyName, locale);
+
   return (
     <article className="page">
       <OriginLine state={originState} workId={workId} />
@@ -135,20 +142,15 @@ export function WorkDetailPage() {
           <Badge>{work.study_category === "bei" ? t.studyBei : t.studyTie}</Badge>
         </p>
         <h1
-          lang="zh-Hans"
+          lang={entityLang(locale)}
           className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
-          {work.title_zh}
+          {title}
         </h1>
-        {work.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-label leading-[1.45]">
-            {work.title_en}
-          </p>
-        )}
       </header>
 
       <dl className="rule-above">
-        <Fact term={t.dynastyLabel}>{work.dynasty_qualifier ?? dynastyName}</Fact>
+        <Fact term={t.dynastyLabel}>{dynastyText}</Fact>
         <Fact term={t.workDateLabel}>
           <span>{dateText}</span>
           {dateDetail && (
@@ -169,12 +171,12 @@ export function WorkDetailPage() {
             </span>
           )}
         </Fact>
-        {work.script && <Fact term={t.scriptLabel}>{work.script}</Fact>}
+        {script && <Fact term={t.scriptLabel}>{script}</Fact>}
       </dl>
 
       {background && (
         <Section title={t.backgroundLabel}>
-          <MarkdownProse markdown={background.value} lang={background.lang} />
+          {background.value && <MarkdownProse markdown={background.value} lang={background.lang} />}
           {backgroundMissing && (
             <p className="mt-2">
               <Tag variant="warn">{backgroundMissing}</Tag>
@@ -185,10 +187,10 @@ export function WorkDetailPage() {
 
       {guide && (
         <Section title={t.guideLabel}>
-          <MarkdownProse markdown={guide.text} lang={guide.lang} />
-          {guide.missing && (
+          {guide.value && <MarkdownProse markdown={guide.value} lang={guide.lang} />}
+          {guideMissing && (
             <p className="mt-2">
-              <Tag variant="warn">{guide.missing}</Tag>
+              <Tag variant="warn">{guideMissing}</Tag>
             </p>
           )}
         </Section>
@@ -198,17 +200,12 @@ export function WorkDetailPage() {
         <Section title={t.attributionLabel}>
           <ul className="list-none mt-3 p-0 grid gap-2.5">
             {work.attributions.map((attribution, index) => {
-              const primaryIsEnglish = locale === "en" && Boolean(attribution.name_en);
-              const primary = primaryIsEnglish
-                ? (attribution.name_en as string)
-                : attribution.name_zh;
-              const secondary = primaryIsEnglish ? attribution.name_zh : attribution.name_en;
-              const primaryLang = primaryIsEnglish ? "en" : "zh-Hans";
-              const secondaryLang = primaryIsEnglish ? "zh-Hans" : "en";
-              const note =
+              // 同一行只显示当前语言的名字；英文缺译时用拼音替代，不再中英并排。
+              const primary =
                 locale === "zh"
-                  ? attribution.note_zh
-                  : (attribution.note_en ?? attribution.note_zh);
+                  ? attribution.name_zh
+                  : (attribution.name_en ?? unilingualLabel(attribution.name_zh, locale));
+              const note = locale === "zh" ? attribution.note_zh : attribution.note_en;
               return (
                 <li
                   key={`${attribution.role}-${attribution.name_zh}-${index}`}
@@ -220,19 +217,14 @@ export function WorkDetailPage() {
                   {attribution.person_id ? (
                     <LocalLink
                       to={`/persons/${attribution.person_id}`}
-                      lang={primaryLang}
+                      lang={entityLang(locale)}
                       className="font-zh text-lead text-accent no-underline hover:underline"
                     >
                       {primary}
                     </LocalLink>
                   ) : (
-                    <span lang={primaryLang} className="font-zh text-lead text-ink">
+                    <span lang={entityLang(locale)} className="font-zh text-lead text-ink">
                       {primary}
-                    </span>
-                  )}
-                  {secondary && secondary !== primary && (
-                    <span lang={secondaryLang} className="text-caption text-ink-4">
-                      · {secondary}
                     </span>
                   )}
                   <Tag variant={certaintyVariant(attribution.certainty)}>
@@ -251,14 +243,28 @@ export function WorkDetailPage() {
       {work.claims.length > 0 && (
         <Section title={t.claimsLabel}>
           <ul className="list-none mt-3 p-0 grid gap-3.5">
-            {work.claims.map((c) => (
-              <li key={c.id} className="border-l-2 border-line pl-3">
-                <p className="m-[3px_0] font-reading text-ink">{c.value}</p>
-                <span className="block mt-1 font-kai text-caption text-ink-3">
-                  [{labelOf(claimKindLabels, c.kind, c.kind)}] · {c.voice ?? "—"} · {c.locator}
-                </span>
-              </li>
-            ))}
+            {work.claims.map((c) => {
+              const value = claimValueText(c.value, locale);
+              const meta = [
+                `[${labelOf(claimKindLabels, c.kind, c.kind)}]`,
+                claimVoiceText(c.voice, locale),
+                locatorLabel(c.locator, locale),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <li key={c.id} className="border-l-2 border-line pl-3">
+                  {value ? (
+                    <p className="m-[3px_0] font-reading text-ink">{value}</p>
+                  ) : (
+                    <p className="m-[3px_0]">
+                      <Tag variant="warn">{t.translationUnavailable}</Tag>
+                    </p>
+                  )}
+                  <span className="block mt-1 font-kai text-caption text-ink-3">{meta}</span>
+                </li>
+              );
+            })}
           </ul>
         </Section>
       )}
@@ -276,11 +282,9 @@ export function WorkDetailPage() {
           <ul className="list-none mt-2 p-0 grid gap-1">
             {objectsQuery.data.map((object) => {
               const collectionKind = labelOf(collectionKindLabels, object.collection_kind);
-              // 现藏地名按界面语言选择；缺英文名时保留中文专名。
+              // 现藏地名按界面语言选择；英文缺译时用拼音替代，不混入中文。
               const collectionPlaceName = object.collection_place
-                ? locale === "zh"
-                  ? object.collection_place.name_zh
-                  : (object.collection_place.name_en ?? object.collection_place.name_zh)
+                ? entityName(object.collection_place, locale)
                 : null;
               const meta = [
                 labelOf(objectTypeLabels, object.object_type),
@@ -296,14 +300,9 @@ export function WorkDetailPage() {
                     state={originState}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                   >
-                    <span lang="zh-Hans" className="block text-lead text-ink">
-                      {object.title_zh}
+                    <span lang={entityLang(locale)} className="block text-lead text-ink">
+                      {entityName(object, locale)}
                     </span>
-                    {object.title_en && (
-                      <span lang="en" className="block font-sans text-caption text-ink-3">
-                        {object.title_en}
-                      </span>
-                    )}
                     <span className="block mt-0.5 font-kai text-caption text-ink-3">
                       {meta.join(" · ")}
                     </span>
@@ -323,9 +322,9 @@ export function WorkDetailPage() {
                 key={source.id}
                 className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
               >
-                <span className="text-ink">{source.title}</span>
-                {source.publisher && <span> · {source.publisher}</span>}
-                {source.locator && <span> · {source.locator}</span>}
+                <span className="text-ink">{citationLabel(source.title, locale)}</span>
+                {source.publisher && <span> · {citationLabel(source.publisher, locale)}</span>}
+                {source.locator && <span> · {locatorLabel(source.locator, locale)}</span>}
                 {source.url &&
                   (isSafeSourceUrl(source.url) ? (
                     <a
@@ -360,7 +359,7 @@ export function WorkDetailPage() {
               <Tag variant="warn">{reviewMissingLabel}</Tag>
             </p>
           )}
-          {reviewNote && (
+          {reviewNote?.value && (
             <p
               lang={reviewNote.lang}
               className="mt-2 text-body text-ink-2 bg-accent-wash p-2.5 rounded-sm"
@@ -368,7 +367,7 @@ export function WorkDetailPage() {
               {reviewNote.value}
             </p>
           )}
-          {notes && (
+          {notes && notes.value.length > 0 && (
             <ul className="mt-2 pl-[18px] text-label text-ink-2 font-reading leading-[1.62] space-y-2">
               {notes.value.map((note, index) => (
                 <li key={index} lang={notes.lang}>

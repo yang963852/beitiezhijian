@@ -104,6 +104,7 @@ export interface Strings {
   guideLabel: string;
   guideMissingEn: string;
   guideMissingZh: string;
+  translationUnavailable: string;
   scriptLabel: string;
   objectsLabel: string;
   survivingLabel: string;
@@ -339,6 +340,7 @@ export const zhStrings: Strings = {
   guideLabel: "导读",
   guideMissingEn: "暂无英文译本",
   guideMissingZh: "暂无中文文本",
+  translationUnavailable: "暂无译文",
   scriptLabel: "书体",
   objectsLabel: "传世实物",
   survivingLabel: "现存",

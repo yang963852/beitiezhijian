@@ -14,6 +14,7 @@ import { DEFAULT_VIEW, mapIsConfigured } from "./config";
 import type { MapBounds, MapFailure, MapMarker } from "./types";
 import type { PlaceSummary } from "../../api/client";
 import { useLocale } from "../../i18n/use-locale";
+import { entityName } from "../../lib/localized";
 
 interface ViewRequest {
   longitude: number;
@@ -79,7 +80,7 @@ export function AtlasMap({
           placeId: p.id,
           longitude: p.longitude as number,
           latitude: p.latitude as number,
-          label: locale === "zh" ? p.name_zh : (p.name_en ?? p.name_zh),
+          label: entityName(p, locale),
         })),
     [places, locale]
   );

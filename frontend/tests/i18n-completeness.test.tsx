@@ -307,7 +307,7 @@ describe("T66 bilingual content", () => {
     expectNoEmptyButtons();
   });
 
-  it("falls back to Chinese notes with an explicit missing-translation tag", async () => {
+  it("marks missing English notes instead of falling back to Chinese", async () => {
     vi.stubGlobal(
       "fetch",
       mockApi({
@@ -316,9 +316,9 @@ describe("T66 bilingual content", () => {
     );
     renderPage("en", "/works/w1", "/works/:workId", <WorkDetailPage />);
 
-    expect(await screen.findByText("中文按语。")).toBeInTheDocument();
-    expect(screen.getByText("中文待考。")).toBeInTheDocument();
-    expect(screen.getByText("English translation unavailable")).toBeInTheDocument();
+    expect(await screen.findByText("English translation unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("中文按语。")).not.toBeInTheDocument();
+    expect(screen.queryByText("中文待考。")).not.toBeInTheDocument();
   });
 
   it("prefers English provenance, collection notes and notes on object detail", async () => {
@@ -352,8 +352,8 @@ describe("T66 bilingual content", () => {
       )
     );
     renderPage("en", "/places/p1", "/places/:placeId", <PlaceDetailPage />);
-    expect(await screen.findByText("中文地点待考。")).toBeInTheDocument();
-    expect(screen.getByText("English translation unavailable")).toBeInTheDocument();
+    expect(await screen.findByText("English translation unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("中文地点待考。")).not.toBeInTheDocument();
   });
 
   it("shows English object titles and singular counts in the map place preview", async () => {

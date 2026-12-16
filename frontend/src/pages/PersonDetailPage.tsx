@@ -40,14 +40,23 @@ import {
   calligrapherStatesZh,
   certaintyEn,
   certaintyZh,
+  citationLabel,
   collectionKindsEn,
   collectionKindsZh,
   labelOf,
+  locatorLabel,
   objectTypesEn,
   objectTypesZh,
   survivalEn,
   survivalZh,
 } from "../lib/labels";
+import {
+  entityAliases,
+  entityLang,
+  entityName,
+  missingTranslationLabel,
+  pickLocalizedText,
+} from "../lib/localized";
 
 export function PersonDetailPage() {
   const { t, locale } = useLocale();
@@ -86,8 +95,10 @@ export function PersonDetailPage() {
   const isCalligrapher = ["documented", "approximate", "disputed"].includes(
     person.calligrapher_state
   );
-  const primaryName = locale === "en" && person.title_en ? person.title_en : person.title_zh;
-  const secondaryName = primaryName === person.title_zh ? person.title_en : person.title_zh;
+  const primaryName = entityName(person, locale);
+  const aliases = entityAliases(person.aliases, locale);
+  const bio = pickLocalizedText(person.zh, person.en, locale);
+  const bioMissing = bio ? missingTranslationLabel(bio.missing, t) : null;
 
   // §02 从人读到帖：来路经路由 state 传给作品与实物，不写 URL。
   const originState: OriginState = {
@@ -160,24 +171,16 @@ export function PersonDetailPage() {
           {person.state === "draft" && <Badge variant="draft">{t.draftLabel}</Badge>}
         </p>
         <h1
-          lang={primaryName === person.title_zh ? "zh-Hans" : "en"}
+          lang={entityLang(locale)}
           className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
           {primaryName}
         </h1>
-        {secondaryName && (
-          <p
-            lang={secondaryName === person.title_zh ? "zh-Hans" : "en"}
-            className="mt-1 text-ink-3 text-label leading-[1.45]"
-          >
-            {secondaryName}
-          </p>
-        )}
-        {person.aliases.length > 0 && (
+        {aliases.length > 0 && (
           <p className="mt-1 font-kai text-body text-ink-3">
             {t.personAliasLabel}
             {t.labelSeparator}
-            <span lang="zh-Hans">{person.aliases.join(" · ")}</span>
+            <span lang={entityLang(locale)}>{aliases.join(" · ")}</span>
           </p>
         )}
       </header>
@@ -216,28 +219,14 @@ export function PersonDetailPage() {
         )}
       </dl>
 
-      {(person.zh || person.en) && (
+      {bio && (
         <Section title={t.personBioLabel}>
-          {(locale === "zh"
-            ? [
-                { text: person.zh, lang: "zh-Hans" as const, muted: false },
-                { text: person.en, lang: "en" as const, muted: true },
-              ]
-            : [
-                { text: person.en, lang: "en" as const, muted: false },
-                { text: person.zh, lang: "zh-Hans" as const, muted: true },
-              ]
-          )
-            .filter((entry) => entry.text)
-            .map((entry) => (
-              <MarkdownProse
-                key={entry.lang}
-                markdown={entry.text ?? ""}
-                lang={entry.lang}
-                muted={entry.muted}
-                barePersonLinks
-              />
-            ))}
+          {bio.value && <MarkdownProse markdown={bio.value} lang={bio.lang} barePersonLinks />}
+          {bioMissing && (
+            <p className="mt-2">
+              <Tag variant="warn">{bioMissing}</Tag>
+            </p>
+          )}
         </Section>
       )}
 
@@ -262,9 +251,7 @@ export function PersonDetailPage() {
           <ul className="list-none mt-2 p-0 grid gap-1">
             {objectItems.map((item) => {
               const placeName = item.object.collection_place
-                ? locale === "zh"
-                  ? item.object.collection_place.name_zh
-                  : (item.object.collection_place.name_en ?? item.object.collection_place.name_zh)
+                ? entityName(item.object.collection_place, locale)
                 : null;
               const meta = [
                 labelOf(objectTypeLabels, item.object.object_type),
@@ -280,14 +267,9 @@ export function PersonDetailPage() {
                     state={originState}
                     className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                   >
-                    <span lang="zh-Hans" className="block text-lead text-ink">
-                      {item.object.title_zh}
+                    <span lang={entityLang(locale)} className="block text-lead text-ink">
+                      {entityName(item.object, locale)}
                     </span>
-                    {item.object.title_en && (
-                      <span lang="en" className="block font-sans text-caption text-ink-3">
-                        {item.object.title_en}
-                      </span>
-                    )}
                     <span className="block mt-0.5 font-kai text-caption text-ink-3">
                       {meta.join(" · ")}
                     </span>
@@ -312,9 +294,9 @@ export function PersonDetailPage() {
                 key={source.id}
                 className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
               >
-                <span className="text-ink">{source.title}</span>
-                {source.publisher && <span> · {source.publisher}</span>}
-                {source.locator && <span> · {source.locator}</span>}
+                <span className="text-ink">{citationLabel(source.title, locale)}</span>
+                {source.publisher && <span> · {citationLabel(source.publisher, locale)}</span>}
+                {source.locator && <span> · {locatorLabel(source.locator, locale)}</span>}
                 {source.url &&
                   (isSafeSourceUrl(source.url) ? (
                     <a

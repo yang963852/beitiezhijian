@@ -14,6 +14,7 @@
 import { useState } from "react";
 import type { Media } from "../api/client";
 import { useLocale } from "../i18n/use-locale";
+import { citationLabel } from "../lib/labels";
 import { isSafeImageUrl } from "../lib/url-safety";
 
 function positiveDimension(value: number | null | undefined): number | undefined {
@@ -31,9 +32,11 @@ export function MediaFigure({
   /** 是否已通过 T49 人工授权白名单。 */
   approved: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [failed, setFailed] = useState(false);
   const resolvedAlt = alt.trim() ? alt : t.mediaLabel;
+  const creator = citationLabel(media.creator, locale);
+  const credit = citationLabel(media.credit, locale);
 
   const hasRightsEvidence = Boolean(media.rights_evidence?.trim());
   const safeUrl = isSafeImageUrl(media.asset_path_or_url);
@@ -62,14 +65,14 @@ export function MediaFigure({
         </p>
       )}
       <figcaption className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1.5 text-ink-3 text-caption leading-[1.5]">
-        {media.creator && (
+        {creator && (
           <span>
             {t.mediaCreditLabel}
             {t.labelSeparator}
-            {media.creator}
+            {creator}
           </span>
         )}
-        {media.credit && media.credit !== media.creator && <span>{media.credit}</span>}
+        {credit && credit !== creator && <span>{credit}</span>}
         {media.license && (
           <span>
             {t.mediaLicenseLabel}

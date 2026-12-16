@@ -3,8 +3,8 @@
  *
  * 只展示调用方传入的 WorkSummary，不发任何请求。检索页、编年页与
  * 书家页共用同一展示口径：
- * - 中文专名 + 可选英文名；
- * - 年代按 raw 优先规则（showDate 开启时）；
+ * - 按界面语言只显示一种题名：中文页用中文名，英文页用英文名，缺英文时用 ID 拼音；
+ * - 年代按语言选择纪年文案（中文保留 raw，英文用结构化年份）；
  * - 实物统计为中性数字（存世数/总数），绝不断言「存世原石」；
  * - 整卡是作品详情链接，键盘可直接访问。
  */
@@ -16,6 +16,8 @@ import type { WorkSummary } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
 import { useLocale } from "../i18n/use-locale";
 import { formatCompositionDate } from "../lib/dates";
+import { scriptLabel } from "../lib/labels";
+import { entityLang, entityName } from "../lib/localized";
 
 export function WorkCard({
   work,
@@ -29,7 +31,7 @@ export function WorkCard({
   ref,
 }: {
   work: WorkSummary;
-  /** 页面当前语言：决定年代文案，不改变中文专名的展示。 */
+  /** 当前界面语言：决定题名、书体与年代文案，不在同一行混排两种语言。 */
   locale: Locale;
   showDate?: boolean;
   showCategory?: boolean;
@@ -42,6 +44,8 @@ export function WorkCard({
   ref?: Ref<HTMLAnchorElement>;
 }) {
   const { t } = useLocale();
+  const title = entityName(work, locale);
+  const script = scriptLabel(work.script, locale);
   return (
     <LocalLink
       ref={ref}
@@ -60,14 +64,12 @@ export function WorkCard({
         </span>
       )}
       <span className="work-title">
-        <span lang="zh-Hans" className="block font-zh font-semibold text-title leading-[1.55]">
-          {work.title_zh}
+        <span
+          lang={entityLang(locale)}
+          className="block font-zh font-semibold text-title leading-[1.55]"
+        >
+          {title}
         </span>
-        {work.title_en && (
-          <span lang="en" className="font-sans text-caption text-ink-3 block mt-0.5">
-            {work.title_en}
-          </span>
-        )}
       </span>
       <span className="work-meta font-kai text-note text-ink-3">
         {showCategory && (work.study_category === "bei" || work.study_category === "tie") && (
@@ -75,7 +77,7 @@ export function WorkCard({
             {work.study_category === "bei" ? t.studyBei : t.studyTie}
           </span>
         )}
-        {work.script && <span>{work.script}</span>}
+        {script && <span>{script}</span>}
         {/* 拓本、墨迹等均计入实物，不据此断言原石存世。 */}
         {showObjectStats && work.object_count > 0 && (
           <span className="tabular-nums">

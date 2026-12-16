@@ -11,6 +11,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { LocalLink } from "../../components/LocalLink";
 import { useLocale } from "../../i18n/use-locale";
 import { formatCompositionDate } from "../../lib/dates";
+import { entityName } from "../../lib/localized";
 import { branchLayout, formatAxisYear, type Branch, type TreePosition } from "./timeline-data";
 
 interface Props {
@@ -168,7 +169,7 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
                 ))}
               </svg>
               {layout.twigs.map(({ work, x, side }) => {
-                const title = (locale === "en" && work.title_en) || work.title_zh;
+                const title = entityName(work, locale);
                 // title 用带朝代的完整纪年；题签保持简洁，只展示派生年代。
                 const fullDate = formatCompositionDate(
                   { era: name, ...work.composition_date },

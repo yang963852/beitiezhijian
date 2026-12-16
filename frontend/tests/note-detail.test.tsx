@@ -209,18 +209,13 @@ describe("NoteDetailPage", () => {
     expect(screen.getByText("外部http")).toBeInTheDocument();
   });
 
-  it("falls back to the available language and marks the missing translation", async () => {
+  it("marks a missing English body instead of showing the Chinese body", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage("en");
 
     expect(await screen.findByRole("heading", { name: "Example note" })).toBeInTheDocument();
-    const bodyHeading = screen.getByRole("heading", { name: "一级标题" });
-    expect(bodyHeading).toBeInTheDocument();
-    const notice = screen.getByText("English translation unavailable");
-    // 缺译提示必须出现在正文之前，长文阅读时读者能立即看到。
-    expect(
-      notice.compareDocumentPosition(bodyHeading) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    expect(screen.getByText("English translation unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "一级标题" })).not.toBeInTheDocument();
   });
 
   it("marks a missing Chinese body when only English exists", async () => {

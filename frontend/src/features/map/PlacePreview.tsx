@@ -9,7 +9,8 @@ import { LocalLink } from "../../components/LocalLink";
 import { ApiError } from "../../api/client";
 import { usePlace } from "../../api/queries";
 import { useLocale } from "../../i18n/use-locale";
-import { provinceLabel } from "../../lib/labels";
+import { cityLabel, provinceLabel } from "../../lib/labels";
+import { entityLang, entityName } from "../../lib/localized";
 import { ErrorNotice, Loading, Tag } from "../../components/ui";
 import { CloseIcon } from "../../components/icons";
 
@@ -55,7 +56,9 @@ export function PlacePreview({
 
   if (!query.data) return null;
   const place = query.data;
-  const admin = [provinceLabel(place.province, locale), place.city].filter(Boolean).join(" · ");
+  const admin = [provinceLabel(place.province, locale), cityLabel(place.city, locale)]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <section
@@ -64,12 +67,9 @@ export function PlacePreview({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="m-0 font-zh text-lead font-semibold text-ink">{place.name_zh}</h3>
-          {place.name_en && (
-            <p lang="en" className="m-0 font-sans text-micro text-ink-4">
-              {place.name_en}
-            </p>
-          )}
+          <h3 lang={entityLang(locale)} className="m-0 font-zh text-lead font-semibold text-ink">
+            {entityName(place, locale)}
+          </h3>
           {admin && <p className="mt-1 font-kai text-caption text-ink-3">{admin}</p>}
         </div>
         <button
@@ -97,15 +97,11 @@ export function PlacePreview({
         <div className="mt-2">
           <p className="m-0 font-kai text-micro text-ink-4">{t.placeObjects}</p>
           <ul className="mt-1 list-none space-y-0.5 p-0 font-zh text-note text-ink-2">
-            {place.objects.slice(0, 5).map((object) => {
-              // 中文专名保留；英文界面优先英文题名，缺译回退中文。
-              const title = locale === "en" && object.title_en ? object.title_en : object.title_zh;
-              return (
-                <li key={object.id} lang={title === object.title_zh ? "zh-Hans" : "en"}>
-                  {title}
-                </li>
-              );
-            })}
+            {place.objects.slice(0, 5).map((object) => (
+              <li key={object.id} lang={entityLang(locale)}>
+                {entityName(object, locale)}
+              </li>
+            ))}
           </ul>
         </div>
       )}

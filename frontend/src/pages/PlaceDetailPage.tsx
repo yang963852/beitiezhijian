@@ -26,6 +26,8 @@ import {
   Tag,
 } from "../components/ui";
 import {
+  citationLabel,
+  cityLabel,
   collectionKindsEn,
   collectionKindsZh,
   labelOf,
@@ -37,7 +39,13 @@ import {
   survivalEn,
   survivalZh,
 } from "../lib/labels";
-import { missingTranslationLabel, pickLocalizedList } from "../lib/localized";
+import {
+  entityLang,
+  entityName,
+  missingTranslationLabel,
+  pickLocalizedList,
+  unilingualLabel,
+} from "../lib/localized";
 import { isSafeSourceUrl } from "../lib/url-safety";
 
 /** coordinate_meta 的自由 JSON 值 → 可读文本；对象/数组保留 JSON 结构。 */
@@ -91,16 +99,11 @@ export function PlaceDetailPage() {
           {place.province && <Tag>{provinceLabel(place.province, locale)}</Tag>}
         </p>
         <h1
-          lang="zh-Hans"
+          lang={entityLang(locale)}
           className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
-          {place.name_zh}
+          {entityName(place, locale)}
         </h1>
-        {place.name_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-label leading-[1.45]">
-            {place.name_en}
-          </p>
-        )}
       </header>
 
       {/* ── 坐标状态与地图入口 ──────────────────────────── */}
@@ -163,10 +166,10 @@ export function PlaceDetailPage() {
         {place.province && (
           <Fact term={t.provinceLabel}>{provinceLabel(place.province, locale)}</Fact>
         )}
-        {place.city && <Fact term={t.cityLabel}>{place.city}</Fact>}
+        {place.city && <Fact term={t.cityLabel}>{cityLabel(place.city, locale)}</Fact>}
         {place.historical_name && (
           <Fact term={t.historicalNameLabel}>
-            <span lang="zh-Hans">{place.historical_name}</span>
+            <span lang={entityLang(locale)}>{unilingualLabel(place.historical_name, locale)}</span>
           </Fact>
         )}
       </dl>
@@ -183,14 +186,9 @@ export function PlaceDetailPage() {
                   to={`/objects/${object.id}`}
                   className="block py-[9px] px-1 hover:bg-surface-hover rounded-sm"
                 >
-                  <span lang="zh-Hans" className="block text-lead text-ink">
-                    {object.title_zh}
+                  <span lang={entityLang(locale)} className="block text-lead text-ink">
+                    {entityName(object, locale)}
                   </span>
-                  {object.title_en && (
-                    <span lang="en" className="block font-sans text-caption text-ink-3">
-                      {object.title_en}
-                    </span>
-                  )}
                   <span className="block mt-0.5 font-kai text-caption text-ink-3">
                     {labelOf(objectTypes, object.object_type)} ·{" "}
                     {labelOf(survival, object.survival_status)} ·{" "}
@@ -232,7 +230,7 @@ export function PlaceDetailPage() {
                 key={source.id}
                 className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
               >
-                <span className="text-ink">{source.title}</span>
+                <span className="text-ink">{citationLabel(source.title, locale)}</span>
                 {source.url &&
                   (isSafeSourceUrl(source.url) ? (
                     <a

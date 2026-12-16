@@ -226,7 +226,7 @@ describe("LibraryPage", () => {
     expect(screen.getByText("大致署名")).toBeInTheDocument();
     expect(screen.getByText("争议署名")).toBeInTheDocument();
     expect(screen.getByText("草稿")).toBeInTheDocument();
-    expect(screen.getByText("Wan'an Bridge Record")).toBeInTheDocument();
+    expect(screen.queryByText("Wan'an Bridge Record")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /万安桥记/ })).toHaveAttribute(
       "href",
       "/works/wan-an-qiao-ji"

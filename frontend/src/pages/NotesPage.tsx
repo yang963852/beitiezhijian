@@ -12,6 +12,7 @@ import { useNotes } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
 import { NOTES_PARAM_SPEC, useListParams, type NotesParams } from "../lib/url-params";
 import { formatPublishedDate } from "../lib/dates";
+import { entityLang, entityName } from "../lib/localized";
 import { Pagination } from "../components/Pagination";
 import {
   Button,
@@ -103,10 +104,8 @@ export function NotesPage() {
           <nav aria-label={t.notesTitle}>
             <ul className="list-none p-0 m-0">
               {notes.map((note) => {
-                const primaryTitle =
-                  locale === "en" && note.title_en ? note.title_en : note.title_zh;
-                const secondaryTitle =
-                  primaryTitle === note.title_zh ? note.title_en : note.title_zh;
+                // 标题只显示当前语言；英文缺译时用笔记 ID 的拼音 slug 替代。
+                const title = entityName(note, locale);
                 // 摘要只由编辑提供；当前语言缺失时不回退到另一种语言（T17 §6.2）。
                 const summary = locale === "zh" ? note.summary_zh : note.summary_en;
                 return (
@@ -116,19 +115,11 @@ export function NotesPage() {
                       className="row-accent block py-[12px] px-1 border-b border-line-soft"
                     >
                       <span
-                        lang={primaryTitle === note.title_zh ? "zh-Hans" : "en"}
+                        lang={entityLang(locale)}
                         className="block font-zh font-medium text-base text-ink leading-[1.5] break-words"
                       >
-                        {primaryTitle}
+                        {title}
                       </span>
-                      {secondaryTitle && secondaryTitle !== primaryTitle && (
-                        <span
-                          lang={secondaryTitle === note.title_zh ? "zh-Hans" : "en"}
-                          className="mt-0.5 block text-caption text-ink-3 break-words"
-                        >
-                          {secondaryTitle}
-                        </span>
-                      )}
                       <time
                         dateTime={note.published_at}
                         className="mt-1 block font-kai text-caption text-ink-4"

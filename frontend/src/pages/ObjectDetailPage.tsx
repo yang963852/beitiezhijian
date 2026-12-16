@@ -26,17 +26,32 @@ import { OriginLine } from "../components/OriginLine";
 import { APPROVED_MEDIA_IDS } from "../config/media";
 import { readOriginState } from "../lib/origin";
 import {
+  citationLabel,
   claimKindsEn,
   claimKindsZh,
   collectionKindsEn,
   collectionKindsZh,
+  dimensionsLabel,
+  eventTypeLabel,
   labelOf,
+  locatorLabel,
   objectTypesEn,
   objectTypesZh,
+  relationshipLabel,
   survivalEn,
   survivalZh,
 } from "../lib/labels";
-import { missingTranslationLabel, pickLocalizedList, pickLocalizedText } from "../lib/localized";
+import {
+  claimValueText,
+  claimVoiceText,
+  entityLang,
+  entityName,
+  missingTranslationLabel,
+  pickLocalizedList,
+  pickLocalizedText,
+  unilingualLabel,
+  unilingualProse,
+} from "../lib/localized";
 import { isSafeSourceUrl } from "../lib/url-safety";
 
 export function ObjectDetailPage() {
@@ -62,7 +77,7 @@ export function ObjectDetailPage() {
   const collectionKinds = locale === "zh" ? collectionKindsZh : collectionKindsEn;
   const claimKinds = locale === "zh" ? claimKindsZh : claimKindsEn;
 
-  // 双语字段按界面语言选择；缺译回退另一语言并标注（T66）。
+  // 双语字段按界面语言选择；英文缺译时不回退中文正文，只显示缺译标记。
   const collectionNote = pickLocalizedText(obj.collection_note_zh, obj.collection_note_en, locale);
   const collectionNoteMissing = collectionNote
     ? missingTranslationLabel(collectionNote.missing, t)
@@ -70,12 +85,11 @@ export function ObjectDetailPage() {
   const notes = pickLocalizedList(obj.notes_zh, obj.notes_en, locale);
   const notesMissing = notes ? missingTranslationLabel(notes.missing, t) : null;
   const collectionPlaceName = obj.collection_place
-    ? locale === "zh"
-      ? obj.collection_place.name_zh
-      : (obj.collection_place.name_en ?? obj.collection_place.name_zh)
+    ? entityName(obj.collection_place, locale)
     : null;
-  const collectionPlaceLang =
-    obj.collection_place && locale === "en" && obj.collection_place.name_en ? "en" : "zh-Hans";
+  const title = entityName(obj, locale);
+  const dimensions = dimensionsLabel(obj.dimensions_raw, locale);
+  const dimensionsNote = unilingualProse(obj.dimensions_note, locale);
 
   return (
     <article className="page">
@@ -89,16 +103,11 @@ export function ObjectDetailPage() {
           </Tag>
         </p>
         <h1
-          lang="zh-Hans"
+          lang={entityLang(locale)}
           className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
-          {obj.title_zh}
+          {title}
         </h1>
-        {obj.title_en && (
-          <p lang="en" className="mt-1 text-ink-3 text-label leading-[1.45]">
-            {obj.title_en}
-          </p>
-        )}
       </header>
 
       {/* ── 事实表 ────────────────────────────────────── */}
@@ -109,20 +118,15 @@ export function ObjectDetailPage() {
             state={originState}
             className="text-accent no-underline hover:underline"
           >
-            {workQuery.data?.title_zh ?? t.belongsToWorkLabel}
+            {workQuery.data ? entityName(workQuery.data, locale) : t.belongsToWorkLabel}
           </LocalLink>
-          {workQuery.data?.title_en && (
-            <span lang="en" className="ml-1 text-caption text-ink-4">
-              · {workQuery.data.title_en}
-            </span>
-          )}
         </Fact>
         {obj.collection_place && (
           <Fact term={labelOf(collectionKinds, obj.collection_kind)}>
             <span className="inline-flex flex-wrap items-center gap-1.5">
               <LocalLink
                 to={`/places/${obj.collection_place.id}`}
-                lang={collectionPlaceLang}
+                lang={entityLang(locale)}
                 className="text-accent no-underline hover:underline"
               >
                 {collectionPlaceName}
@@ -146,7 +150,7 @@ export function ObjectDetailPage() {
             </span>
           </Fact>
         )}
-        {obj.dimensions_raw && <Fact term={t.dimensionsLabel}>{obj.dimensions_raw}</Fact>}
+        {dimensions && <Fact term={t.dimensionsLabel}>{dimensions}</Fact>}
         {obj.catalog_number && (
           <Fact term={t.catalogLabel}>
             <span className="font-mono text-caption">{obj.catalog_number}</span>
@@ -156,9 +160,11 @@ export function ObjectDetailPage() {
       </dl>
 
       {obj.dimensions_note && (
-        <p className="mt-2 font-kai text-caption text-ink-3">{obj.dimensions_note}</p>
+        <p className="mt-2 font-kai text-caption text-ink-3">
+          {dimensionsNote ?? <Tag variant="warn">{t.translationUnavailable}</Tag>}
+        </p>
       )}
-      {collectionNote && (
+      {collectionNote?.value && (
         <p lang={collectionNote.lang} className="mt-1 font-kai text-caption text-ink-3">
           {collectionNote.value}
         </p>
@@ -177,9 +183,7 @@ export function ObjectDetailPage() {
               key={media.id}
               media={media}
               approved={APPROVED_MEDIA_IDS.has(media.id)}
-              alt={`${locale === "en" && obj.title_en ? obj.title_en : obj.title_zh}${
-                obj.media.length > 1 ? ` · ${index + 1}` : ""
-              }`}
+              alt={`${title}${obj.media.length > 1 ? ` · ${index + 1}` : ""}`}
             />
           ))}
         </Section>
@@ -190,9 +194,16 @@ export function ObjectDetailPage() {
         <Section title={t.eventsLabel}>
           <ol className="timeline list-none mt-3.5 p-0">
             {obj.provenance_events.map((e) => {
-              // 事件摘要优先当前语言；short_label/place_wording 仍是中文原文。
+              // 事件标题按语言选择：中文用 short_label，英文用事件类型英文/拼音。
               const summary = pickLocalizedText(e.summary_zh, e.summary_en, locale);
               const summaryMissing = summary ? missingTranslationLabel(summary.missing, t) : null;
+              const eventHeading =
+                locale === "zh"
+                  ? (e.short_label ?? eventTypeLabel(e.type, locale))
+                  : eventTypeLabel(e.type, locale);
+              const placeText = e.place_id
+                ? unilingualLabel(e.place_wording, locale) || t.historicalPlaceLabel
+                : unilingualLabel(e.place_wording, locale);
               return (
                 <li
                   key={e.id}
@@ -200,11 +211,14 @@ export function ObjectDetailPage() {
                 >
                   <span className="timeline__marker absolute left-[-4px] top-[6px] w-[7px] h-[7px] rounded-full bg-accent" />
                   <span className="flex flex-wrap items-baseline gap-1">
-                    <span lang="zh-Hans" className="font-semibold text-label tabular-nums">
-                      {e.short_label ?? e.type}
+                    <span
+                      lang={entityLang(locale)}
+                      className="font-semibold text-label tabular-nums"
+                    >
+                      {eventHeading}
                     </span>
                   </span>
-                  {summary && (
+                  {summary?.value && (
                     <p lang={summary.lang} className="mt-1.5 text-body leading-[1.62] font-reading">
                       {summary.value}
                     </p>
@@ -221,13 +235,13 @@ export function ObjectDetailPage() {
                       {e.place_id ? (
                         <LocalLink
                           to={`/places/${e.place_id}`}
-                          lang="zh-Hans"
+                          lang={entityLang(locale)}
                           className="text-accent no-underline hover:underline"
                         >
-                          {e.place_wording ?? e.short_label ?? t.historicalPlaceLabel}
+                          {placeText}
                         </LocalLink>
                       ) : (
-                        <span lang="zh-Hans">{e.place_wording}</span>
+                        <span lang={entityLang(locale)}>{placeText}</span>
                       )}
                     </p>
                   )}
@@ -249,7 +263,10 @@ export function ObjectDetailPage() {
                   state={originState}
                   className="block py-[9px] px-1 text-lead hover:bg-surface-hover rounded-sm"
                 >
-                  {r.type}
+                  {relationshipLabel(r.type, locale)}
+                  {locale === "en" && r.note_en && (
+                    <span className="ml-1 text-caption text-ink-3">· {r.note_en}</span>
+                  )}
                 </LocalLink>
               </li>
             ))}
@@ -261,14 +278,28 @@ export function ObjectDetailPage() {
       {obj.claims.length > 0 && (
         <Section title={t.claimsLabel}>
           <ul className="list-none mt-3 p-0 grid gap-3.5">
-            {obj.claims.map((c) => (
-              <li key={c.id} className="border-l-2 border-line pl-3">
-                <p className="m-[3px_0] font-reading text-ink">{c.value}</p>
-                <span className="block mt-1 font-kai text-caption text-ink-3">
-                  [{labelOf(claimKinds, c.kind, c.kind)}] · {c.locator}
-                </span>
-              </li>
-            ))}
+            {obj.claims.map((c) => {
+              const value = claimValueText(c.value, locale);
+              const meta = [
+                `[${labelOf(claimKinds, c.kind, c.kind)}]`,
+                claimVoiceText(c.voice, locale),
+                locatorLabel(c.locator, locale),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <li key={c.id} className="border-l-2 border-line pl-3">
+                  {value ? (
+                    <p className="m-[3px_0] font-reading text-ink">{value}</p>
+                  ) : (
+                    <p className="m-[3px_0]">
+                      <Tag variant="warn">{t.translationUnavailable}</Tag>
+                    </p>
+                  )}
+                  <span className="block mt-1 font-kai text-caption text-ink-3">{meta}</span>
+                </li>
+              );
+            })}
           </ul>
         </Section>
       )}
@@ -302,7 +333,7 @@ export function ObjectDetailPage() {
                 key={s.id}
                 className="min-w-0 wrap-anywhere text-ink-2 text-caption leading-[1.55]"
               >
-                <span className="text-ink">{s.title}</span>
+                <span className="text-ink">{citationLabel(s.title, locale)}</span>
                 {s.url &&
                   (isSafeSourceUrl(s.url) ? (
                     <a

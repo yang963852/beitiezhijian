@@ -13,6 +13,8 @@ import type { PersonSummary } from "../../api/client";
 import { usePeople, usePersonRelations } from "../../api/queries";
 import { PersonCard } from "../../components/PersonCard";
 import { useLocale } from "../../i18n/use-locale";
+import { citationLabel } from "../../lib/labels";
+import { entityName } from "../../lib/localized";
 import { isSafeSourceUrl } from "../../lib/url-safety";
 
 interface Props {
@@ -45,7 +47,7 @@ export function StarReader({ person, onVisit, onClose }: Props) {
     }
   }, []);
   return (
-    <aside className="star-reader" ref={panel} aria-label={person.title_zh}>
+    <aside className="star-reader" ref={panel} aria-label={entityName(person, locale)}>
       <header>
         <LocalLink
           to={"/persons/" + person.id}
@@ -84,12 +86,13 @@ export function StarReader({ person, onVisit, onClose }: Props) {
       ) : (
         <ul>
           {connected.map(({ rel, other }) => {
+            // 关系标签只显示当前语言；英文缺译时用中性标签，不回退中文。
             const text =
-              (locale === "zh" ? rel.label_zh : rel.label_en) ?? rel.label_zh ?? t.starUnknown;
+              locale === "zh" ? (rel.label_zh ?? t.starUnknown) : (rel.label_en ?? t.starUnknown);
             return (
               <li key={rel.from_id + "-" + rel.to_id + "-" + rel.type}>
                 <button type="button" className="text-accent-strong" onClick={() => onVisit(other)}>
-                  {locale === "en" && other.title_en ? other.title_en : other.title_zh} →
+                  {entityName(other, locale)} →
                 </button>
                 {rel.state === "draft" && <small className="text-draft">{t.draftLabel}</small>}
                 <p className="font-kai">{text}</p>
@@ -99,10 +102,10 @@ export function StarReader({ person, onVisit, onClose }: Props) {
                     {t.labelSeparator}
                     {source.url && isSafeSourceUrl(source.url) ? (
                       <a href={source.url} target="_blank" rel="noopener noreferrer">
-                        {source.title} ↗
+                        {citationLabel(source.title, locale)} ↗
                       </a>
                     ) : (
-                      source.title
+                      citationLabel(source.title, locale)
                     )}
                   </div>
                 ))}

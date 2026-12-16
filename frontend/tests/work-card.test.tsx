@@ -51,10 +51,22 @@ function renderCard(
 }
 
 describe("WorkCard", () => {
-  it("renders the Chinese title with the optional English title", () => {
+  it("renders only the Chinese title on the Chinese page", () => {
     renderCard();
     expect(screen.getByText("曹全碑")).toBeInTheDocument();
+    expect(screen.queryByText("Cao Quan Bei")).not.toBeInTheDocument();
+  });
+
+  it("renders only the English title on the English page", () => {
+    renderCard({}, {}, "en");
     expect(screen.getByText("Cao Quan Bei")).toBeInTheDocument();
+    expect(screen.queryByText("曹全碑")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the pinyin slug when the English title is missing", () => {
+    renderCard({ title_en: null }, {}, "en");
+    expect(screen.getByText("Cao Quan Bei")).toBeInTheDocument();
+    expect(screen.queryByText("曹全碑")).not.toBeInTheDocument();
   });
 
   it("does not render an empty English line when title_en is null", () => {

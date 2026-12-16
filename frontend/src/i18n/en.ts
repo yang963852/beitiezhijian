@@ -106,6 +106,7 @@ export const enStrings: Strings = {
   guideLabel: "Guide",
   guideMissingEn: "English translation unavailable",
   guideMissingZh: "Chinese text unavailable",
+  translationUnavailable: "Translation unavailable",
   scriptLabel: "Script",
   objectsLabel: "Surviving witnesses",
   survivingLabel: "Surviving",
