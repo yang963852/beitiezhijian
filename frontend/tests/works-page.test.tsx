@@ -163,6 +163,82 @@ describe("WorksPage filter flow", () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
+    expect(screen.getByText("共 1 件")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "清除筛选" })).not.toBeInTheDocument();
+  });
+
+  it("clears all filters in one step, keeps list preferences and restores them on back", async () => {
+    const fetchMock = mockApi([]);
+    vi.stubGlobal("fetch", fetchMock);
+    const filters =
+      "dynasty=tang&category=bei&date_kind=range&q=stone&person=cai-xiang&place=place-xian-beilin-museum&page=2";
+    const preferences = "limit=10&sort=id&tag=keep";
+    renderPage([`/works?${filters}&${preferences}`]);
+    expect(await screen.findByText("没有符合条件的作品。")).toBeInTheDocument();
+    expect(screen.getByText("共 0 件")).toBeInTheDocument();
+
+    screen.getByRole("button", { name: "清除筛选" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(locationSearch()).toBe(preferences));
+    expect(screen.getByRole("button", { name: "全部" })).toHaveFocus();
+    expect(screen.getByLabelText("搜索作品")).toHaveValue("");
+    expect(await screen.findByText("暂未收录作品。")).toBeInTheDocument();
+    const request = new URL(workCalls(fetchMock).at(-1)!, "http://local");
+    expect(Object.fromEntries(request.searchParams)).toEqual({
+      limit: "10",
+      sort: "id",
+      page: "1",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(locationSearch()).toBe(`${filters}&${preferences}`));
+    expect(screen.getByLabelText("纪年类型")).toHaveValue("range");
+    expect(screen.getByLabelText("搜索作品")).toHaveValue("stone");
+  });
+
+  it("shows a missing dynasty id and a single final result in English", async () => {
+    vi.stubGlobal("fetch", mockApi(works, 11));
+    renderPage(["/works?dynasty=legacy&page=2&limit=10"], undefined, "en");
+    expect(await screen.findByText("11 of 11 works")).toBeInTheDocument();
+    expect(screen.getByLabelText("Dynasty")).toHaveDisplayValue("legacy");
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByLabelText("Dynasty")).toHaveValue("");
+  });
+
+  it("shows the original date and category and sends the date type with the other filters", async () => {
+    const fetchMock = mockApi([
+      { ...works[0], composition_date: { raw: "贞观六年", year: 632, certainty: "certain" } },
+    ]);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?date_kind=certain&dynasty=tang&page=2&limit=1&tag=keep"]);
+    const row = await screen.findByRole("link", { name: /九成宫醴泉铭/ });
+    expect(row).toHaveTextContent("贞观六年");
+    expect(row).toHaveTextContent("碑");
+    expect(screen.getByLabelText("纪年类型")).toHaveValue("certain");
+    expect(workCalls(fetchMock).at(-1)).toContain("date_kind=certain");
+    await userEvent.selectOptions(screen.getByLabelText("纪年类型"), "approximate");
+    await waitFor(() => expect(workCalls(fetchMock).at(-1)).toContain("date_kind=approximate"));
+    expect(param("dynasty")).toBe("tang");
+    expect(param("tag")).toBe("keep");
+    expect(param("page")).toBeNull();
+    expect(param("limit")).toBe("1");
+    await userEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(param("date_kind")).toBe("certain"));
+    expect(param("page")).toBe("2");
+  });
+
+  it("can browse all categories without losing date constraints and clear the date separately", async () => {
+    const fetchMock = mockApi(works);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(["/works?category=tie&date_kind=unknown"], undefined, "en");
+    expect(screen.getByLabelText("Date type")).toHaveDisplayValue("Date unknown");
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(param("category")).toBeNull();
+    expect(param("date_kind")).toBe("unknown");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.selectOptions(screen.getByLabelText("Date type"), "");
+    expect(param("date_kind")).toBeNull();
+    await waitFor(() => expect(workCalls(fetchMock).at(-1)).not.toContain("date_kind="));
   });
 
   it("retries a failed request exactly once and clears the error on success", async () => {
@@ -189,6 +265,8 @@ describe("WorksPage filter flow", () => {
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("temporary outage");
+    expect(screen.queryByText("共 0 件")).not.toBeInTheDocument();
+    expect(screen.queryByText("暂未收录作品。")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "重新加载" }));
 
     expect(await screen.findByText("九成宫醴泉铭")).toBeInTheDocument();
@@ -362,6 +440,7 @@ describe("WorksPage filter flow", () => {
 
     await waitFor(() => expect(param("page")).toBe("2"));
     expect(await screen.findByText("作品100")).toBeInTheDocument();
+    expect(screen.getByText("第 101–150 件，共 150 件")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "back" }));
     await waitFor(() => expect(param("page")).toBeNull());
@@ -371,9 +450,11 @@ describe("WorksPage filter flow", () => {
   it("shows an empty-page state and returns to the first page", async () => {
     const fetchMock = mockApi({ 1: works, 2: [] }, 150);
     vi.stubGlobal("fetch", fetchMock);
-    renderPage(["/works?page=2"]);
+    renderPage(["/works?page=99"]);
 
     expect(await screen.findByText("这一页没有结果。")).toBeInTheDocument();
+    expect(screen.getByText("共 150 件")).toBeInTheDocument();
+    expect(screen.queryByText("第 99 / 2 页")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "回到第一页" }));
 
     await waitFor(() => expect(param("page")).toBeNull());

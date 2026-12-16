@@ -23,7 +23,7 @@ import {
 import { MediaFigure } from "../components/MediaFigure";
 import { OriginLine } from "../components/OriginLine";
 import { APPROVED_MEDIA_IDS } from "../config/media";
-import { type OriginState, readPersonOrigin } from "../lib/origin";
+import { readOriginState } from "../lib/origin";
 import {
   claimKindsEn,
   claimKindsZh,
@@ -41,10 +41,8 @@ import { isSafeSourceUrl } from "../lib/url-safety";
 export function ObjectDetailPage() {
   const { t, locale } = useLocale();
   const { objectId } = useParams();
-  // §02：读者从书家页一路读到实物时来路仍然保留；直达链接没有 state，不编造。
   const location = useLocation();
-  const origin = readPersonOrigin(location.state);
-  const originState: OriginState | undefined = origin ? { origin } : undefined;
+  const originState = readOriginState(location.state);
   const query = useObject(objectId);
   // 所属作品：实物响应只带 work_id，标题按需读取；无实物时不请求。
   const workQuery = useWork(query.data?.work_id);
@@ -80,7 +78,7 @@ export function ObjectDetailPage() {
 
   return (
     <article className="page">
-      <OriginLine origin={origin} />
+      <OriginLine state={originState} workId={obj.work_id} />
       {/* ── 页眉 ────────────────────────────────────────── */}
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">

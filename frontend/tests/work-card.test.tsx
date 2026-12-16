@@ -62,6 +62,12 @@ describe("WorkCard", () => {
     expect(container.querySelector('[lang="en"]')).toBeNull();
   });
 
+  it("does not guess a category when the source value is unrecognized", () => {
+    renderCard({ study_category: "unknown" }, { showCategory: true });
+    expect(screen.queryByText("帖")).not.toBeInTheDocument();
+    expect(screen.queryByText("碑")).not.toBeInTheDocument();
+  });
+
   it("shows neutral object statistics without claiming an original stele", () => {
     renderCard();
     expect(screen.getByText(/现存 2\/3/)).toBeInTheDocument();

@@ -410,11 +410,11 @@ export function ErrorNotice({
 }
 
 /** 返回链接：站内导航使用路由 Link，避免整页刷新。 */
-export function BackLink({ to, label }: { to: string; label?: string }) {
+export function BackLink({ to, label, state }: { to: string; label?: string; state?: unknown }) {
   const { t } = useLocale();
   return (
     <p className="mt-[var(--stack-4)]">
-      <Link to={to} className="font-sans text-note text-accent hover:underline">
+      <Link to={to} state={state} className="font-sans text-note text-accent hover:underline">
         {label ?? t.backHome}
       </Link>
     </p>

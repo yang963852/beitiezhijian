@@ -16,11 +16,12 @@
 | 入口 | 行为约定 | 从哪里查 |
 | --- | --- | --- |
 | 访碑 `/` | `country` 先查海外地点再按国家筛选。`place` 只选中地点，`bounds` 按西、南、东、北展开。旧 `city/kind/q` 已停用。用户主动操作才请求定位。 | [地图页](../frontend/src/pages/MapPage.tsx) · [地图适配](../frontend/src/features/map) |
+| 作品检索 `/works` | `date_kind` 按服务端纪年类型筛选，支持确年、约年、区间、仅知朝代和待考。它与归属朝代 `dynasty` 独立，可以叠加。题名搜索覆盖中英文，结果行优先显示原始纪年。 | [检索页](../frontend/src/pages/WorksPage.tsx) · [纪年显示](../frontend/src/lib/dates.ts) |
 | 编年 `/chronology` | 优先定位 `#work-作品ID`，再按 `year` 查前后各 25 年，跨公元分界时跳过零年。公元前、区间和待考作品可按朝代定位。列表沿用服务端顺序，保留原纪年。 | [年代推导](../backend/app/chronology.py) · [定位](../frontend/src/lib/chronology.ts) · [列表和树](../frontend/src/pages/CataloguePage.tsx) |
 | 书家 `/persons` | 默认书家，`scope=all` 包含其他人物。`view=stars` 可跨朝代跳转。只展示有关系级引文且两端在图录内的关系，区分草稿和已校对记录。 | [人物页](../frontend/src/pages/LibraryPage.tsx) · [星图](../frontend/src/features/stars) |
 | 笔记 `/notes` | 列表、详情和统计采用同一公开条件。私有、草稿、未到发布日期的笔记详情返回 404。 | [公开条件](../backend/app/main.py) · [正文规则](CONTENT-RENDERING.md) |
 
-`/catalogue`、`/library` 和旧单数详情路径使用 [replace 跳转](../frontend/src/components/LegacyRedirect.tsx)，保留查询串、锚点和路由状态。从书家进入详情的返回入口依赖 [路由状态](../frontend/src/lib/origin.ts)，分享网址时不会虚构来路。
+`/catalogue`、`/library` 和旧单数详情路径使用 [replace 跳转](../frontend/src/components/LegacyRedirect.tsx)，保留查询串、锚点和路由状态。从书家或作品检索进入详情的返回入口依赖[路由状态](../frontend/src/lib/origin.ts)，分享网址时不会虚构来路。从作品或实物点「返回检索结果」会恢复列表的筛选和页码，原作品仍在该页时将焦点移回该行。
 
 ## 改完如何核对
 

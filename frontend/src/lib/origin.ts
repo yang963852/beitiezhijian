@@ -1,7 +1,6 @@
 /**
- * 来路（§02 从人读到帖）。
+ * 从书家或检索结果进入作品、实物时的来路。
  *
- * 读者从书家页进入作品或实物时，标题上方只留一行回到书家的入口。
  * 来路经路由 state 传递，不写 URL：分享链接与外部直达链接没有 state，
  * 因此不给它们编造来路，页面末尾的真实上级目录仍然可用。
  */
@@ -16,6 +15,7 @@ export interface PersonOrigin {
 
 export interface OriginState {
   origin?: PersonOrigin;
+  worksList?: string;
 }
 
 /** 只接受本应用写入的形状；任意或残缺的 state 不产生来路。 */
@@ -27,4 +27,15 @@ export function readPersonOrigin(state: unknown): PersonOrigin | null {
   if (typeof personId !== "string" || !personId) return null;
   if (typeof name !== "string" || !name) return null;
   return { personId, name, dynasty: typeof dynasty === "string" && dynasty ? dynasty : null };
+}
+
+/** 只允许回到本站作品列表，保留原始查询串和锚点，不把任意地址交给 Link。 */
+export function readOriginState(state: unknown): OriginState | undefined {
+  const origin = readPersonOrigin(state);
+  if (origin) return { origin };
+  if (!state || typeof state !== "object" || !("worksList" in state)) return;
+  const { worksList } = state;
+  if (typeof worksList === "string" && /^\/works(?:[?#]|$)/.test(worksList)) {
+    return { worksList };
+  }
 }

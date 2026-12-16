@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { Mesh } from "three";
 import { createTree } from "../src/features/chronology/scene";
-it("builds one independently oriented branch per dynasty and disposes its geometry", () => {
+it("merges all branches into one mesh while preserving tip coordinates and disposal", () => {
   const items = Array.from({ length: 21 }, (_, i) => ({
     dynasty: { id: String(i), zh: "", en: "", start_year: i + 1, end_year: null, sort_order: i },
     works: [],
@@ -11,8 +11,21 @@ it("builds one independently oriented branch per dynasty and disposes its geomet
   const ys = model.tips.map(({ group, tip }) => group.localToWorld(tip.clone()).y);
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
   expect(model.tips[0].angle).not.toBe(model.tips[1].angle);
-  const mesh = model.tips[1].group.children[0] as Mesh;
-  const release = vi.spyOn(mesh.geometry, "dispose");
+  // 空枝组仍供按钮定位使用，几何全部并入唯一 Mesh。
+  expect(model.tips.every(({ group }) => group.children.length === 0)).toBe(true);
+  const meshes: Mesh[] = [];
+  model.tree.traverse((obj) => {
+    if (obj instanceof Mesh) meshes.push(obj);
+  });
+  expect(meshes).toHaveLength(1);
+  const geometry = meshes[0].geometry;
+  expect(geometry.getAttribute("position").count).toBeGreaterThan(1000);
+  expect(geometry.getAttribute("normal")).toBeDefined();
+  expect(geometry.getIndex()).not.toBeNull();
+  geometry.computeBoundingBox();
+  expect(geometry.boundingBox!.min.y).toBeLessThan(100);
+  expect(geometry.boundingBox!.max.y).toBeGreaterThan(model.height - 100);
+  const release = vi.spyOn(geometry, "dispose");
   model.dispose();
   expect(release).toHaveBeenCalledOnce();
 });

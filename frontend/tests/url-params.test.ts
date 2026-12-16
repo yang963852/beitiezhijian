@@ -19,6 +19,15 @@ function params(search: string): URLSearchParams {
 }
 
 describe("readListParams", () => {
+  it.each(["certain", "approximate", "range", "dynasty", "unknown"])(
+    "accepts the API date kind %s",
+    (kind) => {
+      expect(readListParams(params(`date_kind=${kind}`), WORKS_PARAM_SPEC)).toEqual({
+        date_kind: kind,
+      });
+    }
+  );
+
   it("parses valid values and drops empty ones", () => {
     const values = readListParams<WorksParams>(
       params("dynasty=tang&category=bei&q=&person=p1&page=2&limit=50"),
@@ -39,7 +48,7 @@ describe("readListParams", () => {
 describe("cleanListParams", () => {
   it("removes invalid known keys and preserves unknown keys in order", () => {
     const cleaned = cleanListParams<WorksParams>(
-      params("category=xxx&page=0&dynasty=tang&tag=keep&q=%E7%9F%B3%E9%97%A8"),
+      params("category=xxx&date_kind=other&page=0&dynasty=tang&tag=keep&q=%E7%9F%B3%E9%97%A8"),
       WORKS_PARAM_SPEC
     );
     expect(cleaned.toString()).toBe("dynasty=tang&tag=keep&q=%E7%9F%B3%E9%97%A8");

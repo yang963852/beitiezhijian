@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { overseasCountries, type OverseasCountry } from "../config/overseas-places";
+import { COMPOSITION_KINDS, type CompositionKind } from "./dates";
 import { objectTypesZh, type ObjectType } from "./labels";
 
 /** 单个参数的解析与序列化。serialize 返回 undefined 表示删除该键。 */
@@ -166,6 +167,7 @@ export function useListParams<T extends object>(spec: ParamSpec<T>): ListParamsC
 export interface WorksParams {
   dynasty?: string;
   category?: "bei" | "tie";
+  date_kind?: CompositionKind;
   q?: string;
   person?: string;
   place?: string;
@@ -178,6 +180,7 @@ export interface WorksParams {
 export const WORKS_PARAM_SPEC: ParamSpec<WorksParams> = {
   dynasty: stringCodec,
   category: enumCodec(["bei", "tie"] as const),
+  date_kind: enumCodec(COMPOSITION_KINDS),
   q: stringCodec,
   person: stringCodec,
   place: stringCodec,

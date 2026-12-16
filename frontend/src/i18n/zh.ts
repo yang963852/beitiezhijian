@@ -4,6 +4,8 @@ Strings 接口定义所有界面文案的结构，zh.ts 和 en.ts 必须保持�
 多数字段是字符串；带参数的文案（计数、页码、年份等）是函数类型。
 */
 
+import type { CompositionKind } from "../lib/dates";
+
 export interface Strings {
   brand: string;
   navMap: string;
@@ -26,6 +28,7 @@ export interface Strings {
   backHome: string;
   retry: string;
   backToWorks: string;
+  backToResults: string;
   originBackToPerson: string;
   originBackToPersonDynasty: (dynasty: string) => string;
   notFoundTitle: string;
@@ -72,6 +75,14 @@ export interface Strings {
 
   worksTitle: string;
   worksHint: string;
+  workCategory: string;
+  studyAll: string;
+  dateKindLabel: string;
+  dateKindAll: string;
+  dateKinds: Record<CompositionKind, string>;
+  workRange: (first: number, last: number, total: number) => string;
+  clearWorkFilters: string;
+  emptyWorksCatalogue: string;
   dynastyAll: string;
   dynastyLabel: string;
   studyBei: string;
@@ -244,6 +255,7 @@ export const zhStrings: Strings = {
   routeLoadError: "页面资源未能载入，重新载入后再试。",
   backHome: "返回地图",
   backToWorks: "作品列表",
+  backToResults: "返回检索结果",
   originBackToPerson: "回到书家",
   originBackToPersonDynasty: (dynasty) => `回到书家 · ${dynasty}`,
   retry: "重新加载",
@@ -290,7 +302,22 @@ export const zhStrings: Strings = {
   areaSearchActive: "当前显示区域搜索结果",
 
   worksTitle: "碑帖作品",
-  worksHint: "按朝代与类别浏览现存碑帖。",
+  worksHint: "按中英文题名搜索，也可按朝代和纪年筛选。",
+  workCategory: "作品类别",
+  studyAll: "全部",
+  dateKindLabel: "纪年类型",
+  dateKindAll: "全部纪年",
+  dateKinds: {
+    certain: "确年",
+    approximate: "约年",
+    range: "年代区间",
+    dynasty: "仅知朝代",
+    unknown: "年代待考",
+  },
+  workRange: (first, last, total) =>
+    first === last ? `第 ${first} 件，共 ${total} 件` : `第 ${first}–${last} 件，共 ${total} 件`,
+  clearWorkFilters: "清除筛选",
+  emptyWorksCatalogue: "暂未收录作品。",
   dynastyAll: "全部朝代",
   dynastyLabel: "朝代",
   studyBei: "碑",

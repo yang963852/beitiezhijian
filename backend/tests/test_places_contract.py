@@ -350,9 +350,9 @@ def test_object_response_embeds_place_summary_with_derived_fields(client_and_ses
     )
     session.results = [
         _Rows(scalars_values=[obj]),
+        _Rows(scalars_values=[place]),
         _Rows(rows=[("p1", 2)]),
     ]
-    session.get = lambda model, identifier: place if model is Place else None
 
     response = client.get("/api/objects")
 
@@ -360,3 +360,11 @@ def test_object_response_embeds_place_summary_with_derived_fields(client_and_ses
     body = response.json()
     assert body[0]["collection_place"]["object_count"] == 2
     assert body[0]["collection_place"]["coords_state"] == "institution"
+    # 对象、关联地点、地点计数各一次查询，地点不按实物逐条 session.get。
+    assert len(session.statements) == 3
+    place_sql = str(
+        session.statements[1].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "places.id IN ('p1')" in place_sql
