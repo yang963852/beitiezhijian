@@ -11,6 +11,7 @@ import {
   MeshStandardMaterial,
   OrthographicCamera,
   Scene,
+  SphereGeometry,
   TubeGeometry,
   Vector3,
   WebGLRenderer,
@@ -51,11 +52,11 @@ function wood(points: Vector3[], base: number, tip: number, steps: number) {
 }
 
 function spine(y: number) {
-  return new Vector3(8 * Math.sin(y / 88) + 3 * Math.sin(y / 32), y, 6 * Math.sin(y / 73));
+  return new Vector3(13 * Math.sin(y / 73) - 5 * Math.sin(y / 29), y, 8 * Math.sin(y / 56));
 }
 
 /** 把所有枝干烘焙成一个网格：材质相同，合批后每帧只需一次绘制调用。 */
-function mergeLimbs(meshes: Mesh[]): BufferGeometry {
+function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): BufferGeometry {
   let vertexCount = 0;
   let indexCount = 0;
   for (const mesh of meshes) {
@@ -66,6 +67,7 @@ function mergeLimbs(meshes: Mesh[]): BufferGeometry {
   }
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
+  const colors = new Float32Array(vertexCount * 3);
   const indices = new Uint32Array(indexCount);
   const point = new Vector3();
   const normal = new Vector3();
@@ -89,6 +91,7 @@ function mergeLimbs(meshes: Mesh[]): BufferGeometry {
       normals[offset] = normal.x;
       normals[offset + 1] = normal.y;
       normals[offset + 2] = normal.z;
+      mesh.material.color.toArray(colors, offset);
     }
     if (index) {
       for (let i = 0; i < index.count; i++) {
@@ -106,44 +109,70 @@ function mergeLimbs(meshes: Mesh[]): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  geometry.setAttribute("color", new BufferAttribute(colors, 3));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
   return geometry;
 }
 
-export function createTree(branches: Branch[], width: number, tone: string) {
+export function createTree(branches: Branch[], width: number, theme: TimelineTheme) {
   const tree = new Group();
   const height = treeHeight(branches.length);
-  const material = new MeshStandardMaterial({ color: tone, roughness: 1 });
+  const ink = new MeshStandardMaterial({
+    color: new Color(theme.ink).lerp(new Color(theme.ink3), 0.36),
+  });
+  const leaf = new MeshStandardMaterial({ color: theme.ink3 });
+  const cinnabar = new MeshStandardMaterial({ color: theme.accent });
+  const pale = new MeshStandardMaterial({
+    color: new Color(theme.accent).lerp(new Color(theme.surface), 0.36),
+  });
   function limb(parent: Group, points: Vector3[], base: number, tip: number, steps = 18) {
-    parent.add(new Mesh(wood(points, base, tip, steps), material));
+    parent.add(new Mesh(wood(points, base, tip, steps), ink));
   }
-  const r = Math.min(21, width * 0.035);
+  // 叶和花苞像两种笔点。复用球面，随枝干一起转动，颜色在合批时写入顶点。
+  const dab = new SphereGeometry(1, 7, 4);
+  function mark(
+    parent: Group,
+    at: Vector3,
+    tint: MeshStandardMaterial,
+    w: number,
+    h: number,
+    tilt: number
+  ) {
+    const mesh = new Mesh(dab, tint);
+    mesh.position.copy(at);
+    mesh.scale.set(w, h, w * 0.8);
+    mesh.rotation.z = tilt;
+    parent.add(mesh);
+  }
+  const r = Math.min(16, width * 0.029);
   limb(
     tree,
     Array.from({ length: 38 }, (_, i) => spine(16 + (i * (height - 29)) / 37)),
     r,
-    1.6,
+    0.28,
     100
   );
   for (let i = 0; i < 9; i++) {
     const root = new Group();
+    root.position.copy(spine(60));
     root.rotation.y = i * 2.4;
     tree.add(root);
     limb(
       root,
       [
-        spine(60),
-        new Vector3(r, 28, 0),
-        new Vector3(r * 2, 14, 3),
-        new Vector3(r * (3 + (i % 3)), 8, 6),
+        new Vector3(),
+        new Vector3(r, -32, 0),
+        new Vector3(r * 2, -46, 3),
+        new Vector3(r * (3 + (i % 3)), -52, 6),
       ],
       r * 0.59,
       0.5
     );
   }
   const tips = branches.map(({ works }, i) => {
-    const y = branches.length === 1 ? height * 0.51 : 82 + i * rowHeight;
+    const y =
+      branches.length === 1 ? height * 0.51 : 82 + (i * (height - 132)) / (branches.length - 1);
     const base = spine(y - 32);
     const group = new Group();
     group.position.copy(base);
@@ -151,52 +180,64 @@ export function createTree(branches: Branch[], width: number, tone: string) {
     group.rotation.y = angle;
     tree.add(group);
     const length =
-      Math.max(33, Math.min(310, width * 0.5 - (width < 560 ? 120 : 183))) *
-      (0.83 + 0.15 * Math.sin(i * 2.1));
+      Math.max(22, Math.min(325, width * 0.5 - (width < 560 ? 113 : 196))) *
+      (0.84 + 0.14 * Math.sin(i * 2.1));
     const point = (t: number) =>
       new Vector3(
         length * t,
-        32 * (1 - (1 - t) ** (2.8 + 1.6 * Math.sin(i))) +
-          Math.sin(9 * t + i) * 4 * Math.sin(t * Math.PI),
+        32 * (1 - (1 - t) ** (2.2 + 1.1 * Math.sin(i))) +
+          Math.sin(9 * t + i) * Math.min(8, length / 18) * Math.sin(t * Math.PI),
         Math.sin(t * 5) * length * 0.045
       );
     limb(
       group,
       Array.from({ length: 10 }, (_, j) => point(j / 9)),
-      Math.min(8, r * 0.52),
-      0.9
+      Math.min(5.2, r * 0.32, r * (1.08 - y / height)),
+      0.48
     );
     // 总览细枝只示意疏密，近景逐件展现，避免总览几何数量随馆藏无限增长。
-    const n = Math.min(works.length, Math.floor(length / 7));
+    const n = Math.min(works.length, Math.max(1, Math.floor(length / 23)));
     for (let j = 0; j < n; j++) {
-      const p = point(0.32 + (0.62 * (j + 0.4)) / n);
-      const dy = (j % 2 ? 1 : -1) * (14 + 8 * Math.sin(j * 4 + i));
-      const dx = Math.min(17, length * 0.14);
-      limb(
+      const p = point(0.21 + (0.62 * (j + 0.4)) / n);
+      const side = (j + i) % 3 === 0 ? -1 : 1;
+      const dy = side * (16 + 11 * Math.sin(j * 4 + i));
+      const dx = Math.min(28 + 11 * Math.cos(j + i), length * 0.15);
+      const end = p.clone().add(new Vector3(dx, dy, 7 * Math.cos(j)));
+      const mid = p.clone().add(new Vector3(dx * 0.65, dy * 0.26, 1));
+      limb(group, [p, mid, end], 1.05, 0.22, 5);
+      const size = width < 560 ? 0.74 : 1;
+      const bud = (i + j) % 3 !== 1;
+      if (bud) {
+        mark(group, end, cinnabar, 3.1 * size, 3.6 * size, -side * 0.5);
+        mark(group, end.clone().add(new Vector3(3, side * 2, -1)), pale, 2.5 * size, 2.9 * size, 0);
+      } else {
+        mark(group, end, leaf, 2.3 * size, 7 * size, -side * 0.85);
+      }
+      mark(
         group,
-        [
-          p,
-          p.clone().add(new Vector3(dx * 0.65, dy * 0.26, 1)),
-          p.clone().add(new Vector3(dx, dy, 5 * Math.cos(j))),
-        ],
-        1.6,
-        0.32,
-        5
+        mid.add(new Vector3(3 * size, -side * size, 0)),
+        leaf,
+        2 * size,
+        6 * size,
+        side * 1.3
       );
     }
     return { angle, group, tip: point(1), target: point(0.55) };
   });
   // 保留空枝组供按钮定位，几何体统一合并后只保留一个 Mesh。
   tree.updateMatrixWorld(true);
-  const limbs: Mesh[] = [];
+  const limbs: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   tree.traverse((obj) => {
-    if (obj instanceof Mesh) limbs.push(obj);
+    if (obj instanceof Mesh && obj.material instanceof MeshStandardMaterial) limbs.push(obj);
   });
   const geometry = mergeLimbs(limbs);
   for (const mesh of limbs) {
     mesh.removeFromParent();
-    mesh.geometry.dispose();
+    if (mesh.geometry !== dab) mesh.geometry.dispose();
   }
+  dab.dispose();
+  for (const tint of [ink, leaf, cinnabar, pale]) tint.dispose();
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   tree.add(new Mesh(geometry, material));
   return {
     tree,
@@ -229,11 +270,10 @@ export function mountTree(
   const canvas = renderer.domElement;
   canvas.setAttribute("aria-hidden", "true");
   host.prepend(canvas);
-  const light = new DirectionalLight(0xfff3db, 2.25);
+  const light = new DirectionalLight(0xfff3db, 1.2);
   light.position.set(-4, 6, 5);
-  scene.add(light, new AmbientLight(0xffffff, 1.55));
+  scene.add(light, new AmbientLight(0xffffff, 2.55));
   const buttons = Array.from(host.querySelectorAll("button"));
-  const tone = new Color(theme.ink).lerp(new Color(theme.ink3), 0.32).getStyle();
   let model: ReturnType<typeof createTree> | undefined;
   let angle = initialAngle,
     frame = 0;
@@ -262,6 +302,8 @@ export function mountTree(
       const x = side * Math.max(24, Math.abs(pos.x));
       const button = buttons[i];
       button.style.setProperty("--reach", Math.max(0, Math.abs(x) - 12) + "px");
+      // 枝梢转到树干前后时，题签让开中轴，用引线接回实际投影。
+      button.style.setProperty("--leader", Math.abs(x - pos.x) + "px");
       button.style.left = `calc(50% + ${x}px)`;
       button.style.top = `${height - pos.y}px`;
       button.dataset.side = side < 0 ? "left" : "right";
@@ -276,7 +318,7 @@ export function mountTree(
       scene.remove(model.tree);
       model.dispose();
     }
-    model = createTree(branches, width, tone);
+    model = createTree(branches, width, theme);
     scene.add(model.tree);
     const { height } = model;
     Object.assign(camera, {

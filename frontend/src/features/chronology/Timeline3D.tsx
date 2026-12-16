@@ -94,8 +94,11 @@ export default function Timeline3D({
     );
 
   return (
-    <section className="dynasty-tree" aria-label={t.chronology3DLabel}>
-      <p className="tree-hint font-kai">{t.chronologyTreeHint}</p>
+    <section className="dynasty-tree atlas-sheet" aria-label={t.chronology3DLabel}>
+      <header className="atlas-heading">
+        <h2 className="font-zh">{t.chronologyView3D}</h2>
+        <p className="font-kai">{t.chronologyTreeHint}</p>
+      </header>
       <div
         className="tree-stage"
         ref={host}

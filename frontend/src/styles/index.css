@@ -407,6 +407,98 @@ figcaption {
   }
 }
 
+/* 编年与书家共用一幅纸面。山水只压在画芯下缘，不随图谱缩放或旋转。 */
+.atlas-sheet {
+  --atlas-gold: #a17c42;
+  --atlas-jade: #346b65;
+  --atlas-inset: clamp(14px, 2.2vw, 28px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, var(--color-reading-paper), var(--color-canvas-blue));
+}
+
+.atlas-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("../assets/ink-river.webp") center bottom / 100% auto no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.64;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .atlas-sheet {
+  --atlas-gold: #daba80;
+  --atlas-jade: #93c4b6;
+}
+
+[data-theme="dark"] .atlas-sheet::before {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+  opacity: 0.29;
+}
+
+.atlas-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-inline: var(--atlas-inset);
+  min-height: 64px;
+  padding-block: 8px;
+}
+
+.atlas-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.atlas-heading h2:lang(zh) {
+  letter-spacing: 0.1em;
+}
+
+.atlas-heading h2::before {
+  content: "";
+  width: 4px;
+  height: 1em;
+  background: var(--color-accent);
+  flex: none;
+}
+
+.atlas-heading::before {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--color-line), transparent);
+}
+
+.atlas-heading > :not(h2) {
+  order: 2;
+  font-size: 0.94rem;
+  color: var(--color-ink-3);
+}
+
+@media (max-width: 600px) {
+  .atlas-heading {
+    min-height: 52px;
+    gap: 6px;
+  }
+  .atlas-heading h2 {
+    font-size: 1.07rem;
+  }
+  .atlas-heading > :not(h2) {
+    font-size: 0.82rem;
+  }
+}
+
 /* 图录页的题头山水不承载内容，窄屏只保留题名右侧的远景。 */
 .collection-heading {
   position: relative;

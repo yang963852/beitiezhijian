@@ -48,7 +48,7 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
 
   return (
     <section
-      className="tree-closeup"
+      className="tree-closeup atlas-sheet"
       aria-label={name}
       onKeyDown={(e) => {
         if (e.key === "Escape") onBack();
@@ -97,9 +97,9 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
           >
             <div className="branch-paper" style={{ width }}>
               <svg aria-hidden="true" width={width} height="410" fill="currentColor">
-                <path d={`M0 182 Q150 201 ${axisEnd + 40} 199 l0 9 Q265 209 0 223Z`} />
+                <path d={`M0 192 Q140 201 ${axisEnd + 42} 203 Q275 208 0 216Z`} />
                 <g fill="none" stroke="var(--color-canvas)" opacity=".45">
-                  <path d={`M0 191 Q210 201 ${axisEnd} 201 M0 213 Q190 202 ${axisEnd} 206`} />
+                  <path d={`M0 196 Q210 204 ${axisEnd} 203 M0 210 Q190 202 ${axisEnd} 204`} />
                 </g>
                 {hasPending && (
                   <g>
@@ -119,10 +119,21 @@ export function BranchReader({ branch, angle, initialPosition, onRemember, onBac
                     <path
                       d={`M${root} 204 C${root + 4} ${204 + side * 47} ${x} ${204 + side * 60} ${x} ${204 + side * 102}`}
                       stroke="currentColor"
-                      strokeWidth="2.4"
+                      strokeWidth="1.8"
                       fill="none"
                     />
-                    <circle cx={x} cy={204 + side * 102} r="4" fill="var(--color-accent)" />
+                    <g transform={`translate(${x} ${204 + side * 102}) scale(1 ${-side})`}>
+                      <path
+                        d="M0 27Q4 13 21 14Q16 25 0 27M0 38Q-11 36-15 25Q-4 26 0 38"
+                        fill="var(--atlas-jade)"
+                      />
+                      <circle
+                        r="5"
+                        fill="var(--color-accent)"
+                        stroke="var(--color-reading-paper)"
+                        strokeWidth="2"
+                      />
+                    </g>
                   </g>
                 ))}
                 {layout.ticks.map(({ year, x }) => (
