@@ -71,12 +71,16 @@ export function WorksPage() {
   const navigationType = useNavigationType();
   const originState: OriginState = { worksList: `/works${location.search}${location.hash}` };
   const returnRow = useRef<HTMLAnchorElement>(null);
+  const allCategories = useRef<HTMLButtonElement>(null);
 
   const dynasty = values.dynasty ?? "";
   const category = values.category ?? "";
   const q = values.q ?? "";
   const page = values.page ?? 1;
   const limit = values.limit ?? 100;
+  const hasFilters = Boolean(
+    category || dynasty || values.date_kind || q || values.person || values.place
+  );
 
   // 文本编辑会话：首键 push 一个返回点，其后逐键 replace。
   // 这样后退能回到输入前的筛选，且历史里不会出现半截关键词或重复终态。
@@ -95,6 +99,8 @@ export function WorksPage() {
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = data?.paged ? Math.max(1, Math.ceil(total / limit)) : 1;
+  const offset = data?.paged ? (page - 1) * limit : 0;
+  const emptyPage = page > 1 && total > 0 && items.length === 0;
 
   // 仅在主动返回结果时定位原行。浏览器前进、后退由 Shell 恢复滚动，
   // 等待数据时读者已移到其他控件，也不再抢回焦点。
@@ -108,6 +114,22 @@ export function WorksPage() {
     const target = Math.min(Math.max(next, 1), totalPages);
     // 第一页是默认值，URL 中省略 page，保持分享链接规范。
     set({ page: target <= 1 ? undefined : target }, { history: "push" });
+  }
+
+  function clearFilters() {
+    // 只清除检索条件。沿用原链接的每页条数、排序和未知参数，页码由 set 重置。
+    set(
+      {
+        category: undefined,
+        dynasty: undefined,
+        date_kind: undefined,
+        q: undefined,
+        person: undefined,
+        place: undefined,
+      },
+      { history: "push" }
+    );
+    allCategories.current?.focus();
   }
 
   // 筛选名称按界面语言选择，缺译回退中文，实体加载失败回退 ID。
@@ -132,6 +154,7 @@ export function WorksPage() {
         <div className="works-filters">
           <div role="group" aria-label={t.workCategory} className="chronology-mode">
             <button
+              ref={allCategories}
               type="button"
               aria-pressed={!category}
               onClick={() => category && set({ category: undefined }, { history: "push" })}
@@ -161,6 +184,9 @@ export function WorksPage() {
               aria-label={t.dynastyLabel}
             >
               <option value="">{t.dynastyAll}</option>
+              {dynasty && !dynastiesQuery.data?.some((d) => d.id === dynasty) && (
+                <option value={dynasty}>{dynasty}</option>
+              )}
               {dynastiesQuery.data?.map((d) => (
                 <option key={d.id} value={d.id}>
                   {locale === "zh" ? d.zh : d.en}
@@ -209,9 +235,31 @@ export function WorksPage() {
             aria-label={t.searchWorks}
           />
         </div>
+        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 border-b border-line font-kai text-note">
+          <span role="status" aria-atomic="true" className="text-ink-2 tabular-nums">
+            {data?.paged &&
+              (totalPages > 1 && items.length > 0
+                ? t.workRange(offset + 1, offset + items.length, total)
+                : t.chronologyTotal(total))}
+          </span>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 text-accent hover:underline"
+            >
+              <CloseIcon />
+              {t.clearWorkFilters}
+            </button>
+          )}
+        </div>
         {/* ── 书家 / 地点筛选回显（来自深链接或跨栏目跳转） ── */}
         {(personLabel || placeLabel) && (
-          <div role="group" aria-label={t.filtersActiveLabel} className="flex flex-wrap gap-2 mb-3">
+          <div
+            role="group"
+            aria-label={t.filtersActiveLabel}
+            className="flex flex-wrap gap-2 my-2 wrap-anywhere"
+          >
             {personLabel && personName && (
               <button
                 type="button"
@@ -248,7 +296,7 @@ export function WorksPage() {
             onRetry={() => dynastiesQuery.refetch()}
           />
         )}
-        {data && items.length === 0 && page > 1 && total > 0 && (
+        {emptyPage && (
           <div role="status" className="py-3">
             <p className="m-0 font-kai text-note text-ink-3">{t.emptyPage}</p>
             <Button variant="quiet" className="mt-2" onClick={() => goToPage(1)}>
@@ -256,7 +304,9 @@ export function WorksPage() {
             </Button>
           </div>
         )}
-        {data && items.length === 0 && !(page > 1 && total > 0) && <Empty label={t.noWorks} />}
+        {data && items.length === 0 && !emptyPage && (
+          <Empty label={hasFilters ? t.noWorks : t.emptyWorksCatalogue} />
+        )}
 
         {/* ── 作品目录：共享 WorkCard ──────────────────────── */}
         {items.length > 0 && (
@@ -270,7 +320,7 @@ export function WorksPage() {
                   showCategory
                   state={originState}
                   ref={work.id === location.state?.returnWorkId ? returnRow : undefined}
-                  indexLabel={catalogNumber((page - 1) * limit + index, locale)}
+                  indexLabel={catalogNumber(offset + index, locale)}
                 />
               </li>
             ))}
@@ -278,7 +328,7 @@ export function WorksPage() {
         )}
 
         {/* ── 分页 ─────────────────────────────────────────── */}
-        <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
+        {!emptyPage && <Pagination page={page} totalPages={totalPages} onChange={goToPage} />}
       </div>
     </div>
   );

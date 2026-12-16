@@ -81,6 +81,10 @@ export const enStrings: Strings = {
     dynasty: "Dynasty only",
     unknown: "Date unknown",
   },
+  workRange: (first, last, total) =>
+    first === last ? `${first} of ${total} works` : `${first}–${last} of ${total} works`,
+  clearWorkFilters: "Clear filters",
+  emptyWorksCatalogue: "No works have been added yet.",
   dynastyAll: "All dynasties",
   dynastyLabel: "Dynasty",
   studyBei: "Stele",

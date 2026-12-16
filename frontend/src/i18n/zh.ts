@@ -80,6 +80,9 @@ export interface Strings {
   dateKindLabel: string;
   dateKindAll: string;
   dateKinds: Record<CompositionKind, string>;
+  workRange: (first: number, last: number, total: number) => string;
+  clearWorkFilters: string;
+  emptyWorksCatalogue: string;
   dynastyAll: string;
   dynastyLabel: string;
   studyBei: string;
@@ -311,6 +314,10 @@ export const zhStrings: Strings = {
     dynasty: "仅知朝代",
     unknown: "年代待考",
   },
+  workRange: (first, last, total) =>
+    first === last ? `第 ${first} 件，共 ${total} 件` : `第 ${first}–${last} 件，共 ${total} 件`,
+  clearWorkFilters: "清除筛选",
+  emptyWorksCatalogue: "暂未收录作品。",
   dynastyAll: "全部朝代",
   dynastyLabel: "朝代",
   studyBei: "碑",

@@ -644,7 +644,7 @@ figcaption {
 
 .works-filters {
   grid-template-columns: auto auto minmax(0, 1fr);
-  margin-bottom: var(--stack-2);
+  margin-bottom: var(--stack-1);
 }
 
 .works-period {
