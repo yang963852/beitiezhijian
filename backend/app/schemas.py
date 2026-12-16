@@ -47,6 +47,8 @@ class Dynasty(Omittable):
 
 
 class SourceRefList(BaseModel):
+    """source_refs 中间表的轻量模型：只保留指向的文献 ID。"""
+
     model_config = ConfigDict(from_attributes=True)
     source_id: str
 

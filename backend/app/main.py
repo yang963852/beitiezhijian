@@ -538,6 +538,7 @@ def _like_pattern(q: str) -> str:
 
 
 def _ilike(column, q: str):
+    """生成不区分大小写的 LIKE 条件，与 _like_pattern 共用字面量转义。"""
     return column.ilike(_like_pattern(q), escape="\\")
 
 

@@ -38,6 +38,7 @@ from app.models import (  # noqa: E402
 
 
 def seed() -> None:
+    """向空隔离测试库写入固定合成数据；检测到已有作品时拒绝执行。"""
     with SessionLocal() as session:
         existing = session.scalar(select(func.count()).select_from(Work))
         if existing:
