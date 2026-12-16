@@ -1,78 +1,41 @@
 .star-atlas {
   display: flex;
   align-items: stretch;
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: 0 5px 16px #061f2112;
-  overflow: hidden;
-  --sky-gold: #efc589;
-  --sky-paper: #fbf2d6;
-  --sky-height: clamp(550px, 68dvh, 765px);
+  --sky-height: clamp(548px, 66dvh, 760px);
 }
 
 .star-field {
   display: flex;
   flex-direction: column;
-  position: relative;
   min-width: 0;
   flex: 1;
   height: var(--sky-height);
-  color: var(--sky-paper);
-  background:
-    radial-gradient(ellipse at 80% 30%, #3053536b, transparent 49%),
-    radial-gradient(ellipse at 14% 80%, #264a4e77, transparent 50%),
-    linear-gradient(158deg, #132e30, #091c23 60%, #112428);
+  container-type: inline-size;
 }
-
-.star-field::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 20%;
-  background: url("../../assets/river-hills.svg") center bottom / 100% auto no-repeat;
-  mask-image: linear-gradient(transparent, black);
-  pointer-events: none;
-  opacity: 0.42;
-}
-
-.star-field header,
 .star-field footer,
 .star-reader header {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-
-.star-field header,
-.star-field footer {
-  padding-inline: clamp(15px, 2.2vw, 30px);
-  min-height: 58px;
-}
-.star-field h2 {
-  color: var(--sky-paper);
-  font-size: 21px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-}
 .star-field header button {
   min-height: 44px;
-  font-size: 15px;
+  flex: none;
+  color: var(--color-accent-strong);
 }
 .star-field footer {
-  color: #c1d7ce;
-  font-size: 15px;
-}
-.star-field button:focus-visible {
-  outline-color: var(--sky-gold);
-  outline-offset: -2px;
+  padding: 5px var(--atlas-inset);
+  border-top: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-reading-paper) 88%, transparent);
+  color: var(--color-ink-2);
+  font-size: 0.95rem;
 }
 .star-field button:enabled {
   cursor: pointer;
 }
 .star-field button:hover:enabled {
-  color: var(--sky-gold);
+  color: var(--color-accent);
 }
 .star-field footer div {
   display: flex;
@@ -85,19 +48,25 @@
   font:
     22px/1 system-ui,
     sans-serif;
-  width: 42px;
+  width: 44px;
   height: 44px;
+  border-radius: var(--radius-sm);
+}
+.star-field footer button:enabled:hover,
+.star-reader header button:hover {
+  background: var(--color-surface-active);
 }
 .star-field button:disabled {
-  opacity: 0.4;
+  opacity: 0.38;
 }
+
 .star-viewport {
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #87a79766 transparent;
+  scrollbar-color: var(--color-ink-4) transparent;
   user-select: none;
 }
 .star-viewport[data-zoomed="true"] {
@@ -107,7 +76,6 @@
   cursor: grabbing;
 }
 .star-plane {
-  transition-property: none;
   position: relative;
   min-width: 100%;
 }
@@ -120,91 +88,104 @@
   pointer-events: none;
 }
 .star-plane path {
-  stroke: var(--sky-gold);
-  stroke-width: 1;
+  stroke: var(--atlas-jade);
+  stroke-width: 1.25;
   fill: none;
-  opacity: 0.24;
+  opacity: 0.58;
   transition: opacity 0.24s;
 }
 .star-plane .dim {
-  opacity: 0.09;
+  opacity: 0.13;
 }
 .star-plane .lit {
-  opacity: 0.92;
-  stroke-width: 1.5;
+  opacity: 1;
+  stroke: var(--color-accent);
+  stroke-width: 1.8;
 }
 
 .star-node {
-  --orb: 44px;
+  --orb: 34px;
   position: absolute;
   transform: translate(-50%, -50%);
-  width: clamp(76px, 9vw, 122px);
-  height: 88px;
+  width: clamp(68px, 13cqw, 110px);
+  height: 84px;
   text-align: center;
-  color: #faf7eb;
-  border-radius: 10px;
-  line-height: 1.3;
-  font-size: 18px;
+  border-radius: var(--radius-md);
+  line-height: 1.25;
+  font-size: 1.1rem;
+}
+.star-node.galaxy {
+  --orb: calc(clamp(44px, 6cqw, 64px) * var(--weight));
+}
+.star-node:only-of-type {
+  --orb: 90px;
+}
+.star-node::before,
+.star-node::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--orb);
+  height: var(--orb);
+}
+.star-node::before {
+  background: url("../../assets/ink-star.webp") center / contain no-repeat;
+  rotate: var(--turn);
+  filter: hue-rotate(var(--hue));
+}
+.star-node::after {
+  width: calc(var(--orb) + 6px);
+  height: calc(var(--orb) + 6px);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--atlas-gold) 64%, transparent);
 }
 .star-node span {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  top: calc(50% + 23px);
+  top: calc(50% + var(--orb) / 2 + 7px);
   width: max-content;
-  max-width: 150px;
+  max-width: min(15cqw, 158px);
   text-shadow:
-    0 1px 4px #06161a,
-    0 1px 7px #06161a;
+    0 0 3px var(--color-reading-paper),
+    0 0 7px var(--color-reading-paper);
   letter-spacing: 0.045em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse, var(--color-reading-paper) 30%, transparent 78%);
 }
-.star-node.galaxy span {
-  top: calc(50% + 30px);
+.star-node.galaxy:lang(en) span {
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  line-height: 1.14;
 }
 .star-node small {
-  font-size: 13px;
-  color: var(--sky-gold);
-  vertical-align: 1px;
-  margin-left: 6px;
+  font-size: 0.82rem;
+  color: var(--color-accent);
+  margin-left: 5px;
   font-variant-numeric: tabular-nums;
 }
-.star-node::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.82);
-  width: var(--orb);
-  height: var(--orb);
-  border-radius: 50%;
-  border: 1px solid transparent;
-  transition:
-    transform 0.3s,
-    border-color 0.3s;
+.star-node:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--color-accent-strong);
+  z-index: 1;
 }
-.star-node[aria-pressed="true"] {
-  color: var(--sky-gold);
+.star-node:is(:hover, :focus-visible, [aria-pressed="true"])::after {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 5px var(--color-line-accent);
 }
-.star-node:is(:hover, :focus-visible, [aria-pressed="true"])::before {
-  border-color: var(--sky-gold);
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 19px #efc58938;
+.star-node[aria-pressed="true"] span {
+  text-decoration: underline;
+  text-underline-offset: 0.26em;
 }
-.star-node.galaxy {
-  --orb: 60px;
-}
-.planet:only-of-type {
-  --orb: 74px;
-}
-.planet:only-of-type span {
-  top: calc(50% + 42px);
-}
-
 .star-reader {
-  width: 318px;
+  width: min(32%, 318px);
   max-height: var(--sky-height);
   padding: 8px 20px 20px;
   overflow-y: auto;
+  background: var(--color-reading-paper);
+  border-left: 1px solid var(--color-line);
   scrollbar-width: thin;
   scroll-margin-top: calc(var(--header-h) + 8px);
 }
@@ -246,15 +227,6 @@
   color: var(--color-accent);
 }
 
-@media (min-width: 661px) and (max-width: 1050px) {
-  .star-node.galaxy span {
-    max-width: min(13vw, 135px);
-    font-size: 16px;
-  }
-  .star-field:lang(en) .star-node.galaxy span {
-    font-size: 14px;
-  }
-}
 @media (max-width: 900px) {
   .star-atlas {
     flex-direction: column;
@@ -265,70 +237,53 @@
   .star-reader {
     width: auto;
     max-height: none;
+    border-left: none;
+    border-top: 1px solid var(--color-line);
   }
 }
 @media (max-width: 660px) {
   .star-atlas {
-    --sky-height: 638px;
+    --sky-height: 680px;
   }
   .star-field:has(.planet) {
-    height: 522px;
+    height: 540px;
   }
-  .star-field header,
-  .star-field footer {
-    min-height: 50px;
+}
+@container (width < 890px) {
+  .star-node {
+    font-size: 1rem;
   }
+  .star-node.galaxy:lang(en) span {
+    font-size: 0.86rem;
+  }
+}
+@container (width < 600px) {
   .star-field footer {
-    font-size: 13px;
-    line-height: 1.3;
+    font-size: 0.82rem;
+    line-height: 1.35;
   }
   .star-field footer button {
     width: 36px;
   }
   .star-node {
-    font-size: 15px;
-    width: 72px;
-    height: 72px;
-    --orb: 34px;
+    --orb: 28px;
+    height: 70px;
+    width: 70px;
+    font-size: 0.94rem;
   }
-  .star-node.galaxy {
-    --orb: 40px;
+  .star-node.galaxy:not(:only-of-type) {
+    --orb: calc(40px * var(--weight));
   }
   .star-node span {
-    max-width: 86px;
-  }
-  .star-node.galaxy span {
-    top: calc(50% + 15px);
-  }
-  .star-node.planet {
-    width: 60px;
-    height: 64px;
-  }
-  .star-node.planet span {
-    top: calc(50% + 18px);
-  }
-  .star-node.planet:only-of-type span {
-    top: calc(50% + 36px);
+    max-width: 28cqw;
+    letter-spacing: 0;
   }
   .star-node small {
     margin-left: 3px;
+    font-size: 0.75rem;
   }
-  .star-field:lang(en) .star-node.galaxy span {
-    font-size: 12px;
-    max-width: 80px;
-    line-height: 1.15;
-    letter-spacing: 0;
-  }
-  .star-field:lang(en) .star-node.galaxy small {
-    font-size: 11px;
-  }
-  .star-field h2 {
-    font-size: 17px;
-    letter-spacing: 0.04em;
-  }
-  .star-field header button {
-    flex-shrink: 0;
-    font-size: 14px;
+  .star-node.galaxy:lang(en) span {
+    font-size: 0.76rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PersonRelation, PersonSummary } from "../../api/client";
 import { usePersonRelations } from "../../api/queries";
 import { useLocale } from "../../i18n/use-locale";
-import { drawSky, starPositions } from "./sky";
+import { drawSky, starPositions, starStyle } from "./sky";
 import { StarReader } from "./StarReader";
 import "./stars.css";
 
@@ -59,7 +59,7 @@ export function StarAtlas({ groups, group, selectedId, searching, onExplore }: A
   const edges = connections(focused ? [focused] : groups, relations.data ?? [], !focused);
   const title = focused ? (focused.dynastyName ?? t.periodUnknownLabel) : t.starOverview;
   return (
-    <section className="star-atlas" aria-label={t.starMap}>
+    <section className="star-atlas atlas-sheet" aria-label={t.starMap}>
       <StarField
         key={focused?.key ?? "overview"}
         nodes={nodes}
@@ -128,12 +128,7 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
       const center = points[index] ?? { x: 50, y: 50 };
       box.scrollLeft = (box.scrollWidth * center.x) / 100 - box.clientWidth / 2;
       box.scrollTop = (box.scrollHeight * center.y) / 100 - box.clientHeight / 2;
-      drawSky(
-        sky,
-        points,
-        overview ? nodes.map((n) => n.size) : null,
-        nodes.map((n) => n.id)
-      );
+      drawSky(sky);
     };
     if (typeof ResizeObserver === "undefined") {
       render();
@@ -146,11 +141,11 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
 
   return (
     <div className="star-field font-zh" lang={locale}>
-      <header>
+      <header className="atlas-heading">
         <h2>{title}</h2>
         {!overview && (
-          <button type="button" onClick={onBack} aria-label={t.starBack}>
-            ← {t.starBack}
+          <button type="button" className="font-kai" onClick={onBack} aria-label={t.starBack}>
+            ‹ {t.starBack}
           </button>
         )}
       </header>
@@ -192,9 +187,10 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
           style={{
             width: zoom * 100 + "%",
             height: zoom * 100 + "%",
-            minHeight: (overview || nodes.length > 12 ? rows * (narrow ? 88 : 127) : 365) * zoom,
+            minHeight: Math.max(365, rows * (narrow ? 113 : 152)) * zoom,
           }}
         >
+          <canvas aria-hidden="true" ref={canvas} />
           <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
             {edges.map(([a, b]) => {
               const start = points[a]!,
@@ -210,7 +206,6 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
               );
             })}
           </svg>
-          <canvas aria-hidden="true" ref={canvas} />
           {nodes.map((node, index) => {
             const point = points[index]!;
             return (
@@ -218,7 +213,11 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
                 key={node.id}
                 type="button"
                 className={overview ? "star-node galaxy" : "star-node planet"}
-                style={{ left: point.x + "%", top: point.y + "%" }}
+                style={{
+                  left: point.x + "%",
+                  top: point.y + "%",
+                  ...starStyle(node.id, node.size),
+                }}
                 aria-label={node.name}
                 title={node.name}
                 aria-pressed={overview ? undefined : selected === node.id}
