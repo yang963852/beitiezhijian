@@ -1,3 +1,7 @@
+/* 书家星图样式：总图与近景共用星点、关系线和阅读面板。
+   缩放通过 .star-plane 的百分比宽高放大、由 .star-viewport 滚动实现；
+   关系线用 non-scaling-stroke 保持细度。容器宽度低于 600px 时收紧星点，
+   视口 ≤900px 时阅读面板移到星图下方。 */
 .star-atlas {
   display: flex;
   align-items: stretch;

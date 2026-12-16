@@ -1,4 +1,12 @@
-/** 星图只负责空间排布，不以星球大小、距离或亮度表示书家地位。 */
+/**
+ * 书家星图的纯绘制工具：节点排布、按 ID 稳定的墨色与画布底纹。
+ *
+ * 约定：星点的大小、距离和亮度都不表示书家地位；关系连线由 StarAtlas 用
+ * SVG 单独绘制，只连两端都有关系级出处的记录。所有坐标均为百分比（0–100），
+ * 便于在任意容器尺寸下复用同一套排布与测试。
+ */
+
+/** 星图平面上的百分比坐标点。 */
 export interface Point {
   x: number;
   y: number;
@@ -12,6 +20,11 @@ function noise(seed: number) {
   };
 }
 
+/**
+ * 计算星点位置：单朝近景人数少时排成两层错位椭圆给姓名留白；人数多或
+ * 总览时按行排成错落的带状星河，窄屏每行最多 3 个、宽屏 6 个。
+ * 左右保留题签边距，避免长朝代名或书名被裁切。
+ */
 export function starPositions(count: number, overview: boolean, narrow: boolean): Point[] {
   if (count === 1) return [{ x: 50, y: 47 }];
   if (!overview && count <= (narrow ? 7 : 12)) {
@@ -52,7 +65,10 @@ export function starPositions(count: number, overview: boolean, narrow: boolean)
 
 const TAU = 2 * Math.PI;
 
-// 墨色和方位只随 ID 变化，切换语言、选中书家时保持不变。
+/**
+ * 生成节点内联 CSS 变量：--turn / --hue 只由 ID 哈希决定，切换语言或选中
+ * 书家时墨色与朝向保持不变；--weight 随星系数增长但封顶，避免大朝代压小星点。
+ */
 export function starStyle(id: string, population: number) {
   const seed = Array.from(id).reduce((n, ch) => (Math.imul(n, 31) + ch.charCodeAt(0)) >>> 0, 1);
   return {
@@ -62,7 +78,11 @@ export function starStyle(id: string, population: number) {
   };
 }
 
-// 盘面的同心刻度只作衬底；跨节点连线由 SVG 根据有出处的关系单独绘制。
+/**
+ * 在画布上绘制星空底纹与砚盘同心刻度。只作视觉衬底，不承载数据；跨节点
+ * 连线由 SVG 根据有出处的关系单独绘制。DPR 封顶 2 且按画布长边限制尺寸，
+ * 避免大屏下像素缓冲超出浏览器限制。
+ */
 export function drawSky(canvas: HTMLCanvasElement) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
@@ -74,6 +94,7 @@ export function drawSky(canvas: HTMLCanvasElement) {
   if (!c) return;
   c.scale(ratio, ratio);
 
+  // 固定种子星屑：同一尺寸下每次重绘布局一致，不会闪烁。
   const random = noise(1024);
   c.strokeStyle = c.fillStyle = "#b18a4e";
   for (let i = 0; i < Math.min(4500, (w * h) / 610); i++) {
@@ -94,6 +115,7 @@ export function drawSky(canvas: HTMLCanvasElement) {
     c.fill();
   }
 
+  // 以画布中心为圆心的砚盘刻度：七个同心圆中主圈最实，外圈只作氛围。
   const radius = Math.min(w, h) * 0.47;
   c.translate(w / 2, h * 0.48);
   c.lineWidth = 0.8;

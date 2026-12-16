@@ -1,3 +1,11 @@
+/**
+ * 星图右侧书家阅读面板：人物卡片、带出处的关系列表与详情页入口。
+ *
+ * 关系另一端始终从完整书家目录索引，不受当前搜索筛选影响；常规浏览时
+ * 与 StarAtlas 共享同一查询缓存。窄屏下面板位于星图下方，打开时自动
+ * 滚入视野；关闭时把焦点还给原星点，方便键盘连续浏览。
+ */
+
 import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { PersonSummary } from "../../api/client";
@@ -20,6 +28,8 @@ export function StarReader({ person, onVisit, onClose }: Props) {
   const relations = usePersonRelations();
   const panel = useRef<HTMLElement>(null);
   const byId = new Map(people.data?.items.map((item) => [item.id, item]));
+  // 关系有方向，但面板要列出“与当前书家相连的人”：按 from/to 判断另一端，
+  // 另一端不在完整目录中（例如数据缺失）就不展示，避免生成死链接。
   const connected = (relations.data ?? []).flatMap((rel) => {
     const otherId =
       rel.from_id === person.id ? rel.to_id : rel.to_id === person.id ? rel.from_id : undefined;
@@ -27,6 +37,7 @@ export function StarReader({ person, onVisit, onClose }: Props) {
     return other ? [{ rel, other }] : [];
   });
   useEffect(() => {
+    // 窄屏（≤900px）阅读面板排在星图下方，选中后滚动到面板顶部。
     const reader = panel.current;
     if (reader && window.innerWidth <= 900) {
       reader.scrollIntoView?.({ block: "start" });
@@ -45,6 +56,7 @@ export function StarReader({ person, onVisit, onClose }: Props) {
         <button
           type="button"
           onClick={() => {
+            // 关闭前把焦点还给被选中的星点并滚到视口中间，避免焦点丢到 body。
             const selected = panel.current?.parentElement?.querySelector<HTMLButtonElement>(
               ".planet[aria-pressed=true]"
             );
@@ -59,6 +71,7 @@ export function StarReader({ person, onVisit, onClose }: Props) {
       </header>
       <PersonCard person={person} locale={locale} showDynasty={false} starSearch={search} />
       <h3 className="font-zh">{t.starLinks}</h3>
+      {/* 加载与失败状态各自提供重试；只修数据源错误，不做局部静默回退。 */}
       {people.isError || relations.isError ? (
         <button onClick={() => (people.isError ? people.refetch() : relations.refetch())}>
           {t.starFailed} · {t.retry}
