@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
-import { readPersonOrigin } from "../src/lib/origin";
+import { readOriginState, readPersonOrigin } from "../src/lib/origin";
 import { ObjectDetailPage } from "../src/pages/ObjectDetailPage";
 import { PersonDetailPage } from "../src/pages/PersonDetailPage";
 import { WorkDetailPage } from "../src/pages/WorkDetailPage";
@@ -197,6 +197,22 @@ describe("readPersonOrigin", () => {
     expect(readPersonOrigin({ origin: { personId: "", name: "蔡襄" } })).toBeNull();
     expect(readPersonOrigin({ origin: { personId: 7, name: "蔡襄" } })).toBeNull();
   });
+});
+
+it("only accepts result links to the works list", () => {
+  for (const worksList of ["/works", "/works?q=a&page=2#row", "/works#row"]) {
+    expect(readOriginState({ worksList })).toEqual({ worksList });
+  }
+  for (const worksList of [
+    null,
+    1,
+    "//example.com",
+    "https://example.com",
+    "/works/w",
+    "/works-x",
+  ]) {
+    expect(readOriginState({ worksList })).toBeUndefined();
+  }
 });
 
 describe("从人读到帖", () => {

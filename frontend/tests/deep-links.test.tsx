@@ -249,6 +249,44 @@ describe("T67 deep links", () => {
     });
   });
 
+  it("returns from a work or object to the same result, without changing the detail URL", async () => {
+    vi.stubGlobal("fetch", mockApi());
+    const path = "/works?category=bei&dynasty=han&q=%E6%9B%B9&page=2&limit=1&tag=keep#list";
+    const { router } = renderAt([path]);
+    const row = await screen.findByRole("link", { name: /曹全碑/ });
+    expect(row).toHaveAttribute("href", "/works/w1");
+    await userEvent.click(row);
+
+    expect(await screen.findByRole("link", { name: "返回检索结果" })).toHaveAttribute("href", path);
+    const footer = screen.getByRole("link", { name: "作品列表" });
+    expect(footer).toHaveAttribute("href", path);
+    await userEvent.click(footer);
+    await waitFor(() => expect(screen.getByRole("link", { name: /曹全碑/ })).toHaveFocus());
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(await screen.findByRole("link", { name: /曹全碑拓本/ }));
+    await screen.findByRole("heading", { level: 1, name: "曹全碑拓本" });
+    expect(screen.getByRole("link", { name: "返回检索结果" })).toHaveAttribute("href", path);
+    expect(router.state.location.pathname).toBe("/objects/o1");
+    await userEvent.click(screen.getByRole("link", { name: "返回检索结果" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: /曹全碑/ })).toHaveFocus());
+    expect(screen.getByLabelText("搜索作品")).toHaveValue("曹");
+    expect(screen.getByText("第 2 / 2 页")).toBeInTheDocument();
+    expect(router.state.location.hash).toBe("#list");
+  });
+
+  it("keeps the filtered list available when a result disappears", async () => {
+    const api = mockApi();
+    const respond = api.getMockImplementation()!;
+    api.mockImplementation((url: string) =>
+      url.includes("/api/works/w1") ? Promise.resolve(jsonResponse({}, 404)) : respond(url)
+    );
+    vi.stubGlobal("fetch", api);
+    const path = "/works?place=p1&limit=1&page=2";
+    renderAt([path]);
+    await userEvent.click(await screen.findByRole("link", { name: /曹全碑/ }));
+    expect(await screen.findByRole("link", { name: "作品列表" })).toHaveAttribute("href", path);
+  });
+
   it("walks map preview → place → object → work → chronology", async () => {
     vi.stubGlobal("fetch", mockApi());
     const { router } = renderAt(["/?place=p1"]);

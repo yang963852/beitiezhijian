@@ -20,7 +20,7 @@
 | 书家 `/persons` | 默认书家，`scope=all` 包含其他人物。`view=stars` 可跨朝代跳转。只展示有关系级引文且两端在图录内的关系，区分草稿和已校对记录。 | [人物页](../frontend/src/pages/LibraryPage.tsx) · [星图](../frontend/src/features/stars) |
 | 笔记 `/notes` | 列表、详情和统计采用同一公开条件。私有、草稿、未到发布日期的笔记详情返回 404。 | [公开条件](../backend/app/main.py) · [正文规则](CONTENT-RENDERING.md) |
 
-`/catalogue`、`/library` 和旧单数详情路径使用 [replace 跳转](../frontend/src/components/LegacyRedirect.tsx)，保留查询串、锚点和路由状态。从书家进入详情的返回入口依赖 [路由状态](../frontend/src/lib/origin.ts)，分享网址时不会虚构来路。
+`/catalogue`、`/library` 和旧单数详情路径使用 [replace 跳转](../frontend/src/components/LegacyRedirect.tsx)，保留查询串、锚点和路由状态。从书家或作品检索进入详情的返回入口依赖[路由状态](../frontend/src/lib/origin.ts)，分享网址时不会虚构来路。从作品或实物点「返回检索结果」会恢复列表的筛选和页码，原作品仍在该页时将焦点移回该行。
 
 ## 改完如何核对
 

@@ -1,14 +1,28 @@
 /**
- * 来路一行（§02 从人读到帖）：标题上方的「回到书家 · 宋」。
+ * 来路一行：标题上方的「回到书家 · 宋」或「返回检索结果」。
  * 没有来路时什么都不渲染，外部直达链接因此看不到编造的返回路径。
  */
 
 import { Link } from "react-router-dom";
 import { useLocale } from "../i18n/use-locale";
-import type { PersonOrigin } from "../lib/origin";
+import type { OriginState } from "../lib/origin";
+import { ChevronDownIcon } from "./icons";
 
-export function OriginLine({ origin }: { origin: PersonOrigin | null }) {
+export function OriginLine({ state, workId }: { state?: OriginState; workId: string }) {
   const { t } = useLocale();
+  if (state?.worksList) {
+    return (
+      <Link
+        to={state.worksList}
+        state={{ returnWorkId: workId }}
+        className="inline-flex min-h-[44px] items-center gap-1 mb-2 font-kai text-note text-accent hover:underline"
+      >
+        <ChevronDownIcon className="rotate-90" />
+        {t.backToResults}
+      </Link>
+    );
+  }
+  const origin = state?.origin;
   if (!origin) return null;
   return (
     <p className="m-0 mb-2 font-kai text-note text-ink-3">

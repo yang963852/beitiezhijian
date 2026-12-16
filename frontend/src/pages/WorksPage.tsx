@@ -9,7 +9,9 @@
  * 可分享可恢复。person/place 通常由书家页、地点页或地图预览带入。
  */
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
+import type { OriginState } from "../lib/origin";
 import { useDynasties, usePerson, usePlace, useWorks } from "../api/queries";
 import { useLocale, type Locale } from "../i18n/use-locale";
 import {
@@ -64,6 +66,10 @@ function catalogNumber(index: number, locale: Locale): string {
 export function WorksPage() {
   const { t, locale } = useLocale();
   const { values, set } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const originState: OriginState = { worksList: `/works${location.search}${location.hash}` };
+  const returnRow = useRef<HTMLAnchorElement>(null);
 
   const dynasty = values.dynasty ?? "";
   const category = values.category ?? "";
@@ -88,6 +94,14 @@ export function WorksPage() {
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = data?.paged ? Math.max(1, Math.ceil(total / limit)) : 1;
+
+  // 仅在主动返回结果时定位原行。浏览器前进、后退由 Shell 恢复滚动，
+  // 等待数据时读者已移到其他控件，也不再抢回焦点。
+  useEffect(() => {
+    if (navigationType === "PUSH" && query.isSuccess && document.activeElement === document.body) {
+      returnRow.current?.focus();
+    }
+  }, [location.key, navigationType, query.isSuccess]);
 
   function goToPage(next: number) {
     const target = Math.min(Math.max(next, 1), totalPages);
@@ -231,6 +245,8 @@ export function WorksPage() {
                 <WorkCard
                   work={work}
                   locale={locale}
+                  state={originState}
+                  ref={work.id === location.state?.returnWorkId ? returnRow : undefined}
                   indexLabel={catalogNumber((page - 1) * limit + index, locale)}
                 />
               </li>

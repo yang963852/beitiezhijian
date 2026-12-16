@@ -9,6 +9,7 @@
  * - 整卡是作品详情链接，键盘可直接访问。
  */
 
+import type { Ref } from "react";
 import { ChevronDownIcon } from "./icons";
 import { Link } from "react-router-dom";
 import type { WorkSummary } from "../api/client";
@@ -24,6 +25,7 @@ export function WorkCard({
   indexLabel,
   className = "",
   state,
+  ref,
 }: {
   work: WorkSummary;
   /** 页面当前语言：决定年代文案，不改变中文专名的展示。 */
@@ -35,10 +37,16 @@ export function WorkCard({
   className?: string;
   /** 来路（§02）：经路由 state 传给作品详情，不写 URL。 */
   state?: unknown;
+  ref?: Ref<HTMLAnchorElement>;
 }) {
   const { t } = useLocale();
   return (
-    <Link to={`/works/${work.id}`} state={state} className={`work-row row-accent ${className}`}>
+    <Link
+      ref={ref}
+      to={`/works/${work.id}`}
+      state={state}
+      className={`work-row row-accent ${className}`}
+    >
       {indexLabel !== undefined && (
         <span className="work-index font-kai text-note text-ink-3" aria-hidden>
           {indexLabel}

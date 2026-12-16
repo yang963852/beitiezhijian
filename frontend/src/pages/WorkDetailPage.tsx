@@ -27,7 +27,7 @@ import {
 } from "../components/ui";
 import { MarkdownProse } from "../components/MarkdownProse";
 import { OriginLine } from "../components/OriginLine";
-import { type OriginState, readPersonOrigin } from "../lib/origin";
+import { readOriginState } from "../lib/origin";
 import {
   attributionRolesEn,
   attributionRolesZh,
@@ -56,10 +56,9 @@ function certaintyVariant(value: string): "ok" | "warn" {
 export function WorkDetailPage() {
   const { t, locale } = useLocale();
   const { workId } = useParams();
-  // §02：只有从书家页走进来才有来路；分享链接与外部直达没有 state，不编造。
   const location = useLocation();
-  const origin = readPersonOrigin(location.state);
-  const originState: OriginState | undefined = origin ? { origin } : undefined;
+  const originState = readOriginState(location.state);
+  const backTo = originState?.worksList ?? "/works";
   const workQuery = useWork(workId);
   // T47：没有 workId 时不发实物请求（空 work_id 会被后端当成“全部实物”）。
   const objectsQuery = useObjects(
@@ -69,12 +68,17 @@ export function WorkDetailPage() {
   );
   const dynastiesQuery = useDynasties();
 
-  if (!workId) return <NotFoundPage backTo="/works" backLabel={t.backToWorks} />;
+  if (!workId) return <NotFoundPage backTo={backTo} backLabel={t.backToWorks} />;
   if (workQuery.isError) {
     if (workQuery.error instanceof ApiError && workQuery.error.status === 404) {
-      return <NotFoundPage backTo="/works" backLabel={t.backToWorks} />;
+      return <NotFoundPage backTo={backTo} backLabel={t.backToWorks} />;
     }
-    return <ErrorNotice message={String(workQuery.error)} onRetry={() => workQuery.refetch()} />;
+    return (
+      <>
+        <OriginLine state={originState} workId={workId} />
+        <ErrorNotice message={String(workQuery.error)} onRetry={() => workQuery.refetch()} />
+      </>
+    );
   }
   if (!workQuery.data) return <ArticleSkeleton />;
   const work = workQuery.data;
@@ -124,7 +128,7 @@ export function WorkDetailPage() {
 
   return (
     <article className="page">
-      <OriginLine origin={origin} />
+      <OriginLine state={originState} workId={workId} />
       <header className="grid gap-1">
         <p className="m-0 mb-2.5 flex flex-wrap items-center gap-1.5">
           <Badge>{work.study_category === "bei" ? t.studyBei : t.studyTie}</Badge>
@@ -375,7 +379,11 @@ export function WorkDetailPage() {
         </details>
       )}
 
-      <BackLink to="/works" label={t.backToWorks} />
+      <BackLink
+        to={backTo}
+        label={t.backToWorks}
+        state={originState?.worksList ? { returnWorkId: workId } : undefined}
+      />
     </article>
   );
 }
