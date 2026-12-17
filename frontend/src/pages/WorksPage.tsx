@@ -13,8 +13,10 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { COMPOSITION_KINDS } from "../lib/dates";
 import type { OriginState } from "../lib/origin";
+import { stripLocalePrefix } from "../lib/paths";
 import { useDynasties, usePerson, usePlace, useWorks } from "../api/queries";
 import { useLocale, type Locale } from "../i18n/use-locale";
+import { entityName } from "../lib/localized";
 import {
   compactParams,
   useListParams,
@@ -69,7 +71,10 @@ export function WorksPage() {
   const { values, set } = useListParams<WorksParams>(WORKS_PARAM_SPEC);
   const location = useLocation();
   const navigationType = useNavigationType();
-  const originState: OriginState = { worksList: `/works${location.search}${location.hash}` };
+  // 来路只记录中文基准路径，返回时由 LocalLink 按当前语言补 /en 前缀。
+  const originState: OriginState = {
+    worksList: `${stripLocalePrefix(location.pathname)}${location.search}${location.hash}`,
+  };
   const returnRow = useRef<HTMLAnchorElement>(null);
   const allCategories = useRef<HTMLButtonElement>(null);
 
@@ -132,16 +137,16 @@ export function WorksPage() {
     allCategories.current?.focus();
   }
 
-  // 筛选名称按界面语言选择，缺译回退中文，实体加载失败回退 ID。
+  // 筛选名称按界面语言选择；英文缺译时用 ID 拼音，实体加载失败回退 ID。
   const personName = values.person
-    ? locale === "zh"
-      ? (personQuery.data?.title_zh ?? values.person)
-      : (personQuery.data?.title_en ?? personQuery.data?.title_zh ?? values.person)
+    ? personQuery.data
+      ? entityName(personQuery.data, locale)
+      : values.person
     : null;
   const placeName = values.place
-    ? locale === "zh"
-      ? (placeQuery.data?.name_zh ?? values.place)
-      : (placeQuery.data?.name_en ?? placeQuery.data?.name_zh ?? values.place)
+    ? placeQuery.data
+      ? entityName(placeQuery.data, locale)
+      : values.place
     : null;
   const personLabel = personName ? t.filterChip(t.personTitle, personName) : null;
   const placeLabel = placeName ? t.filterChip(t.placesTitle, placeName) : null;

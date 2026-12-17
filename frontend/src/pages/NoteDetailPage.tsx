@@ -22,6 +22,7 @@ import { NotFoundPage } from "./NotFoundPage";
 import { BackLink, ErrorNotice, ArticleSkeleton, Tag } from "../components/ui";
 import { MarkdownNote } from "../components/MarkdownNote";
 import { formatPublishedDate } from "../lib/dates";
+import { entityLang, entityName } from "../lib/localized";
 
 export function NoteDetailPage() {
   const { t, locale } = useLocale();
@@ -38,19 +39,20 @@ export function NoteDetailPage() {
   if (!query.data) return <ArticleSkeleton />;
   const note = query.data;
 
-  const primaryTitle = locale === "en" && note.title_en ? note.title_en : note.title_zh;
-  const secondaryTitle = primaryTitle === note.title_zh ? note.title_en : note.title_zh;
+  // 标题只显示当前语言；英文缺译时用笔记 ID 的拼音 slug 替代。
+  const title = entityName(note, locale);
 
   const zh = note.zh?.trim() ? note.zh : null;
   const en = note.en?.trim() ? note.en : null;
+  // 正文与界面语言分离：英文页缺译时不回退中文，只显示缺译标记。
   const body = (() => {
     if (locale === "zh") {
       if (zh) return { text: zh, lang: "zh-Hans" as const, missing: null };
       if (en) return { text: en, lang: "en" as const, missing: t.noteMissingZh };
-    } else {
-      if (en) return { text: en, lang: "en" as const, missing: null };
-      if (zh) return { text: zh, lang: "zh-Hans" as const, missing: t.noteMissingEn };
+      return null;
     }
+    if (en) return { text: en, lang: "en" as const, missing: null };
+    if (zh) return { text: null, lang: "en" as const, missing: t.noteMissingEn };
     return null;
   })();
 
@@ -58,19 +60,11 @@ export function NoteDetailPage() {
     <article className="page">
       <header className="mb-5">
         <h1
-          lang={primaryTitle === note.title_zh ? "zh-Hans" : "en"}
+          lang={entityLang(locale)}
           className="font-zh font-semibold text-display leading-[1.28] tracking-[0.015em] m-0"
         >
-          {primaryTitle}
+          {title}
         </h1>
-        {secondaryTitle && secondaryTitle !== primaryTitle && (
-          <p
-            lang={secondaryTitle === note.title_zh ? "zh-Hans" : "en"}
-            className="mt-1 text-ink-3 text-label leading-[1.45]"
-          >
-            {secondaryTitle}
-          </p>
-        )}
         <p className="mt-2 mb-0 font-kai text-caption text-ink-4">
           <time dateTime={note.published_at}>{formatPublishedDate(note.published_at, locale)}</time>
         </p>
@@ -83,7 +77,7 @@ export function NoteDetailPage() {
               <Tag variant="warn">{body.missing}</Tag>
             </p>
           )}
-          <MarkdownNote markdown={body.text} lang={body.lang} />
+          {body.text && <MarkdownNote markdown={body.text} lang={body.lang} />}
         </>
       ) : (
         <p className="font-kai text-body text-ink-3">{t.noteNoBody}</p>

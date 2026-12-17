@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { AtlasMap } from "../features/map/AtlasMap";
 import { VisitObjects } from "../features/map/VisitObjects";
 import { PlacePreview } from "../features/map/PlacePreview";
@@ -285,12 +285,12 @@ export function MapPage({
               <h2 id="places-heading" className="m-0 font-zh text-title font-semibold text-ink">
                 {t.visitObjectsTitle}
               </h2>
-              <Link
+              <LocalLink
                 to="/works"
                 className="inline-flex min-h-[44px] items-center gap-1 font-kai text-note text-accent-strong hover:underline"
               >
                 {t.findWorks} <span aria-hidden="true">→</span>
-              </Link>
+              </LocalLink>
             </div>
             <button
               type="button"

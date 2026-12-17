@@ -20,7 +20,9 @@ import {
   type ReactNode,
 } from "react";
 
-import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
+import { localePath } from "../lib/paths";
 import type { Dynasty, WorkSummary } from "../api/client";
 import { useChronologyWorks, useDynasties } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -175,7 +177,7 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
       }}
     >
       {groups.map(({ dynasty: entry }) => (
-        <Link
+        <LocalLink
           key={entry.id}
           draggable={false}
           to={{ search, hash: `#chronology-${entry.id}` }}
@@ -183,7 +185,7 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
           className="font-zh text-body"
         >
           {locale === "zh" ? entry.zh : entry.en}
-        </Link>
+        </LocalLink>
       ))}
     </nav>
   );
@@ -384,7 +386,7 @@ export function CataloguePage() {
   // 从详情返回时可回到同一处并重新聚焦同一作品。
   function rememberWork(workId: string, tree: TreePosition) {
     const hash = `#work-${encodeURIComponent(workId)}`;
-    navigate(`/chronology${location.search}${hash}`, {
+    navigate(`${localePath("/chronology", locale)}${location.search}${hash}`, {
       replace: true,
       state: { view, tree },
     });
@@ -600,9 +602,9 @@ export function CataloguePage() {
 
               {worksQuery.isFetchingNextPage && <Loading />}
               <p className="mt-6 text-center font-kai text-caption text-ink-4">
-                <Link to="/works" className="text-accent no-underline hover:underline">
+                <LocalLink to="/works" className="text-accent no-underline hover:underline">
                   {t.navWorks}
-                </Link>
+                </LocalLink>
               </p>
             </>
           )}

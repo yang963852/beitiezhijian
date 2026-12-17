@@ -245,16 +245,16 @@ describe("WorkDetailPage", () => {
     );
   });
 
-  it("falls back to the Chinese guide in English with an explicit missing-translation tag", async () => {
+  it("marks missing English prose instead of mixing in Chinese", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage("/works/w1", "en");
 
-    expect(await screen.findByText("此碑立于东汉中平二年。")).toBeInTheDocument();
-    // 背景与导读都只有中文：两节各自显示缺译标签。
-    expect(screen.getAllByText("English translation unavailable")).toHaveLength(2);
+    // 背景与导读都只有中文：英文页各自显示缺译标签，但不展示中文原文。
+    expect(await screen.findAllByText("English translation unavailable")).toHaveLength(2);
+    expect(screen.queryByText("此碑立于东汉中平二年。")).not.toBeInTheDocument();
   });
 
-  it("marks bilingual attribution names with the correct language", async () => {
+  it("shows only the English attribution name on the English page", async () => {
     const bilingual = {
       ...work,
       attributions: [{ ...work.attributions[0], name_en: "Wang Xizhi" }],
@@ -264,7 +264,7 @@ describe("WorkDetailPage", () => {
 
     const link = await screen.findByRole("link", { name: "Wang Xizhi" });
     expect(link).toHaveAttribute("lang", "en");
-    expect(screen.getByText(/王羲之/)).toHaveAttribute("lang", "zh-Hans");
+    expect(screen.queryByText(/王羲之/)).not.toBeInTheDocument();
   });
 
   it("renders attribution role, certainty and a person link", async () => {

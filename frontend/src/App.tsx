@@ -31,7 +31,12 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
 
   render(): ReactNode {
     if (!this.state.failed) return this.props.children;
-    return <RouteErrorView />;
+    // 兜底边界位于路由之外，没有 URL 语言上下文，按本地偏好渲染提示。
+    return (
+      <LocaleProvider>
+        <RouteErrorView />
+      </LocaleProvider>
+    );
   }
 }
 
@@ -66,15 +71,13 @@ const router = createBrowserRouter(routes);
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <LocaleProvider>
-        <ThemeProvider>
-          <RouteErrorBoundary>
-            <Suspense fallback={<RouteFallback />}>
-              <RouterProvider router={router} />
-            </Suspense>
-          </RouteErrorBoundary>
-        </ThemeProvider>
-      </LocaleProvider>
+      <ThemeProvider>
+        <RouteErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
+            <RouterProvider router={router} />
+          </Suspense>
+        </RouteErrorBoundary>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

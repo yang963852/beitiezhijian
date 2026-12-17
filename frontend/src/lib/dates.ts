@@ -13,6 +13,8 @@
 
 import type { ChronologyBlock } from "../api/client";
 import type { Locale } from "../i18n/use-locale";
+import { eraLabel } from "./labels";
+import { hasCjk } from "./pinyin";
 
 export const COMPOSITION_KINDS = ["certain", "approximate", "range", "dynasty", "unknown"] as const;
 export type CompositionKind = (typeof COMPOSITION_KINDS)[number];
@@ -163,7 +165,6 @@ function lifeYear(value: number | null | undefined): number | null {
 }
 
 /** 中文纪年原文（如“元丰五年”“约 1012”）；英文界面下优先用结构化年份。 */
-const CJK_TEXT = /[㐀-鿿豈-﫿]/;
 
 /** 单侧生卒估计；无法构造时回退到 raw，再否则返回 null。 */
 function lifeEstimateText(
@@ -174,7 +175,9 @@ function lifeEstimateText(
   const raw = nonEmptyString(estimate.raw);
   // 中文界面 raw 优先；英文界面若 raw 是中文且存在结构化年份，
   // 改用本地化年份，避免出现 “b. 约 1012” 这类混排。
-  if (raw && (locale === "zh" || !CJK_TEXT.test(raw))) return raw;
+  // 中文页保留原始纪年；英文页含中文的 raw 不展示，改用结构化年份或朝代英文名。
+  const rawText = raw && (locale === "zh" || !hasCjk(raw)) ? raw : null;
+  if (rawText && (locale === "zh" || !hasCjk(rawText))) return rawText;
   const year = lifeYear(estimate.year);
   const endYear = lifeYear(estimate.end_year);
 
@@ -195,7 +198,8 @@ function lifeEstimateText(
         : `before ${yearText(endYear, locale)}`;
     }
   }
-  return raw;
+  // 没有结构化年份时，英文页不显示中文 raw。
+  return rawText;
 }
 
 /**
@@ -248,14 +252,24 @@ export function formatCompositionDate(
 
   const meaning = date?.meaning;
   if (meaning === "production" || meaning === "publication" || meaning === "colophon") {
-    return info.raw ? `${text.unknown} · ${text[meaning]} ${info.raw}` : text.unknown;
+    // 英文页不显示中文原始纪年，直接按结构化年代输出。
+    if (locale === "en" && info.raw && hasCjk(info.raw)) {
+      return info.kind === "unknown"
+        ? text[meaning]
+        : formatCompositionDate({ ...date, meaning: undefined }, locale, projection);
+    }
+    return info.raw ? `${text.unknown} · ${text[meaning]} ${info.raw}` : text[meaning];
   }
   if (info.certainty === "disputed") {
     const original = info.raw ?? info.era;
-    return original ? `${original} · ${text.disputed}` : text.disputed;
+    if (original && (locale === "zh" || !hasCjk(original))) {
+      return `${original} · ${text.disputed}`;
+    }
+    return text.disputed;
   }
 
-  if (info.raw) {
+  // 中文页保持 raw 优先；英文页遇到中文 raw 时改用结构化年份，避免中英混排。
+  if (info.raw && (locale === "zh" || !hasCjk(info.raw))) {
     if (info.certainty === "approximate" && !APPROXIMATE_PATTERN.test(info.raw)) {
       return `${text.approximatePrefix}${info.raw}`;
     }
@@ -274,7 +288,7 @@ export function formatCompositionDate(
     case "range":
       return rangeText(info, locale);
     case "dynasty":
-      return text.dynastyOnly(info.era as string);
+      return text.dynastyOnly(eraLabel(info.era, locale));
     default:
       return text.unknown;
   }
@@ -292,7 +306,8 @@ export function formatCompositionDateDetail(
   const info = describeCompositionDate(date, projection);
   if (info.certainty === "disputed" || info.kind === "unknown") {
     const note = nonEmptyString(date?.note);
-    if (note || info.certainty === "disputed") return note;
+    const visibleNote = note && (locale === "zh" || !hasCjk(note)) ? note : null;
+    if (visibleNote || info.certainty === "disputed") return visibleNote;
   }
   if (!info.raw) return null;
   const text = DATE_TEXT[locale];
@@ -304,7 +319,7 @@ export function formatCompositionDateDetail(
     case "range":
       return text.detailRange(rangeText(info, locale));
     case "dynasty":
-      return text.detailDynasty(info.era as string);
+      return text.detailDynasty(eraLabel(info.era, locale));
     default:
       return text.detailUnknown;
   }

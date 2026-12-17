@@ -1,6 +1,6 @@
 /** 404 页面：无效路径或详情页中不存在的实体。 */
 
-import { Link } from "react-router-dom";
+import { LocalLink } from "../components/LocalLink";
 import { useLocale } from "../i18n/use-locale";
 
 /**
@@ -23,9 +23,9 @@ export function NotFoundPage({
       </h1>
       <p className="mt-3 font-kai text-body text-ink-3">{t.notFoundHint}</p>
       <p className="mt-6">
-        <Link to={backTo} className="font-kai text-note text-accent hover:underline">
+        <LocalLink to={backTo} className="font-kai text-note text-accent hover:underline">
           {backLabel ?? t.backHome}
-        </Link>
+        </LocalLink>
       </p>
     </article>
   );
