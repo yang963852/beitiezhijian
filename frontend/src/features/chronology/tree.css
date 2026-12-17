@@ -1,3 +1,17 @@
+.dynasty-tree {
+  padding-bottom: 12px;
+}
+.dynasty-tree .atlas-heading p {
+  text-align: right;
+}
+.tree-stage,
+.tree-closeup {
+  --paper-halo: var(--color-reading-paper);
+  text-shadow:
+    0 0 3px var(--paper-halo),
+    0 0 6px var(--paper-halo),
+    0 0 9px var(--paper-halo);
+}
 .tree-stage {
   position: relative;
   max-width: 1060px;
@@ -6,6 +20,14 @@
   cursor: grab;
   user-select: none;
   overflow: hidden;
+}
+.tree-stage::before {
+  content: "";
+  position: absolute;
+  inset: auto 25% 0;
+  height: 17px;
+  background: radial-gradient(ellipse, var(--atlas-jade), transparent 64%);
+  opacity: 0.23;
 }
 .tree-stage:active,
 .tree-pan:active {
@@ -22,14 +44,44 @@
   transform: translateY(-50%);
   display: grid;
   min-height: 44px;
-  padding: 0 12px;
+  max-width: calc(50% - var(--reach) - 14px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 0 16px;
   align-content: center;
   text-align: left;
   cursor: pointer;
   font-size: 1.17rem;
   line-height: 1.15;
   white-space: nowrap;
+  border-radius: var(--radius-sm);
+  text-shadow: inherit;
   transition: opacity 0.16s;
+}
+.tree-stage button::after {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  left: 0;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--color-reading-paper);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--atlas-gold);
+}
+.tree-stage button[data-side="left"]::after {
+  left: 100%;
+}
+.tree-stage button:is(:hover, :focus-visible)::after {
+  box-shadow:
+    0 0 0 1px var(--color-accent),
+    0 0 0 6px var(--color-line-accent);
+}
+.tree-stage button > span {
+  font-weight: 600;
+  letter-spacing: 0.05em;
 }
 .tree-stage button[data-side="left"] {
   transform: translate(-100%, -50%);
@@ -39,13 +91,16 @@
   content: "";
   position: absolute;
   right: 100%;
-  width: var(--reach);
+  width: max(var(--reach), var(--leader));
   height: 100%;
   top: 0;
+  background: linear-gradient(var(--atlas-jade), var(--atlas-jade)) right center / var(--leader) 1px
+    no-repeat;
 }
 .tree-stage button[data-side="left"]::before {
   left: 100%;
   right: auto;
+  background-position: left center;
 }
 .tree-stage button > span,
 .tree-stage button small,
@@ -59,11 +114,28 @@
 .tree-stage button small {
   max-width: 146px;
 }
+.tree-stage button:lang(en) > span {
+  font-size: 0.94rem;
+  letter-spacing: 0;
+  white-space: normal;
+  line-height: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tree-stage button:lang(en) {
+  gap: 1px;
+}
+.tree-stage button:lang(en) small {
+  font-size: 0.8rem;
+  line-height: 1;
+}
 .tree-stage button small,
 .tree-closeup small {
   font-size: 0.88rem;
   color: var(--color-ink-3);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .tree-stage button:hover,
 .tree-stage button:focus-visible,
@@ -87,6 +159,12 @@
 .tree-closeup {
   scroll-margin-top: calc(var(--header-h) + 1rem);
 }
+.tree-closeup.atlas-sheet::before {
+  opacity: 0.24;
+}
+.tree-closeup button {
+  color: var(--color-accent-strong);
+}
 .tree-closeup header,
 .tree-closeup footer {
   display: flex;
@@ -97,7 +175,13 @@
 }
 .tree-closeup header {
   border-bottom: 1px solid var(--color-line);
-  padding: 0.5rem 0;
+  padding: 0.5rem var(--atlas-inset);
+}
+.tree-closeup footer {
+  border-top: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-reading-paper) 86%, transparent);
+  margin: 0;
+  padding-inline: var(--atlas-inset);
 }
 .tree-closeup h2 {
   margin: 0;
@@ -129,6 +213,9 @@
   margin: auto;
   color: var(--color-ink);
 }
+.tree-pan:focus-visible {
+  outline-offset: -3px;
+}
 .branch-paper svg {
   display: block;
   font-size: 14px;
@@ -151,6 +238,9 @@
   overflow-wrap: anywhere;
   line-height: 1.28;
 }
+.twig-link span {
+  font-weight: 600;
+}
 .twig-link small {
   margin-top: 4px;
 }
@@ -167,21 +257,33 @@
     display: none;
   }
   .tree-stage button {
-    padding: 0 5px;
+    padding: 0 10px;
     font-size: 1rem;
   }
   .tree-stage button > span,
   .tree-stage button small {
-    max-width: min(112px, 34vw);
+    max-width: min(112px, 31vw);
   }
   .tree-stage button small {
     font-size: 0.78rem;
+  }
+  .tree-stage button:lang(en) > span {
+    font-size: 0.8rem;
+  }
+  .tree-stage button:lang(en) small {
+    font-size: 0.7rem;
   }
   .tree-closeup h2 {
     font-size: 1.13rem;
   }
   .tree-closeup header {
     font-size: 0.86rem;
+  }
+  .dynasty-tree .atlas-heading {
+    flex-wrap: wrap;
+  }
+  .dynasty-tree .atlas-heading p {
+    text-align: left;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

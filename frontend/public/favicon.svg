@@ -1,5 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="碑帖之间">
-  <rect width="64" height="64" rx="3" fill="#8f2f22"/>
-  <rect x="5" y="5" width="54" height="54" rx="1" fill="none" stroke="#faf3e3" stroke-opacity="0.28"/>
-  <text x="32" y="46" text-anchor="middle" font-family="Songti SC, STSong, SimSun, serif" font-size="40" fill="#faf3e3">碑</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="碑帖之间">
+  <title>碑帖之間 · 细朱文</title>
+  <style>
+    svg { color: #b43824 }
+    .impression { fill: currentColor; stroke: currentColor; stroke-width: .1; stroke-linejoin: round }
+    /* 小印补偿亚像素损失。大图才显出印泥细纹，边栏的断口保留在所有尺寸。 */
+    @media (max-width: 80px) { .impression { stroke-width: 1.65 } }
+    @media (max-width: 34px) { .impression { stroke-width: 3.2 } }
+    @media (min-width: 96px) { .impression { filter: url(#grain) } }
+    @media (prefers-color-scheme: dark) { svg { color: #ff967a } }
+  </style>
+  <defs>
+    <filter id="grain" x="-3%" y="-3%" width="106%" height="106%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="3" seed="17" result="paper"/>
+      <feDisplacementMap in="SourceGraphic" in2="paper" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="print"/>
+      <feColorMatrix in="paper" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 14 0 -3.54" result="ink"/>
+      <feComposite in="print" in2="ink" operator="in"/>
+    </filter>
+    <mask id="wear" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <path fill="white" d="M0 0H240V240H0Z"/>
+      <path fill="black" d="M0 53l7-3-2 4 7 1-13 4ZM0 160l6 2-2 4 2 3-9 2ZM32 0l4 7 3-1 3 4 2-10ZM138 0l2 6 3-1 2 4 4-9ZM231 27l9-4v6l-3-1-1 4ZM230 152l10 2v6l-4-4ZM37 240l3-8 3 2 2-4 2 10ZM176 240l2-7 2 2 5-4 2 9ZM49 46l10-3-3 3-4-1ZM84 86l6-1-2 3-5-1ZM116 63l10-2-5 3ZM172 39l-6 3 8-1ZM193 65l2 5 1-6ZM18 172l8-4-3 4ZM71 189l6-1-5 3ZM95 137l7-3-2 3ZM138 155l7-4-2 4ZM182 195l6-3-4 4ZM205 159l-2 7 3-4Z"/>
+    </mask>
+  </defs>
+  <g class="impression" mask="url(#wear)" fill-rule="evenodd">
+    <!-- 边栏保留刀口和局部失印，不加界格。 -->
+    <path d="M3 19 4 6 9 4 27 4 30 6 52 4 82 5 86 4 100 6 90 9 74 8 47 10 38 8 17 10 10 9 7 22 8 44 6 50 4 43ZM105 8l6-4 15 1 2-2 10 1 9 1 23-1 16 1 9-2 19 2 14-1 6 3 1 9-4-2-4-5-22 1-15-2-17 2-16-2-38 1Z"/>
+    <path d="M232 19l5 2-1 26 1 22-3 16-2-7-1-22 1-13-1-12ZM231 94l3-6 2 11-1 28 2 13-2 26 1 19-4 5-1-18 1-11-2-15 2-23ZM232 201l4-4 1 17-2 5 1 14-4 6-17 1-6-2-34 2-9-4 21-2 23 1 8-2 12 1 1-9Z"/>
+    <path d="M5 56l4 10-1 32 1 5-2 22-4 3 1-16-1-8ZM4 133l4-5 1 17-2 8 2 9-1 19-2 3 2 8-4 4-1-15ZM4 204l4-4 2 26 3 5 15-1 15 2 9-2 21 1 2 4-20 1-28-1-16 1-6-4ZM86 234l4-4 21 2 11-2 26 2 7-2 12 3-8 2-33 1-12-1-15 1Z"/>
+    <!-- 碑：石旁舒展，卑部上密下疏。 -->
+    <path d="M113 27l13-4 21-3 14 1-6 4-20 1-4 18-6 27-8 24-9 19 4-20 8-27 6-24 3-16Z"/>
+    <path d="M138 44l17-3-1 36-21 4 2-33Zm2 4-2 27 12-2 1-27Z"/>
+    <path d="M164 29l14-5 12-3 5-7 4 1-3 6 13 1 11 3-1 32-11 2-16 1-7 9-15 13-6 12-9 21 3-16 7-18 9-9 12-12-23 1Zm5 3-1 10 20-2 2-14Zm26-6-2 13 22 1 .5-11ZM168 46l-.5 10.5 19.5-1 1-12Zm25-2-1 11 22-2 .5-9Z"/>
+    <path d="M193 64l5-3-1 15 15-2 12 1-7 3-20 2 1 29-2 9-3-5-1-32-20 2 5-5 15-1Z"/>
+    <!-- 帖 -->
+    <path d="M144 122l4-6 0 18 16-1 2 7-1 40 2 18-3 7-3-19-.5-48-12.5.5-1 67-3 17-1-11 1-72-13 2-1 36-4 21-6 11 5-28 1-43 7-3 11-1Z"/>
+    <path d="M193 127l4-4 0 19 19-5 4 3-10 4-13 3-1 24 23-2-2 14-1 29-5 3-35 2 1-43 6-2 8-1Zm-12 52-1 34 31-2 3-36Z"/>
+    <!-- 之：三笔相拱，长横承底。 -->
+    <path d="M57 16l4 5-.5 20-3 24 23-9 5-8 3-23 4-4-2 27-3 6-12 7-19 9-6 16-11 12-6 3 12-16 6-15-14-3-13-9-2-26 4-7 2 30 11 8 13 3 4-23Z"/>
+    <path d="M15 108l16-4 29-3 27-2 16 2-9 2-32 2-32 4Z"/>
+    <!-- 間 -->
+    <path d="M20 125l5 1 28-6-1 34-22 4-3 35-5 17-8 12 6-23 4-31-1-31Zm8 5 1 10 19-4 1-11Zm1 14v10l19-4v-10Z"/>
+    <path d="M70 121l32-3-2 17 1 52 4 31-4 6-4-25-1-45-27 1Zm5 4-1 10 22-1 1-11Zm-1 14-1 11 23-1v-11Z"/>
+    <path d="M43 169l34-5 3 3-1 39-38 4 1-30Zm4 4-1 14 29-4 .5-14Zm-1 18-1 14 29-3 1-15Z"/>
+  </g>
 </svg>

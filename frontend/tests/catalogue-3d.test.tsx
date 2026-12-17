@@ -56,9 +56,9 @@ function jsonResponse(body: unknown) {
   });
 }
 
-function mockApi(items: unknown[] = [work]) {
+function mockApi(items: unknown[] = [work], periods = dynasties) {
   return vi.fn((url: string) => {
-    if (url.includes("/api/dynasties")) return Promise.resolve(jsonResponse(dynasties));
+    if (url.includes("/api/dynasties")) return Promise.resolve(jsonResponse(periods));
     if (url.includes("/api/works")) {
       return Promise.resolve(jsonResponse({ items, total: items.length, page: 1, limit: 100 }));
     }
@@ -84,8 +84,8 @@ function BackButton() {
   );
 }
 
-function renderPage(initialEntries: string[]) {
-  localStorage.setItem("beitie.locale", "zh");
+function renderPage(initialEntries: string[], locale = "zh") {
+  localStorage.setItem("beitie.locale", locale);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -123,6 +123,23 @@ async function openTree() {
   return screen.findByRole("button", { name: /^唐/ });
 }
 describe("朝代树", () => {
+  it("英文题签缩短公元前区间，跨纪元和读屏标签保留年代标识", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockApi(
+        [],
+        [
+          { ...dynasties[0], id: "qin", en: "Qin", start_year: -221, end_year: -206 },
+          { ...dynasties[1], id: "han", en: "Western Han", start_year: -206, end_year: 9 },
+        ]
+      )
+    );
+    renderPage(["/chronology"], "en");
+    await userEvent.click(await screen.findByRole("button", { name: "Dynasty tree" }));
+    const qin = await screen.findByRole("button", { name: /^Qin 221 BCE–206 BCE/ });
+    expect(qin).toHaveTextContent("221–206 BCE");
+    expect(screen.getByRole("button", { name: /^Western Han/ })).toHaveTextContent("206 BCE–9");
+  });
   it("总览只展示朝代，点选后展示作品，后退保留枝干位置与筛选", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage(["/chronology?q=铭"]);

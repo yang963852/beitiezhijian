@@ -23,6 +23,15 @@
 
 `/catalogue`、`/library` 和旧单数详情路径使用 [replace 跳转](../frontend/src/components/LegacyRedirect.tsx)，保留查询串、锚点和路由状态。从书家或作品检索进入详情的返回入口依赖[路由状态](../frontend/src/lib/origin.ts)，分享网址时不会虚构来路。从作品或实物点「返回检索结果」会恢复列表的筛选和页码，原作品仍在该页时将焦点移回该行。
 
+## 题签、印记与图谱
+
+[报头](../frontend/src/components/layout/Shell.tsx)和浏览器标签共用[「碑帖之間」印稿](../frontend/public/favicon.svg)。右列「碑帖」、左列「之間」，取[国博藏秦始皇、秦二世双诏版](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247416.shtml)的刻线意趣，以细朱文重新设计。印稿是现代标志。路径保留边栏缺口，小尺寸略加粗，放大时才叠印泥纹理。相邻站名已提供读屏名称，图像留空 `alt`。
+
+编年和书家的交互图共用[纸面与题头](../frontend/src/styles/index.css)的 `.atlas-sheet` 和 `.atlas-heading`。宋体标题配楷体题注，青墨连线，朱色提示选中，淡金刻度只作衬底。[江岸](../frontend/src/assets/ink-river.webp)和[墨星](../frontend/src/assets/ink-star.webp)是为界面生成的装饰图，均随站点分发。调整图谱时要分清两类标记。
+
+- [朝代树](../frontend/src/features/chronology/scene.ts)的花叶仅示意疏密，件数以题签为准，逐件纪年见[枝干近景](../frontend/src/features/chronology/BranchReader.tsx)。
+- [星图](../frontend/src/features/stars/StarAtlas.tsx)用数字标示每朝的书家人数。只有关系数据生成的连线表示人物关联，星点间距和亮度没有史料含义。
+
 ## 改完如何核对
 
 - 路由或筛选改动要测试直接打开、刷新、后退、非法参数和缺失记录。参考[深链接](../frontend/tests/deep-links.test.tsx)与[参数测试](../frontend/tests/url-params.test.ts)。

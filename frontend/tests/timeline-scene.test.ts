@@ -1,12 +1,14 @@
 import { expect, it, vi } from "vitest";
-import { Mesh } from "three";
+import { Color, Mesh } from "three";
 import { createTree } from "../src/features/chronology/scene";
+import { FALLBACK_TIMELINE_THEME as theme } from "../src/features/chronology/theme";
+import type { WorkSummary } from "../src/api/client";
 it("merges all branches into one mesh while preserving tip coordinates and disposal", () => {
   const items = Array.from({ length: 21 }, (_, i) => ({
     dynasty: { id: String(i), zh: "", en: "", start_year: i + 1, end_year: null, sort_order: i },
     works: [],
   }));
-  const model = createTree(items, 375, "#193735");
+  const model = createTree(items, 375, theme);
   expect(model.tips).toHaveLength(items.length);
   const ys = model.tips.map(({ group, tip }) => group.localToWorld(tip.clone()).y);
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
@@ -28,4 +30,25 @@ it("merges all branches into one mesh while preserving tip coordinates and dispo
   const release = vi.spyOn(geometry, "dispose");
   model.dispose();
   expect(release).toHaveBeenCalledOnce();
+});
+
+it("keeps the brush colours in the merged mesh and spreads sparse branches across the sheet", () => {
+  const branches = [1, 2].map((i) => ({
+    dynasty: { id: String(i), zh: "", en: "", start_year: i, end_year: null, sort_order: i },
+    works: [{} as WorkSummary],
+  }));
+  const model = createTree(branches, 320, theme);
+  const [first, last] = model.tips.map(({ group, tip }) => group.localToWorld(tip.clone()).y);
+  expect(last - first).toBeGreaterThan(model.height / 2);
+  const mesh = model.tree.children.filter((obj) => obj instanceof Mesh);
+  expect(mesh).toHaveLength(1);
+  const colors = mesh[0].geometry.getAttribute("color");
+  const tints = new Set(
+    Array.from({ length: colors.count }, (_, i) =>
+      new Color().fromBufferAttribute(colors, i).getHexString()
+    )
+  );
+  expect(tints).toContain(theme.accent.slice(1));
+  expect(tints).toContain(theme.ink3.slice(1));
+  model.dispose();
 });

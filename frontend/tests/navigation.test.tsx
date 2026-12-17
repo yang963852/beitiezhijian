@@ -100,7 +100,12 @@ describe("keyboard operation", () => {
 
     // DOM order: brand, four nav links, 中文, EN, GitHub, theme.
     await userEvent.tab();
-    expect(document.activeElement).toHaveTextContent("碑帖之间");
+    const home = screen.getByRole("link", { name: "碑帖之间" });
+    expect(home).toHaveFocus();
+    expect(home).toHaveAttribute("href", "/");
+    const seal = home.querySelector("img");
+    expect(seal).toHaveAttribute("src", "/favicon.svg");
+    expect(seal).toHaveAttribute("alt", "");
     for (const label of ["访碑", "编年", "书家", "笔记"]) {
       await userEvent.tab();
       expect(document.activeElement).toHaveTextContent(label);
