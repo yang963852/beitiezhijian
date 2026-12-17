@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../src/i18n";
 import { ThemeProvider } from "../src/theme";
 import { routes } from "../src/router";
+import mpsFilingIcon from "../src/assets/mps-filing.png";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -92,14 +93,26 @@ describe("active column", () => {
   });
 });
 
-it.each(["/", "/en"])("links the website ICP number to MIIT in the %s footer", async (path) => {
+it.each(["/", "/en"])("links both website filings in the %s footer", async (path) => {
   vi.stubGlobal("fetch", emptyApi());
   renderAt(path);
 
   const footer = await screen.findByRole("contentinfo");
-  const filing = within(footer).getByRole("link", { name: "京ICP备2026089753号-1" });
-  expect(filing).toHaveAttribute("href", "https://beian.miit.gov.cn/");
-  expect(filing).toHaveAttribute("lang", "zh-Hans");
+  const icp = within(footer).getByRole("link", { name: "京ICP备2026089753号-1" });
+  expect(icp).toHaveAttribute("href", "https://beian.miit.gov.cn/");
+  expect(icp).toHaveAttribute("lang", "zh-Hans");
+
+  const mps = within(footer).getByRole("link", { name: "京公网安备11010802051799号" });
+  expect(mps).toHaveAttribute(
+    "href",
+    "https://beian.mps.gov.cn/#/query/webSearch?code=11010802051799"
+  );
+  expect(mps).toHaveAttribute("lang", "zh-Hans");
+  const icon = within(mps).getByAltText("");
+  expect(icon).toHaveAttribute("src", mpsFilingIcon);
+  icp.focus();
+  await userEvent.tab();
+  expect(mps).toHaveFocus();
 });
 
 describe("keyboard operation", () => {
