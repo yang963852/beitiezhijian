@@ -4,7 +4,7 @@
  */
 
 import { Suspense } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -90,6 +90,16 @@ describe("active column", () => {
       expect(document.title).toBe(expected ? `碑帖之间 · ${expected}` : "碑帖之间");
     });
   });
+});
+
+it.each(["/", "/en"])("links the website ICP number to MIIT in the %s footer", async (path) => {
+  vi.stubGlobal("fetch", emptyApi());
+  renderAt(path);
+
+  const footer = await screen.findByRole("contentinfo");
+  const filing = within(footer).getByRole("link", { name: "京ICP备2026089753号-1" });
+  expect(filing).toHaveAttribute("href", "https://beian.miit.gov.cn/");
+  expect(filing).toHaveAttribute("lang", "zh-Hans");
 });
 
 describe("keyboard operation", () => {

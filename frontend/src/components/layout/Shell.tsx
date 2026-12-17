@@ -8,7 +8,7 @@
  *
  * 报头、主区与页脚共用 --frame-gutter 与 --frame-max，左右竖线保持对齐。
  *
- * 页脚显示品牌与当前栏目（由 activeNavItem 判定，详情页归属来源栏目），文字水平居中。
+ * 页脚居中显示品牌、当前栏目与网站备案号。中英文页面均保留备案号原文。
  *
  * 报头高度实测后写入 --header-h，供 sticky 定位与地图高度引用，
  * 不再在页面里写死魔法数字。
@@ -151,9 +151,16 @@ export function Shell() {
         </div>
       </main>
 
-      {/* ── 页脚：品牌 + 当前栏目，水平居中 ──────────────────── */}
+      {/* ── 页脚 ─────────────────────────────────────────────── */}
       <footer className="frame py-4 border-t border-line text-center text-ink-4 font-kai text-caption leading-[1.7] tracking-[0.04em]">
         <p className="m-0">{sectionTitle}</p>
+        <a
+          lang="zh-Hans"
+          href="https://beian.miit.gov.cn/"
+          className="inline-block py-1 text-ink-3 underline underline-offset-2 hover:text-accent"
+        >
+          京ICP备2026089753号-1
+        </a>
       </footer>
     </div>
   );
