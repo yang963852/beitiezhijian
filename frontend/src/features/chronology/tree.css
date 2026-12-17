@@ -91,7 +91,7 @@
   content: "";
   position: absolute;
   right: 100%;
-  width: var(--reach);
+  width: max(var(--reach), var(--leader));
   height: 100%;
   top: 0;
   background: linear-gradient(var(--atlas-jade), var(--atlas-jade)) right center / var(--leader) 1px
@@ -115,13 +115,20 @@
   max-width: 146px;
 }
 .tree-stage button:lang(en) > span {
-  font-size: 0.91em;
+  font-size: 0.94rem;
   letter-spacing: 0;
   white-space: normal;
   line-height: 1;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+.tree-stage button:lang(en) {
+  gap: 1px;
+}
+.tree-stage button:lang(en) small {
+  font-size: 0.8rem;
+  line-height: 1;
 }
 .tree-stage button small,
 .tree-closeup small {

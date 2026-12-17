@@ -155,6 +155,13 @@ export default function Timeline3D({
             formatAxisYear(d.start_year, locale) +
             "–" +
             (d.end_year == null ? t.chronologyPresent : formatAxisYear(d.end_year, locale));
+          // 同属公元前的英文区间只在末尾标 BCE，跨纪元区间保留起年的标记。
+          const caption =
+            locale === "zh"
+              ? years.replaceAll("公元前 ", "前")
+              : d.end_year != null && d.end_year < 0
+                ? years.replace(" BCE–", "–")
+                : years;
           return (
             <button
               type="button"
@@ -167,7 +174,7 @@ export default function Timeline3D({
             >
               <span className="font-zh">{name}</span>
               <small className="font-kai">
-                {locale === "zh" ? years.replaceAll("公元前 ", "前") : years}
+                {caption}
                 <span className="tree-count"> · {t.chronologyGroupCount(items.length)}</span>
               </small>
             </button>
