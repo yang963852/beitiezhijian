@@ -12,13 +12,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { LocaleProvider } from "./i18n";
+import { localeFromPath } from "./lib/paths";
 import { ThemeProvider } from "./theme";
 import { routes } from "./router";
 import { RouteErrorView } from "./components/RouteErrorView";
 import { Loading } from "./components/ui";
 
+/**
+ * 路由外层（Suspense 兜底与错误边界）拿不到 Router 的 location，
+ * 直接按地址栏路径判断语言；否则会退回本地偏好，导致中文页显示英文提示。
+ */
+function currentPathLocale() {
+  if (typeof window === "undefined") return "zh" as const;
+  return localeFromPath(window.location.pathname);
+}
+
 /** 路由 chunk 加载失败时的兜底边界：捕获后渲染 RouteErrorView，而非白屏。 */
-class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError(): { failed: boolean } {
@@ -31,9 +41,9 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
 
   render(): ReactNode {
     if (!this.state.failed) return this.props.children;
-    // 兜底边界位于路由之外，没有 URL 语言上下文，按本地偏好渲染提示。
+    // 兜底边界位于路由之外，没有 URL 语言上下文，按地址路径判断当前语言。
     return (
-      <LocaleProvider>
+      <LocaleProvider locale={currentPathLocale()}>
         <RouteErrorView />
       </LocaleProvider>
     );
@@ -41,11 +51,15 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
 }
 
 /** 各路由 chunk 的加载占位：居中的加载提示。 */
-function RouteFallback() {
+export function RouteFallback() {
+  // Loading 读取 i18n 文案；Suspense 兜底位于 RouterProvider 之外，
+  // 必须自带 LocaleProvider，否则 useLocale 会抛错并触发外层错误边界。
   return (
-    <div className="py-12 text-center">
-      <Loading />
-    </div>
+    <LocaleProvider locale={currentPathLocale()}>
+      <div className="py-12 text-center">
+        <Loading />
+      </div>
+    </LocaleProvider>
   );
 }
 
