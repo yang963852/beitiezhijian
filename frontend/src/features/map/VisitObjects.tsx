@@ -1,3 +1,9 @@
+/**
+ * 访碑页的实物清单：列出当前地点的馆藏实物，并为带馆藏地的实物提供
+ * “在地图中查看地点”入口。选中态由父级 MapPage 维护（selectedPlace），
+ * 本组件只渲染列表并回传地点 ID，不保存状态。
+ */
+
 import { Link } from "react-router-dom";
 import type { ObjectSummary } from "../../api/client";
 import { useLocale } from "../../i18n/use-locale";
@@ -33,6 +39,7 @@ export function VisitObjects({
               </span>
             </Link>
             {place && (
+              // 只切换地图选中的馆藏地点，不离开当前列表；aria-current 标记选中态。
               <button
                 type="button"
                 aria-label={t.visitShowPlaceFor(title)}

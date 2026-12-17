@@ -95,17 +95,20 @@ class DataError(Exception):
 
 
 def _need(condition: bool, message: str) -> None:
+    """校验导入前置条件；不满足时用 DataError 说明具体字段与期望。"""
     if not condition:
         raise DataError(message)
 
 
 def _read_json(path: Path) -> Any:
+    """读取 UTF-8 JSON 文件；文件缺失按数据错误处理，不抛裸 OSError。"""
     _need(path.is_file(), f"缺少数据文件：{path}")
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
 
 
 def _iso_date(value: Any, where: str) -> date:
+    """解析 accessedAt 字段的 ISO 日期字符串。"""
     _need(isinstance(value, str), f"{where}: accessedAt 必须是 ISO 日期字符串")
     try:
         return date.fromisoformat(value)
@@ -114,6 +117,7 @@ def _iso_date(value: Any, where: str) -> date:
 
 
 def _check_date_block(block: Any, where: str) -> dict[str, Any]:
+    """校验旧语料日期块的结构、枚举与年份类型，原样返回供后续映射。"""
     _need(isinstance(block, dict), f"{where}: 日期块必须是对象")
     _need(block.get("kind") in DATE_KINDS, f"{where}: 未知日期类型 {block.get('kind')!r}")
     _need(block.get("certainty") in CERTAINTIES, f"{where}: 未知日期确定度 {block.get('certainty')!r}")
@@ -127,6 +131,7 @@ def _check_date_block(block: Any, where: str) -> dict[str, Any]:
 
 
 def _check_list_of_ids(values: Any, where: str) -> list[str]:
+    """校验字符串 ID 数组并返回副本，避免后续修改旧语料对象。"""
     _need(isinstance(values, list), f"{where}: 必须是 ID 数组")
     _need(all(isinstance(value, str) for value in values), f"{where}: 数组元素必须是字符串")
     return list(values)
@@ -606,6 +611,7 @@ def _check_claim(
 
 
 def print_summary(dataset: dict[str, Any]) -> None:
+    """打印各类记录数量，并提示未被任何 source_refs 引用的文献。"""
     stats = dataset["stats"]
     print("语料校验通过：")
     for key in (
@@ -678,6 +684,7 @@ def apply_dataset(dataset: dict[str, Any]) -> None:
 
 
 def _database_target() -> str:
+    """返回不含密码的数据库目标描述（user@host:port/db），用于完成提示。"""
     from sqlalchemy.engine import make_url
 
     from app.config import settings
@@ -687,6 +694,7 @@ def _database_target() -> str:
 
 
 def main() -> int:
+    """命令行入口：校验数据并打印摘要，仅在 --apply 时事务性写入空库。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--data-dir", required=True, type=Path,

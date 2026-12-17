@@ -1,3 +1,8 @@
+/**
+ * 地图视野计算契约：无坐标时回退全国范围，单点放大到城市级，
+ * 多点取中心并给出有限缩放，重合点也不能产生 NaN/无限缩放。
+ */
+
 import { describe, expect, it } from "vitest";
 import { computeView } from "../src/features/map/view";
 

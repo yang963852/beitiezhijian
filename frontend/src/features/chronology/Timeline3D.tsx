@@ -1,3 +1,14 @@
+/**
+ * 编年三维朝代树（T19）：WebGL 画布绘制朝代枝干，DOM 按钮作为可访问的枝梢入口。
+ *
+ * 总览时拖动或左右方向键旋转树；点选朝代后播放趋近动画并切换到近景时间轴
+ * （BranchReader），返回时恢复原角度与上次朝代的焦点。近景打开期间主动卸载
+ * Three.js 场景，避免隐藏的 WebGL 上下文继续占帧。
+ *
+ * 降级约定（T56）：挂载失败、WebGL context 丢失或拖动时持续低帧率都只回调
+ * onFailure，由 CataloguePage 决定回退到二维列表，这里不自行兜底。
+ */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dynasty, WorkSummary } from "../../api/client";
 import type { Theme } from "../../theme/use-theme";
@@ -28,7 +39,9 @@ export default function Timeline3D({
   onFailure,
 }: Props) {
   const { locale, t } = useLocale();
+  // 朝代按 sort_order 排列，空朝代也保留按钮，保证图录结构稳定。
   const branches = useMemo(() => branchesFor(dynasties, works), [dynasties, works]);
+  // restore 只用于从作品详情返回时恢复近景；rotation 是当前树的总旋转角。
   const [restore, setRestore] = useState(initialPosition);
   const [rotation, setRotation] = useState(initialPosition?.angle ?? 0);
   const [selected, setSelected] = useState(initialPosition?.dynastyId);
@@ -38,10 +51,12 @@ export default function Timeline3D({
   const gesture = useRef(createGesture(initialPosition?.angle));
   const lastBranch = useRef(initialPosition?.dynastyId);
   const monitor = useRef(new FrameRateMonitor());
+  // 标记本次指针序列是否真的旋转过，用来吞掉拖动结束后浏览器补发的 click。
   const dragged = useRef(false);
 
   useEffect(() => {
     const node = host.current;
+    // 近景打开时卸载画布；branches/theme 变化时清理旧场景再重建。
     if (!node || branch) return;
     let tree: ReturnType<typeof mountTree>;
     try {
@@ -56,6 +71,7 @@ export default function Timeline3D({
       onFailure("context-lost");
     };
     tree.canvas.addEventListener("webglcontextlost", lost);
+    // 从近景返回时把焦点还给刚才的朝代按钮；直接刷新则无 lastBranch。
     if (lastBranch.current) {
       const index = branches.findIndex((b) => b.dynasty.id === lastBranch.current);
       node.querySelectorAll("button")[index]?.focus();
@@ -71,6 +87,7 @@ export default function Timeline3D({
   function approach(index: number) {
     const node = host.current;
     if (!node || !scene.current || node.classList.contains("approaching")) return;
+    // approaching 类屏蔽动画期间的重复点击与指针事件，动画结束才切换近景。
     node.classList.add("approaching");
     scene.current.approach(index, () => {
       setRotation(gesture.current.angle);
@@ -79,6 +96,7 @@ export default function Timeline3D({
     });
   }
 
+  // 近景复用同一份 branches；返回时清空恢复位置，但保留当前角度。
   if (branch)
     return (
       <BranchReader
@@ -125,6 +143,7 @@ export default function Timeline3D({
           if (result.rotation !== null) {
             dragged.current = true;
             scene.current?.rotate(result.rotation);
+            // 只在真实旋转帧采样；空闲停顿由 FrameRateMonitor 的间隔规则排除。
             monitor.current.record(performance.now());
             if (monitor.current.isDegraded) onFailure("low-fps");
           }
@@ -141,6 +160,7 @@ export default function Timeline3D({
           gesture.current = cancelGesture(gesture.current);
         }}
         onKeyDown={(event) => {
+          // 键盘按固定步长旋转树干，保证不使用指针也能浏览整棵树。
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
           gesture.current = createGesture(
@@ -169,6 +189,7 @@ export default function Timeline3D({
               aria-label={name + " " + years + " · " + t.chronologyGroupCount(items.length)}
               title={name + " " + years}
               onClick={(event) => {
+                // 键盘触发（detail=0）始终进入；鼠标/触摸拖动后的补发 click 不进入。
                 if (!event.detail || !dragged.current) approach(i);
               }}
             >

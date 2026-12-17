@@ -1,3 +1,14 @@
+/**
+ * 编年朝代树的 Three.js 场景（仅通过 WebGL 2 预检后惰性加载）。
+ *
+ * 视觉约定：正交投影让朝代高度不随旋转改变；所有枝干、叶与花苞在重建时
+ * 烘焙成单个带顶点色的网格，每帧只需一次绘制调用。DOM 按钮不进入 WebGL，
+ * 而是跟随枝梢投影更新位置及 --reach / --leader 变量，兼作键盘与读屏入口。
+ *
+ * 生命周期：mountTree 创建渲染器并监听容器尺寸，宽度变化时重建几何；
+ * dispose 释放几何、材质、渲染器并强制丢失上下文，避免占用浏览器配额。
+ */
+
 import {
   AmbientLight,
   BufferAttribute,
@@ -20,6 +31,7 @@ import { normalizeAngle } from "./gesture";
 import type { Branch } from "./timeline-data";
 import type { TimelineTheme } from "./theme";
 
+// 每个朝代占一行、约 44px 高；最小 330px 保证少数朝代时画面不显得局促。
 export const rowHeight = 44;
 export const treeHeight = (n: number) => Math.max(330, n * rowHeight + 88);
 
@@ -31,6 +43,8 @@ function wood(points: Vector3[], base: number, tip: number, steps: number) {
   const { position, normal } = tube.attributes;
   const center = new Vector3(),
     out = new Vector3();
+  // TubeGeometry 的顶点按 (steps+1)*(sides+1) 网格排列，直接改 position
+  // 把标准圆管捏成带沟纹的树干；计算顶点顺序时须与之一致。
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     curve.getPointAt(t, center);
@@ -51,6 +65,7 @@ function wood(points: Vector3[], base: number, tip: number, steps: number) {
   return tube;
 }
 
+/** 主干中轴线：在 X/Z 方向轻微摆动，旋转时呈现纵深而不是一根直柱。 */
 function spine(y: number) {
   return new Vector3(13 * Math.sin(y / 73) - 5 * Math.sin(y / 29), y, 8 * Math.sin(y / 56));
 }
@@ -81,6 +96,7 @@ function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): Buffe
     const index = geometry.getIndex();
     const matrix = mesh.matrixWorld;
     normalMatrix.getNormalMatrix(matrix);
+    // 合并前把顶点变换到统一世界空间，并把各网格的材质色写入顶点色。
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(matrix);
       normal.fromBufferAttribute(normalAttr, i).applyMatrix3(normalMatrix).normalize();
@@ -115,9 +131,14 @@ function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): Buffe
   return geometry;
 }
 
+/**
+ * 构建整棵朝代树几何：主干、根系、每个朝代一根侧枝及示意性叶/花苞。
+ * 返回的 tips 保留各枝梢的局部坐标与转角，供 DOM 按钮投影定位。
+ */
 export function createTree(branches: Branch[], width: number, theme: TimelineTheme) {
   const tree = new Group();
   const height = treeHeight(branches.length);
+  // 四类笔触颜色：墨色枝干、青墨叶、朱砂花苞与浅色花苞。
   const ink = new MeshStandardMaterial({
     color: new Color(theme.ink).lerp(new Color(theme.ink3), 0.36),
   });
@@ -145,6 +166,7 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
     mesh.rotation.z = tilt;
     parent.add(mesh);
   }
+  // 主干半径随画布宽度缩放并封顶，窄屏不压住两侧题签。
   const r = Math.min(16, width * 0.029);
   limb(
     tree,
@@ -153,6 +175,7 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
     0.28,
     100
   );
+  // 九条根系绕主干均匀旋转，给树干底部一个稳定的视觉基座。
   for (let i = 0; i < 9; i++) {
     const root = new Group();
     root.position.copy(spine(60));
@@ -170,6 +193,8 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
       0.5
     );
   }
+  // 每个朝代一根侧枝：y 沿主干均匀分布，朝向左右交替并带轻微扰动，
+  // 使相邻朝代的枝梢不会重叠在同一屏幕位置。
   const tips = branches.map(({ works }, i) => {
     const y =
       branches.length === 1 ? height * 0.51 : 82 + (i * (height - 132)) / (branches.length - 1);
@@ -179,6 +204,7 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
     const angle = (i % 2 ? 0 : Math.PI) + 0.72 * Math.sin(i * 5.1);
     group.rotation.y = angle;
     tree.add(group);
+    // 侧枝长度受可视宽度约束，宽度不足 560px 时进一步收短，避免伸出画布。
     const length =
       Math.max(22, Math.min(325, width * 0.5 - (width < 560 ? 113 : 196))) *
       (0.84 + 0.14 * Math.sin(i * 2.1));
@@ -233,6 +259,7 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
   const geometry = mergeLimbs(limbs);
   for (const mesh of limbs) {
     mesh.removeFromParent();
+    // 共享的叶/苞球面 dab 只释放一次，各枝干独立几何在这里释放。
     if (mesh.geometry !== dab) mesh.geometry.dispose();
   }
   dab.dispose();
@@ -261,6 +288,7 @@ export function mountTree(
 ) {
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
+  // 透明背景配合页面纸色；pixelRatio 封顶 2 以控制高分屏填充率。
   const renderer = new WebGLRenderer({
     alpha: true,
     antialias: true,
@@ -268,6 +296,7 @@ export function mountTree(
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const canvas = renderer.domElement;
+  // 画布对读屏隐藏，真正的交互入口是 host 内的按钮列表。
   canvas.setAttribute("aria-hidden", "true");
   host.prepend(canvas);
   const light = new DirectionalLight(0xfff3db, 1.2);
@@ -280,6 +309,8 @@ export function mountTree(
   const center = new Vector3();
   const target = new Vector3();
   const world = new Vector3();
+  // rotation 是树的当前角度；progress 为趋近动画进度（0 静态，1 完成），
+  // index 指定要正对相机的朝代。过渡期间按钮隐藏，因此不更新按钮投影。
   function draw(rotation: number, progress = 0, index = -1) {
     if (!model) return;
     const { tree, tips, height } = model;
@@ -299,6 +330,7 @@ export function mountTree(
     tips.forEach(({ group, tip }, i) => {
       const pos = group.localToWorld(world.copy(tip));
       const side = pos.x < 0 ? -1 : 1;
+      // 最小 24px 偏移保证题签不压住树干中轴；CSS 用 --reach 限制标签最大宽度。
       const x = side * Math.max(24, Math.abs(pos.x));
       const button = buttons[i];
       button.style.setProperty("--reach", Math.max(0, Math.abs(x) - 12) + "px");
@@ -312,6 +344,7 @@ export function mountTree(
   let lastWidth = 0;
   function resize() {
     const width = host.clientWidth;
+    // 只响应宽度变化：高度由 treeHeight 决定，字体变化或观察器抖动无需重建。
     if (!width || width === lastWidth) return;
     lastWidth = width;
     if (model) {
@@ -340,6 +373,7 @@ export function mountTree(
       draw(angle);
     },
     approach(index: number, done: () => void) {
+      // 减少动态偏好下跳过 620ms 的旋转+推近动画，直接进入近景。
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         done();
         return;
@@ -347,6 +381,7 @@ export function mountTree(
       const start = performance.now();
       function animate(now: number) {
         const t = Math.min(1, Math.max(0, (now - start) / 620));
+        // smoothstep 缓动让起步与收尾都平滑。
         draw(angle, t * t * (3 - 2 * t), index);
         if (t < 1) frame = requestAnimationFrame(animate);
         else done();

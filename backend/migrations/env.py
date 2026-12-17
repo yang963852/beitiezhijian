@@ -41,6 +41,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    """离线模式：不连接数据库，按 DATABASE_URL 的方言生成迁移 SQL。"""
     context.configure(
         url=database_url,
         target_metadata=target_metadata,
@@ -52,6 +53,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    """在线模式：用一次性连接执行迁移；NullPool 避免脚本结束后残留连接。"""
     connectable = engine_from_config(
         {"sqlalchemy.url": database_url},
         prefix="sqlalchemy.",

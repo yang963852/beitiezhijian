@@ -1,3 +1,8 @@
+/**
+ * 编年三维场景几何契约：所有枝干/叶/花苞合并为单个带顶点色的 Mesh，
+ * 枝梢垂序与坐标保持可定位，稀疏朝代铺开占满画布，dispose 只释放一次资源。
+ */
+
 import { expect, it, vi } from "vitest";
 import { Color, Mesh } from "three";
 import { createTree } from "../src/features/chronology/scene";
