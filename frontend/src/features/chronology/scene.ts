@@ -43,6 +43,8 @@ function wood(points: Vector3[], base: number, tip: number, steps: number) {
   const { position, normal } = tube.attributes;
   const center = new Vector3(),
     out = new Vector3();
+  // 沿树皮留出断续枯笔。只给粗枝写浓淡，不在每帧重算，也不影响枝梢投影。
+  const wash = base >= 2 ? new Float32Array(position.count) : null;
   // TubeGeometry 的顶点按 (steps+1)*(sides+1) 网格排列，直接改 position
   // 把标准圆管捏成带沟纹的树干；计算顶点顺序时须与之一致。
   for (let i = 0; i <= steps; i++) {
@@ -59,19 +61,32 @@ function wood(points: Vector3[], base: number, tip: number, steps: number) {
         .multiplyScalar((base * (1 - t) + tip * t) * grain)
         .add(center);
       position.setXYZ(k, out.x, out.y, out.z);
+      if (wash) {
+        const angle = (j / sides) * 2 * Math.PI;
+        const streak = Math.cos(7 * angle + 5 * t) * Math.sin(3 * angle - 11 * t);
+        wash[k] = Math.max(0, streak - 0.38) * (0.24 + 0.13 * Math.sin(83 * t));
+      }
     }
   }
+  if (wash) tube.setAttribute("wash", new BufferAttribute(wash, 1));
   tube.computeVertexNormals();
   return tube;
 }
 
 /** 主干中轴线：在 X/Z 方向轻微摆动，旋转时呈现纵深而不是一根直柱。 */
 function spine(y: number) {
-  return new Vector3(13 * Math.sin(y / 73) - 5 * Math.sin(y / 29), y, 8 * Math.sin(y / 56));
+  return new Vector3(
+    15 * Math.sin(y / 73) - 7 * Math.sin(y / 29) + 3 * Math.cos(y / 13),
+    y,
+    9 * Math.sin(y / 56)
+  );
 }
 
 /** 把所有枝干烘焙成一个网格：材质相同，合批后每帧只需一次绘制调用。 */
-function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): BufferGeometry {
+function mergeLimbs(
+  meshes: Mesh<BufferGeometry, MeshStandardMaterial>[],
+  highlight: Color
+): BufferGeometry {
   let vertexCount = 0;
   let indexCount = 0;
   for (const mesh of meshes) {
@@ -87,12 +102,14 @@ function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): Buffe
   const point = new Vector3();
   const normal = new Vector3();
   const normalMatrix = new Matrix3();
+  const tint = new Color();
   let vertexOffset = 0;
   let indexOffset = 0;
   for (const mesh of meshes) {
     const geometry = mesh.geometry;
     const position = geometry.getAttribute("position");
     const normalAttr = geometry.getAttribute("normal");
+    const wash = geometry.getAttribute("wash");
     const index = geometry.getIndex();
     const matrix = mesh.matrixWorld;
     normalMatrix.getNormalMatrix(matrix);
@@ -107,7 +124,9 @@ function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): Buffe
       normals[offset] = normal.x;
       normals[offset + 1] = normal.y;
       normals[offset + 2] = normal.z;
-      mesh.material.color.toArray(colors, offset);
+      tint.copy(mesh.material.color);
+      if (wash) tint.lerp(highlight, wash.getX(i));
+      tint.toArray(colors, offset);
     }
     if (index) {
       for (let i = 0; i < index.count; i++) {
@@ -138,14 +157,17 @@ function mergeLimbs(meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]): Buffe
 export function createTree(branches: Branch[], width: number, theme: TimelineTheme) {
   const tree = new Group();
   const height = treeHeight(branches.length);
-  // 四类笔触颜色：墨色枝干、青墨叶、朱砂花苞与浅色花苞。
+  // 白天枯笔露出纸色，夜晚用亮色勾出树皮与花瓣，主干避开题签的亮白。
+  const highlight = new Color(theme.night ? theme.ink : theme.surface);
   const ink = new MeshStandardMaterial({
-    color: new Color(theme.ink).lerp(new Color(theme.ink3), 0.36),
+    color: theme.night
+      ? new Color(theme.line).lerp(new Color(theme.ink3), 0.28)
+      : new Color(theme.ink).lerp(new Color(theme.ink3), 0.16),
   });
   const leaf = new MeshStandardMaterial({ color: theme.ink3 });
   const cinnabar = new MeshStandardMaterial({ color: theme.accent });
   const pale = new MeshStandardMaterial({
-    color: new Color(theme.accent).lerp(new Color(theme.surface), 0.36),
+    color: new Color(theme.accent).lerp(highlight, 0.36),
   });
   function limb(parent: Group, points: Vector3[], base: number, tip: number, steps = 18) {
     parent.add(new Mesh(wood(points, base, tip, steps), ink));
@@ -166,14 +188,24 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
     mesh.rotation.z = tilt;
     parent.add(mesh);
   }
+  // 五瓣围合，花心深、花瓣浅。与叶片复用同一几何，转动时能看到花的侧面。
+  function blossom(parent: Group, at: Vector3, size: number, phase: number) {
+    for (let i = 0; i < 5; i++) {
+      const a = phase + (i * 2 * Math.PI) / 5;
+      const offset = new Vector3(4.2 * Math.cos(a), 4.2 * Math.sin(a), Math.sin(a * 2));
+      mark(parent, at.clone().addScaledVector(offset, size), pale, 3.5 * size, 4 * size, a);
+    }
+    mark(parent, at, cinnabar, 3 * size, 2.8 * size, phase);
+  }
+
   // 主干半径随画布宽度缩放并封顶，窄屏不压住两侧题签。
   const r = Math.min(16, width * 0.029);
   limb(
     tree,
     Array.from({ length: 38 }, (_, i) => spine(16 + (i * (height - 29)) / 37)),
     r,
-    0.28,
-    100
+    0.55,
+    138
   );
   // 九条根系绕主干均匀旋转，给树干底部一个稳定的视觉基座。
   for (let i = 0; i < 9; i++) {
@@ -212,13 +244,15 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
       new Vector3(
         length * t,
         32 * (1 - (1 - t) ** (2.2 + 1.1 * Math.sin(i))) +
-          Math.sin(9 * t + i) * Math.min(8, length / 18) * Math.sin(t * Math.PI),
+          (Math.sin(9 * t + i) + 0.42 * Math.cos(18 * t - i)) *
+            Math.min(10, length / 15) *
+            Math.sin(t * Math.PI),
         Math.sin(t * 5) * length * 0.045
       );
     limb(
       group,
       Array.from({ length: 10 }, (_, j) => point(j / 9)),
-      Math.min(5.2, r * 0.32, r * (1.08 - y / height)),
+      Math.min(5.2, r * 0.32, r * (1.13 - y / height)),
       0.48
     );
     // 总览细枝只示意疏密，近景逐件展现，避免总览几何数量随馆藏无限增长。
@@ -232,8 +266,10 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
       const mid = p.clone().add(new Vector3(dx * 0.65, dy * 0.26, 1));
       limb(group, [p, mid, end], 1.05, 0.22, 5);
       const size = width < 560 ? 0.74 : 1;
-      const bud = (i + j) % 3 !== 1;
-      if (bud) {
+      if ((i + j) % 3 === 0) {
+        blossom(group, end, size * (0.9 + 0.14 * Math.sin(i + j)), i + j);
+        mark(group, mid, cinnabar, 2.4 * size, 3.1 * size, side);
+      } else if ((i + j) % 3 === 2) {
         mark(group, end, cinnabar, 3.1 * size, 3.6 * size, -side * 0.5);
         mark(group, end.clone().add(new Vector3(3, side * 2, -1)), pale, 2.5 * size, 2.9 * size, 0);
       } else {
@@ -256,7 +292,7 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
   tree.traverse((obj) => {
     if (obj instanceof Mesh && obj.material instanceof MeshStandardMaterial) limbs.push(obj);
   });
-  const geometry = mergeLimbs(limbs);
+  const geometry = mergeLimbs(limbs, highlight);
   for (const mesh of limbs) {
     mesh.removeFromParent();
     // 共享的叶/苞球面 dab 只释放一次，各枝干独立几何在这里释放。
@@ -299,9 +335,12 @@ export function mountTree(
   // 画布对读屏隐藏，真正的交互入口是 host 内的按钮列表。
   canvas.setAttribute("aria-hidden", "true");
   host.prepend(canvas);
-  const light = new DirectionalLight(0xfff3db, 1.2);
-  light.position.set(-4, 6, 5);
-  scene.add(light, new AmbientLight(0xffffff, 2.55));
+  // 月光从题头右上方落下，减弱环境光，保留枝干的背光面。
+  const light = theme.night
+    ? new DirectionalLight(0xd5e8ff, 2.8)
+    : new DirectionalLight(0xfff3db, 1.2);
+  light.position.set(theme.night ? 7 : -4, 6, 5);
+  scene.add(light, new AmbientLight(0xffffff, theme.night ? 1.45 : 2.55));
   const buttons = Array.from(host.querySelectorAll("button"));
   let model: ReturnType<typeof createTree> | undefined;
   let angle = initialAngle,

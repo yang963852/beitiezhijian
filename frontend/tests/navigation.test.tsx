@@ -132,6 +132,7 @@ describe("keyboard operation", () => {
     for (const label of ["访碑", "编年", "书家", "笔记"]) {
       await userEvent.tab();
       expect(document.activeElement).toHaveTextContent(label);
+      expect(document.activeElement).toHaveAccessibleName(label);
     }
     await userEvent.tab();
     expect(document.activeElement).toHaveTextContent("中文");

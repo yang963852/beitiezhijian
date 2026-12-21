@@ -335,7 +335,7 @@ export function AtlasMap({
       <span className="map-attribution">{t.mapAttribution}</span>
       {noKey && (
         <p className="map-offline font-kai" role="status">
-          {t.mapMissingKeyHint}
+          <span className="glass">{t.mapMissingKeyHint}</span>
         </p>
       )}
       {showNoCoordinatesHint && (

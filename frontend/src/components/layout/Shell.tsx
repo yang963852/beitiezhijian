@@ -25,7 +25,7 @@ import { LocalLink } from "../LocalLink";
 import githubBlack from "../../assets/github-invertocat-black.svg";
 import githubWhite from "../../assets/github-invertocat-white.svg";
 import mpsFilingIcon from "../../assets/mps-filing.png";
-import { MoonIcon, SunIcon } from "../icons";
+import { MoonIcon, NavIcon, SunIcon } from "../icons";
 
 export function Shell() {
   const { t, locale, setLocale } = useLocale();
@@ -74,14 +74,14 @@ export function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ── 报头 ─────────────────────────────────────────────── */}
-      <header ref={headerRef} className="site-header sticky top-0 z-40">
-        <div className="site-header-layout frame">
+      <header ref={headerRef} className="site-header frame sticky top-0 z-40">
+        <div className="site-header-layout">
           <LocalLink to="/" className="site-brand font-zh">
             <img src="/favicon.svg" alt="" className="site-seal" width="42" height="42" />
             <span>{t.brand}</span>
           </LocalLink>
 
-          <nav className="site-nav" aria-label={t.navLabel}>
+          <nav className="site-nav glass" aria-label={t.navLabel}>
             {NAV_ITEMS.map((item) => {
               const isActive = active === item;
               return (
@@ -91,13 +91,14 @@ export function Shell() {
                   aria-current={isActive ? "page" : undefined}
                   className="nav-link font-zh"
                 >
+                  <NavIcon name={item.icon} />
                   {t[item.labelKey]}
                 </LocalLink>
               );
             })}
           </nav>
 
-          <div className="site-tools" role="group" aria-label={t.settingsLabel}>
+          <div className="site-tools glass" role="group" aria-label={t.settingsLabel}>
             <div className="site-languages" role="group" aria-label={t.localeLabel}>
               {LOCALE_OPTIONS.map((opt) => (
                 <button

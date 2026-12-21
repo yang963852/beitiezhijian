@@ -102,7 +102,7 @@ export function NotesPage() {
 
         {notes.length > 0 && (
           <nav aria-label={t.notesTitle}>
-            <ul className="list-none p-0 m-0">
+            <ul className="grid gap-4">
               {notes.map((note) => {
                 // 标题只显示当前语言；英文缺译时用笔记 ID 的拼音 slug 替代。
                 const title = entityName(note, locale);
@@ -112,11 +112,11 @@ export function NotesPage() {
                   <li key={note.id}>
                     <LocalLink
                       to={`/notes/${note.id}`}
-                      className="row-accent block py-[12px] px-1 border-b border-line-soft"
+                      className="paper-card block p-5 wrap-anywhere hover:text-accent focus-visible:text-accent"
                     >
                       <span
                         lang={entityLang(locale)}
-                        className="block font-zh font-medium text-base text-ink leading-[1.5] break-words"
+                        className="block font-zh font-semibold text-title leading-[1.5] break-words"
                       >
                         {title}
                       </span>

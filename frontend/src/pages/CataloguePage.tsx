@@ -148,7 +148,7 @@ function DynastyIndex({ groups }: { groups: DynastyGroup[] }) {
     <nav
       ref={bar}
       aria-label={t.chronologyIndex}
-      className="dynasty-index"
+      className="dynasty-index glass"
       onPointerDown={(event) => {
         // 触屏沿用浏览器原生惯性滚动。鼠标越过拖动阈值才捕获，保留普通点击。
         if (event.pointerType !== "mouse" || event.button !== 0) return;
@@ -568,7 +568,7 @@ export function CataloguePage() {
                     role="group"
                     aria-label={locale === "zh" ? entry.zh : entry.en}
                     tabIndex={-1}
-                    className="chronology-group"
+                    className="chronology-group paper-card"
                   >
                     <header className="dynasty-caption">
                       <h2 className="font-zh font-semibold text-accent">

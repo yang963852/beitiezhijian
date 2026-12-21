@@ -6,7 +6,7 @@
 import { expect, it, vi } from "vitest";
 import { Color, Mesh } from "three";
 import { createTree } from "../src/features/chronology/scene";
-import { FALLBACK_TIMELINE_THEME as theme } from "../src/features/chronology/theme";
+import { FALLBACK_TIMELINE_THEME as theme, themeFromStyle } from "../src/features/chronology/theme";
 import type { WorkSummary } from "../src/api/client";
 it("merges all branches into one mesh while preserving tip coordinates and disposal", () => {
   const items = Array.from({ length: 21 }, (_, i) => ({
@@ -48,6 +48,8 @@ it("keeps the brush colours in the merged mesh and spreads sparse branches acros
   const mesh = model.tree.children.filter((obj) => obj instanceof Mesh);
   expect(mesh).toHaveLength(1);
   const colors = mesh[0].geometry.getAttribute("color");
+  expect(colors.count).toBe(mesh[0].geometry.getAttribute("position").count);
+  expect(colors.array.every(Number.isFinite)).toBe(true);
   const tints = new Set(
     Array.from({ length: colors.count }, (_, i) =>
       new Color().fromBufferAttribute(colors, i).getHexString()
@@ -55,5 +57,35 @@ it("keeps the brush colours in the merged mesh and spreads sparse branches acros
   );
   expect(tints).toContain(theme.accent.slice(1));
   expect(tints).toContain(theme.ink3.slice(1));
+  // 除枝、叶、花的四种基色，还应保留粗枝上的墨色浓淡。
+  expect(tints.size).toBeGreaterThan(4);
   model.dispose();
+});
+
+it("lights the bark separately from labels at night without shifting the dynasty targets", () => {
+  const branches = [
+    {
+      dynasty: { id: "test", zh: "", en: "", start_year: 1, end_year: null, sort_order: 1 },
+      works: [{} as WorkSummary],
+    },
+  ];
+  const palette = { ...theme, ink: "#ebece9", ink3: "#aebeca", line: "#3c5265" };
+  const night = themeFromStyle(
+    {
+      getPropertyValue: (key) => (key === "color-scheme" ? "dark" : ""),
+    },
+    palette
+  );
+  const dayTree = createTree(branches, 375, palette);
+  const nightTree = createTree(branches, 375, night);
+  const tip = (model: typeof dayTree) =>
+    model.tips[0].group.localToWorld(model.tips[0].tip.clone());
+  const bark = (model: typeof dayTree) => {
+    const mesh = model.tree.children.find((child) => child instanceof Mesh)!;
+    return new Color().fromBufferAttribute(mesh.geometry.getAttribute("color"), 0);
+  };
+  expect(tip(nightTree)).toEqual(tip(dayTree));
+  expect(bark(nightTree).r).toBeLessThan(bark(dayTree).r);
+  dayTree.dispose();
+  nightTree.dispose();
 });

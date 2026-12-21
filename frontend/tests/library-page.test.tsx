@@ -127,6 +127,23 @@ afterEach(() => {
 });
 
 describe("LibraryPage", () => {
+  it("opens a tall star chart at its first row before zooming", async () => {
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(678);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(550);
+    const catalogue = mockApi();
+    vi.stubGlobal("fetch", (url: string) => {
+      if (url === "/api/person-relations") return Promise.resolve(jsonResponse([]));
+      if (url === "/api/people?scope=calligrapher") return Promise.resolve(jsonResponse(people));
+      return catalogue(url);
+    });
+    renderPage(["/persons?view=stars"]);
+    const first = await screen.findByRole("button", { name: "东汉" });
+    const viewport = first.closest(".star-viewport");
+    expect(viewport?.scrollTop).toBe(0);
+    await userEvent.click(screen.getByRole("button", { name: "放大星图" }));
+    expect(viewport?.scrollTop).toBeGreaterThan(0);
+  });
+
   it("loads all stars, follows a cited connection across periods and restores the list", async () => {
     const catalogue = mockApi();
     const fetchMock = vi.fn((url: string) => {

@@ -11,9 +11,9 @@
 :root {
   color-scheme: light;
 
-  --color-canvas: #f8f9f6;
+  --color-canvas: #edf4f2;
   --color-canvas-blue: #eff3f0;
-  --color-surface: #fffffc;
+  --color-surface: #fff;
   --color-surface-sunken: #eff3f0;
   --color-surface-hover: #e8efeb;
   --color-surface-active: #e0e9e4;
@@ -27,7 +27,7 @@
   --color-line-soft: #e0e9e4;
   --color-line-accent: rgba(170, 57, 43, 0.2);
 
-  --color-reading-paper: #fffffc;
+  --color-reading-paper: #fdfefd;
   --color-reading-paper-lift: #fdfdfa;
 
   --color-accent: #aa392b;
@@ -45,15 +45,26 @@
   --color-ok-wash: #e9f2ec;
   --color-ok-line: #c9dfcf;
 
-  --paper-top: #fdfdfb;
-  --paper-bottom: #f2f5f1;
-  --paper-noise-opacity: 0.035;
+  --mist: #d2e5df;
+  --sunlight: #fff0de;
+  --paper-edge: #ffffffdf;
+  --paper-shadow: 0 2px 5px #23494008, 0 12px 34px -12px #20484026;
+  --edge-shadow: #173d3729;
+  --glass-shadow: 0 2px 6px #193a350a, 0 8px 24px -8px #1b463d33, inset 0 -1px 2px #ffffff9c;
+  --glass-edge: #ffffffdf;
+  --glass-tint: #f8fffc83;
+  --glass-light: #ffffffa3;
+  --glass-glow: #ffffff38;
+  --well: #34605b14;
+  --jade: #185650;
+  --jade-light: #427f79;
+  --on-jade: #fff;
 
   --radius-xs: 0.25rem;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
   --radius-lg: 1.125rem;
-  --radius-xl: 1.5rem;
+  --radius-xl: clamp(20px, 2.2vw, 30px);
   --radius-pill: 999px;
 
   /* 外框：报头、主区、页脚共用同一组边距，左右竖线才能对齐。 */
@@ -72,59 +83,70 @@
   --stack-4: 32px;
 
   /* 报头高度：Shell 用 ResizeObserver 实测后覆盖；此值为无脚本时的兜底。 */
-  --header-h: 54px;
+  --header-h: 82px;
 }
 
-/* ── 深色主题：同一语义名，换一组值；关闭纸纹 ───────────────────────── */
+/* ── 夜景：靛青底与月白前景，保留朱色作为印记和交互提示 ───────── */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-canvas: #152120;
-  --color-canvas-blue: #1a2827;
-  --color-surface: #1e302e;
-  --color-surface-sunken: #1a2827;
-  --color-surface-hover: #253a37;
-  --color-surface-active: #304944;
+  --mist: #1d3647;
+  --sunlight: #374353;
+  --paper-edge: #d0e5ff21;
+  --paper-shadow: 0 2px 6px #0001, 0 14px 36px -12px #0006;
+  --edge-shadow: #040b1566;
+  --glass-shadow: 0 8px 22px -6px #0005, inset 0 1px 2px #ffffff14;
+  --glass-edge: #d3e8ff38;
+  --glass-tint: #122234b8;
+  --glass-light: #ffffff14;
+  --glass-glow: #ffffff09;
+  --well: #c1e3ff18;
+  --jade: #a2c9cf;
+  --jade-light: #eff4e5;
+  --on-jade: #102a36;
 
-  --color-ink: #e8eae4;
-  --color-ink-2: #c4ccc2;
-  --color-ink-3: #a8b5aa;
-  --color-ink-4: #8d9a91;
+  --color-canvas: #0e1924;
+  --color-canvas-blue: #111f2d;
+  --color-surface: #203345;
+  --color-surface-sunken: #11202e;
+  --color-surface-hover: #263b4c;
+  --color-surface-active: #30485d;
 
-  --color-line: #3a524d;
-  --color-line-soft: #2c423f;
-  --color-line-accent: rgba(241, 148, 127, 0.24);
+  --color-ink: #ebece9;
+  --color-ink-2: #cfd9df;
+  --color-ink-3: #aebeca;
+  --color-ink-4: #a0b3c2;
 
-  --color-reading-paper: #1e302e;
-  --color-reading-paper-lift: #253a37;
+  --color-line: #3c5265;
+  --color-line-soft: #2b4053;
+  --color-line-accent: rgba(255, 167, 141, 0.25);
+
+  --color-reading-paper: #192a3a;
+  --color-reading-paper-lift: #203345;
 
   --color-accent: #f1947f;
-  --color-accent-strong: #ffaf98;
+  --color-accent-strong: #ffb799;
   --color-accent-deep: #fda890;
-  --color-accent-wash: #3d302c;
-  --color-accent-soft: #553e37;
-  --color-on-accent: #152120;
+  --color-accent-wash: #3b3032;
+  --color-accent-soft: #563c39;
+  --color-on-accent: #101e2c;
 
-  --color-draft: #c9a85f;
+  --color-draft: #e1bd79;
   --color-draft-wash: #32301f;
   --color-draft-line: #4a4530;
 
-  --color-ok: #72a685;
+  --color-ok: #8fc5a9;
   --color-ok-wash: #22352b;
   --color-ok-line: #2e463b;
 }
 
-/* ── 纸纹背景：浅色下的手工纸张质感；深色关闭 ───────────────────────── */
+/* 固定渐变范围，避免长编年把首屏的青绿与暖色拉伸到整页。 */
 body {
   background-color: var(--color-canvas);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.05'/%3E%3C/svg%3E"),
-    radial-gradient(120% 55% at 50% 0%, var(--paper-top) 0%, transparent 58%),
-    radial-gradient(90% 65% at 50% 100%, var(--paper-bottom) 0%, transparent 60%);
-  background-size:
-    180px 180px,
-    auto,
-    auto;
+    radial-gradient(ellipse 55% 470px at 69% 0, var(--sunlight), transparent),
+    radial-gradient(ellipse 75% 660px at 8% 0, var(--mist), transparent),
+    radial-gradient(ellipse 52% 580px at 99% 12rem, var(--mist), transparent);
   color: var(--color-ink);
   font-family:
     "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Noto Serif", "Noto Serif SC",
@@ -154,8 +176,45 @@ figcaption {
   text-wrap: pretty;
 }
 
-[data-theme="dark"] body {
-  background-image: none;
+/* 题头截取江景中段，左上留白给标题。 */
+body:has(.collection-heading)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: clamp(302px, 24vw, 380px);
+  background: url("../assets/spring-river.webp") center 26% / 100% auto no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.88;
+  mask-image: linear-gradient(#0004, black 42%, black 59%, transparent 98%);
+}
+
+[data-theme="dark"] body:has(.collection-heading)::before {
+  background-image: url("../assets/spring-river-night.webp");
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+
+@media (max-width: 899px) {
+  body:has(.collection-heading)::before {
+    background-size: 780px auto;
+    background-position: 59% 51px;
+    mask-image: linear-gradient(transparent 12%, black 55%, transparent 90%);
+    opacity: 0.5;
+  }
+  [data-theme="dark"] body:has(.collection-heading)::before {
+    background-size: max(100%, 780px) auto;
+    mask-image: linear-gradient(transparent 51px, black 52%, transparent 90%);
+  }
+  [data-theme="dark"] body:lang(en):has(.collection-heading)::before {
+    background-position-x: 49%;
+  }
+}
+
+/* 键盘跳到上一个链接时也应避开浮动报头。编年另为朝代标尺留出位置。 */
+main :where(a, button, input, select, summary) {
+  scroll-margin-block-start: calc(var(--header-h) + 0.5rem);
 }
 
 /* ── 焦点环：点缀色，2px + 2px 偏移 ─────────────────────────────────── */
@@ -171,7 +230,6 @@ figcaption {
   .rounded-md,
   .rounded-lg,
   .rounded-xl,
-  .map-panel,
   .map-status,
   .map-hint,
   .row-accent,
@@ -255,10 +313,97 @@ figcaption {
   }
 }
 
-/* ── 报头与朱印 ──────────────────────────────────────────────────── */
-.site-header {
+/* 纸面只负责承载内容。投影按卡片分组，避免给长列表的每一行做模糊。 */
+.paper-card,
+article.page,
+.atlas-sheet,
+.map-panel {
+  border-radius: var(--radius-xl);
+  background-color: var(--color-reading-paper);
+  border: 1px solid var(--paper-edge);
+  box-shadow: var(--paper-shadow);
+}
+
+article.page {
+  padding: clamp(18px, 4vw, 52px);
+  overflow-wrap: anywhere;
+}
+
+article.note-page {
+  max-width: 52rem;
+}
+
+article.page .lane-label,
+.fact-row dt {
+  font-size: 0.9rem;
+  color: var(--color-ink-3);
+}
+
+.empty-state {
+  padding: var(--stack-4) var(--stack-2);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  background: var(--color-surface-sunken);
+}
+
+/* 玻璃只用于浮在内容上方的控件。默认不透光，能模糊背景才降低底色浓度。 */
+.glass {
+  border: 1px solid var(--glass-edge);
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
+  box-shadow: var(--glass-shadow);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .glass {
+      background:
+        linear-gradient(155deg, var(--glass-light), transparent 42%, var(--glass-glow)),
+        var(--glass-tint);
+      -webkit-backdrop-filter: saturate(145%) blur(22px);
+      backdrop-filter: saturate(145%) blur(22px);
+    }
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .glass {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: currentColor;
+  }
+}
+
+/* ── 报头与朱印 ──────────────────────────────────────────────────── */
+/* 站名不加底框，滚动后用纸色隔开下方的文字。无滚动时间线时保留实底。 */
+.site-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--color-canvas) 83%, transparent);
+}
+
+@supports (animation-timeline: scroll()) {
+  @keyframes show-edge {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .site-header::before {
+    animation: show-edge linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 56px;
+  }
+}
+
+.site-header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  padding-bottom: 6px;
 }
 
 .site-header-layout {
@@ -266,8 +411,7 @@ figcaption {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "brand tools" "nav nav";
   align-items: center;
-  column-gap: 8px;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+  gap: 9px;
 }
 
 .site-brand {
@@ -275,7 +419,7 @@ figcaption {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: clamp(5px, 1vw, 11px);
+  gap: clamp(6px, 1vw, 12px);
   min-height: 44px;
   font-size: clamp(1rem, 2vw, 1.4rem);
   font-weight: 600;
@@ -303,106 +447,194 @@ figcaption {
 .site-nav {
   grid-area: nav;
   overflow-x: auto;
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--radius-pill);
 }
 
 .site-tools {
   grid-area: tools;
   justify-self: end;
+  padding-inline: 7px 3px;
+  border-radius: var(--radius-pill);
+}
+
+.site-languages {
+  padding-right: 4px;
 }
 
 .site-languages::after {
   content: "";
   height: 1rem;
   border-right: 1px solid var(--color-line);
-  margin-inline: 3px;
+  margin-left: 6px;
 }
 
 .nav-link,
 .site-tool {
-  display: grid;
-  place-items: center;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   min-width: 44px;
   min-height: 44px;
   color: var(--color-ink-2);
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: color 150ms;
+  transition:
+    color 180ms,
+    background-color 180ms,
+    scale 180ms;
 }
 
 .site-language {
   font-size: 0.9rem;
+  isolation: isolate;
+}
+
+.site-language[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.site-language[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--well);
 }
 
 .nav-link {
+  isolation: isolate;
   flex: 1 0 auto;
-  padding-inline: clamp(6px, 2vw, 30px);
+  padding-inline: clamp(5px, 1.5vw, 26px);
   font-size: 1rem;
   white-space: nowrap;
-  position: relative;
 }
 
 .nav-link:lang(zh) {
-  letter-spacing: 0.14em;
-  text-indent: 0.14em;
+  letter-spacing: 0.1em;
 }
 
 .nav-link:hover,
-.site-tool:hover,
-.nav-link[aria-current="page"],
-.site-language[aria-pressed="true"] {
-  color: var(--color-accent);
+.site-tool:not(.site-language):hover,
+.chronology-mode button:hover {
+  background-color: var(--well);
+}
+
+/* 高光和投影随选中态伸展，动画不改变文字位置或点击范围。 */
+.nav-link::before,
+.chronology-mode button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(165deg, var(--jade-light), transparent 65%), var(--jade);
+  box-shadow:
+    inset 0 1px 2px #ffffff80,
+    inset 0 -1px 2px #102f3830,
+    0 2px 4px var(--edge-shadow);
+  opacity: 0;
+  transform: scale(0.85, 0.94);
+  transition:
+    opacity 140ms,
+    transform 280ms cubic-bezier(0.2, 1.5, 0.45, 1);
 }
 
 .nav-link[aria-current="page"],
-.site-language[aria-pressed="true"] {
+.chronology-mode button[aria-pressed="true"] {
+  color: var(--on-jade);
   font-weight: 600;
 }
 
-.nav-link[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 2.4em;
-  border-bottom: 3px solid;
+.nav-link[aria-current="page"]::before,
+.chronology-mode button[aria-pressed="true"]::before {
+  opacity: 1;
+  transform: none;
+}
+
+.nav-link:active,
+.site-tool:active,
+.chronology-mode button:active {
+  scale: 0.96;
 }
 
 .nav-link:focus-visible,
-.site-tool:focus-visible {
-  outline-offset: -3px;
+.site-tool:focus-visible,
+.chronology-mode button:focus-visible {
+  outline-offset: -4px;
+  outline-color: currentColor;
 }
 
 @media (min-width: 900px) {
+  .site-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+    padding-bottom: 8px;
+  }
+
   .site-header-layout {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas: "brand nav tools";
-    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .site-tools,
+  .site-nav {
+    padding: 5px;
+  }
+
+  .site-nav {
+    gap: 4px;
   }
 
   .nav-link {
-    min-height: 68px;
-    font-size: 1.075rem;
+    font-size: 1.05rem;
+    min-width: clamp(94px, 8vw, 128px);
   }
 }
 
-@media (max-width: 480px) {
-  .site-nav:lang(en) .nav-link {
-    font-size: 0.83rem;
-    padding-inline: 4px;
+@media (max-width: 1100px) {
+  .nav-link:lang(en) svg {
+    display: none;
+  }
+  .nav-link:lang(en) {
+    min-width: 0;
+    padding-inline: 0.45rem;
   }
 }
 
-@media (max-width: 379px) {
+@media (max-width: 520px) {
+  .nav-link:lang(en) {
+    font-size: clamp(0.75rem, 3.45vw, 0.9rem);
+    padding-inline: 3px;
+  }
+  .site-brand:lang(en) {
+    font-size: 0.89rem;
+  }
   .site-tool {
     min-width: 38px;
   }
+}
 
-  .site-brand:lang(en) {
-    font-size: 0.875rem;
+@media (max-width: 374px) {
+  .nav-link svg {
+    display: none;
+  }
+  .site-tool {
+    min-width: 32px;
+  }
+  .site-brand {
+    letter-spacing: 0;
   }
 }
 
 @media (forced-colors: active) {
   .nav-link[aria-current="page"],
-  .site-language[aria-pressed="true"] {
+  .site-language[aria-pressed="true"],
+  .chronology-mode button[aria-pressed="true"] {
     border: 1px solid Highlight;
   }
 }
@@ -415,8 +647,6 @@ figcaption {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
   background: linear-gradient(170deg, var(--color-reading-paper), var(--color-canvas-blue));
 }
 
@@ -432,14 +662,18 @@ figcaption {
 }
 
 [data-theme="dark"] .atlas-sheet {
-  --atlas-gold: #daba80;
-  --atlas-jade: #93c4b6;
+  --atlas-gold: #e1c089;
+  --atlas-jade: #9acbd6;
 }
 
 [data-theme="dark"] .atlas-sheet::before {
-  filter: invert(1) hue-rotate(180deg);
-  mix-blend-mode: screen;
-  opacity: 0.29;
+  /* 只在江岸图本身的高度内渐隐，长朝代树底部也不会露出横向接缝。 */
+  inset-block-start: auto;
+  aspect-ratio: 2100 / 749;
+  background-image: url("../assets/ink-river-night.webp");
+  mix-blend-mode: normal;
+  mask-image: linear-gradient(transparent, black 48%);
+  opacity: 0.85;
 }
 
 .atlas-heading {
@@ -499,39 +733,23 @@ figcaption {
   }
 }
 
-/* 图录页的题头山水不承载内容，窄屏只保留题名右侧的远景。 */
+/* 题头与筛选栏 */
 .collection-heading {
   position: relative;
-  isolation: isolate;
-  padding-block: 10px 24px;
+  padding: 0 4px;
   margin-bottom: var(--stack-3);
-  border-bottom: 1px solid var(--color-line);
 }
 
 .collection-heading h1:lang(zh) {
   letter-spacing: 0.14em;
 }
 
-.collection-heading::before,
-.map-offline::before {
-  content: "";
-  background: url("../assets/river-hills.svg") right bottom / contain no-repeat;
-  mask-image: linear-gradient(to right, transparent, black 26%, black 89%, transparent);
-}
-
-.collection-heading::before {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 55%;
-  z-index: -1;
-}
-
-[data-theme="dark"] :is(.collection-heading, .map-offline)::before {
-  filter: brightness(1.65) saturate(0.75);
-}
-
 .collection-heading p {
-  max-width: 49%;
+  max-width: 65%;
+}
+
+.collection-heading span {
+  color: var(--color-ink-2);
 }
 
 .collection-search {
@@ -546,26 +764,27 @@ figcaption {
 
 @media (max-width: 760px) {
   .collection-heading {
-    padding-block: 0 14px;
     margin-bottom: var(--stack-2);
   }
-  .collection-heading::before {
-    top: -10px;
-    bottom: auto;
-    width: min(55%, calc(100% - 145px));
-    height: 46px;
-  }
-  .collection-heading:lang(en)::before {
-    width: max(0px, calc(100% - 270px));
-  }
   .collection-heading p {
+    color: var(--color-ink);
+    text-shadow: 0 0 4px var(--color-canvas);
     max-width: none;
   }
 }
 
+@media (max-width: 360px) {
+  .collection-search:lang(zh) select {
+    max-width: 7rem;
+  }
+  .collection-search {
+    gap: 6px;
+  }
+}
+
 @media (max-width: 440px) {
-  .collection-heading:lang(en)::before {
-    display: none;
+  .visit-filters:lang(en) {
+    grid-template-columns: 1fr;
   }
   .collection-search:lang(en) {
     flex-direction: column;
@@ -575,22 +794,39 @@ figcaption {
   }
 }
 
+/* 仅在未配置地图时出现，整幅图无地理含义。宽屏裁上下，保留左下方访碑人。 */
 .map-offline {
   position: absolute;
   inset: 0;
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1rem;
-  padding: 1rem;
+  place-items: end center;
+  margin: 0;
+  padding: 12px 12px clamp(24px, 4vh, 38px);
   text-align: center;
+  text-wrap: balance;
   color: var(--color-ink-2);
-  background-color: var(--color-canvas);
+  background: var(--color-surface-sunken);
+  isolation: isolate;
 }
 
 .map-offline::before {
-  width: min(90%, 620px);
-  aspect-ratio: 620/120;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("../assets/stele-visit.webp") 15% 55% / cover no-repeat;
+  opacity: 0.92;
+}
+
+[data-theme="dark"] .map-offline::before {
+  background-image: url("../assets/stele-visit-night.webp");
+  opacity: 1;
+}
+
+.map-offline span {
+  padding: 9px 1.3em;
+  border-radius: var(--radius-pill);
 }
 
 /* ── 地图面板：容器必须有非零高度，否则 SDK 不绘制 ─────────────────── */
@@ -602,9 +838,55 @@ figcaption {
   height: 100%;
   min-height: 320px;
   overflow: hidden;
-  border: 1px solid var(--color-line-soft);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
+}
+
+.visit-list li {
+  border-block-end: 1px solid var(--color-line-soft);
+  overflow-wrap: anywhere;
+}
+
+.visit-list li:hover {
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.visit-list li:has([aria-current]) {
+  border-radius: var(--radius-md);
+  background: var(--color-accent-wash);
+  border-color: transparent;
+}
+
+@media (max-width: 1023px) {
+  /* 无地图时优先露出可浏览的列表。 */
+  .map-stage:has(.map-offline) {
+    height: clamp(256px, 60vw, 370px);
+  }
+  .map-stage:has(.map-offline) :is(.map-panel, .map-container) {
+    min-height: 0;
+  }
+  .map-offline {
+    padding-bottom: 20px;
+    font-size: 0.85rem;
+  }
+}
+
+/* 月亮在画幅上四分之一处，过宽时为月亮和提灯人同时留出空间。 */
+[data-theme="dark"] .map-stage:has(.map-offline) {
+  min-height: 46vw;
+}
+
+@media (min-width: 1024px) {
+  [data-theme="dark"] .map-stage:has(.map-offline),
+  [data-theme="dark"] .map-stage:has(.map-offline) + .visit-panel {
+    min-height: clamp(320px, 47vw - 180px, 620px);
+  }
+}
+
+@media (max-width: 480px) {
+  [data-theme="dark"] .map-offline span {
+    padding: 7px 0.8em;
+    line-height: 1.5;
+  }
 }
 
 .map-container {
@@ -654,7 +936,34 @@ figcaption {
   pointer-events: none;
 }
 
-/* ── 表单焦点：边框 + 柔和光环（地图搜索框） ────────────────────────── */
+/* 搜索、筛选和分段切换共用一个高度，面板内的输入控件保留浅底。 */
+.focus-accent,
+.chronology-mode {
+  min-height: 44px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-pill);
+  box-shadow:
+    0 2px 3px #163f3908,
+    0 4px 14px -4px var(--edge-shadow);
+}
+
+select.focus-accent {
+  background-color: var(--color-surface);
+  padding-left: 1rem;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.visit-panel select,
+.focus-accent.bg-surface-sunken {
+  background-color: var(--color-surface-sunken);
+  box-shadow: none;
+}
+
+.focus-accent:hover {
+  border-color: var(--color-line);
+}
+
 .focus-accent:focus {
   border-color: var(--color-accent);
   background-color: var(--color-surface);
@@ -664,13 +973,13 @@ figcaption {
 
 /* ── 作品目录行：悬停时的点缀背景与左侧标线 ─────────────────────────── */
 .row-accent {
-  border-radius: var(--radius-sm);
   transition:
     background-color 180ms cubic-bezier(0.22, 0.61, 0.24, 1),
     box-shadow 180ms cubic-bezier(0.22, 0.61, 0.24, 1);
 }
 
 .row-accent:hover {
+  border-radius: var(--radius-sm);
   background-color: color-mix(in srgb, var(--color-accent) 4%, transparent);
   box-shadow: inset 3px 0 color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
@@ -683,7 +992,17 @@ figcaption {
   min-height: 4.25rem;
   padding-inline: 0.5rem;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line-soft);
+}
+
+li:last-child > .work-row {
+  border-bottom-color: transparent;
+}
+
+.works-list,
+.chronology-group,
+.person-group {
+  padding: 10px clamp(12px, 2vw, 28px);
 }
 
 .work-index {
@@ -710,7 +1029,7 @@ figcaption {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.25rem 2rem;
-  max-width: 18rem;
+  max-width: min(18rem, 28vw);
   padding-left: 1rem;
 }
 
@@ -804,28 +1123,25 @@ figcaption {
 }
 
 .chronology-mode {
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
   padding: 3px;
-  background-color: var(--color-surface-active);
+  gap: 2px;
 }
 
 .chronology-mode button {
+  position: relative;
+  isolation: isolate;
   cursor: pointer;
   gap: 0.4rem;
   justify-content: center;
   min-height: 36px;
-  padding-inline: 1rem;
+  padding-inline: 1.1rem;
   color: var(--color-ink-2);
-  border-radius: var(--radius-sm);
-}
-
-.chronology-mode button:hover {
-  color: var(--color-accent);
-}
-
-.chronology-mode button[aria-pressed="true"] {
-  background-color: var(--color-ink);
-  color: var(--color-canvas);
+  border-radius: var(--radius-pill);
+  transition:
+    color 180ms,
+    background-color 180ms,
+    scale 180ms;
 }
 
 .dynasty-index {
@@ -838,8 +1154,9 @@ figcaption {
   user-select: none;
   scrollbar-width: thin;
   scrollbar-color: var(--color-line) transparent;
-  background: var(--color-canvas);
-  margin-bottom: 0.5rem;
+  border-radius: var(--radius-lg);
+  padding: 0.15rem 0.4rem;
+  margin-bottom: var(--stack-2);
 }
 
 .dynasty-index:active,
@@ -906,12 +1223,18 @@ figcaption {
   scroll-margin-top: calc(var(--header-h) + 5rem);
 }
 
+.person-group .lane-label,
 .dynasty-caption {
   position: sticky;
   top: calc(var(--header-h) + 5rem);
   padding-block: 0.75rem;
 }
 
+.person-group .lane-label {
+  top: var(--header-h);
+}
+
+.person-group .lane-label,
 .dynasty-caption h2 {
   font-size: 1.7rem;
   letter-spacing: 0.06em;
@@ -919,12 +1242,14 @@ figcaption {
   margin-bottom: 0.3rem;
 }
 
+.person-group .lane-label:lang(en),
 .dynasty-caption h2:lang(en) {
   font-size: 1.25rem;
   letter-spacing: 0;
 }
 
 .chronology-group li[aria-current] {
+  border-radius: var(--radius-sm);
   background: var(--color-accent-wash);
 }
 
@@ -948,11 +1273,12 @@ figcaption {
   height: 8px;
   border-radius: 50%;
   background-color: var(--color-accent);
-  box-shadow: 0 0 0 4px var(--color-canvas);
+  box-shadow: 0 0 0 4px var(--color-reading-paper);
 }
 
 .pending-works h3 {
-  padding: 0.55rem 0.75rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
 }
 
@@ -971,6 +1297,7 @@ figcaption {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
+  .person-group .lane-label,
   .dynasty-caption {
     position: static;
     display: flex;
@@ -979,6 +1306,7 @@ figcaption {
     gap: 0.25rem 0.85rem;
     border-bottom: 1px solid var(--color-line);
   }
+  .person-group .lane-label,
   .dynasty-caption h2 {
     margin: 0;
     font-size: 1.3rem;
@@ -1001,6 +1329,10 @@ figcaption {
     min-height: 44px;
     padding-inline: 0.25rem;
   }
+}
+
+/* 平板横屏下朝代占据左栏，书体与存世信息移至题名下，避免英文逐字断开。 */
+@media (max-width: 1099px) {
   .work-row {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     padding-inline: 0.25rem;
@@ -1030,12 +1362,38 @@ figcaption {
     grid-area: 2 / 3;
     align-self: start;
     justify-content: flex-start;
+    max-width: none;
     gap: 0 0.8rem;
     padding: 0 0 0.75rem;
   }
   .work-arrow {
     grid-column: 4;
     margin-left: 0.4rem;
+  }
+}
+
+/* 检索结果保留编号，把纪年换到题名下方，长纪年无需挤进窄列。 */
+@media (max-width: 520px) {
+  .works-list .work-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px 0;
+  }
+  .works-list .work-title {
+    grid-area: 1 / 2;
+  }
+  .works-list .work-date {
+    grid-area: 2 / 2;
+    width: auto;
+    padding: 0;
+  }
+  .works-list .work-meta {
+    grid-area: 3 / 2;
+  }
+  .works-list .work-index {
+    grid-area: 1 / 1 / 4;
+  }
+  .works-list .work-arrow {
+    grid-area: 1 / 3 / 4;
   }
 }
 
@@ -1098,7 +1456,7 @@ figcaption {
 }
 
 .page-enter {
-  animation: page-enter 280ms cubic-bezier(0.22, 0.61, 0.24, 1) both;
+  animation: page-enter 280ms cubic-bezier(0.22, 0.61, 0.24, 1);
 }
 
 /* ── 减少动态效果：全局收敛动画与过渡 ─────────────────────────────── */
