@@ -57,7 +57,7 @@ export function NoteDetailPage() {
   })();
 
   return (
-    <article className="page">
+    <article className="page note-page">
       <header className="mb-5">
         <h1
           lang={entityLang(locale)}

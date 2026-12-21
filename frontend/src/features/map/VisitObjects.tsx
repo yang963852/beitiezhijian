@@ -23,7 +23,7 @@ export function VisitObjects({
 }) {
   const { locale, t } = useLocale();
   return (
-    <ul className="m-0 list-none divide-y divide-line-soft border-y border-line-soft p-0">
+    <ul className="visit-list m-0 list-none p-0">
       {objects.map((object) => {
         const title = entityName(object, locale);
         const place = object.collection_place;
@@ -31,7 +31,7 @@ export function VisitObjects({
           <li key={object.id} className="flex min-w-0 items-center justify-between gap-2 px-2">
             <LocalLink
               to={`/objects/${object.id}`}
-              className="min-w-0 flex-1 py-2 font-zh text-note text-ink hover:text-accent-strong hover:underline"
+              className="min-w-0 flex-1 py-3 font-zh text-body text-ink hover:text-accent-strong hover:underline"
             >
               <span lang={entityLang(locale)}>{title}</span>
               <span className="block font-kai text-caption text-ink-3">
@@ -45,8 +45,20 @@ export function VisitObjects({
                 aria-label={t.visitShowPlaceFor(title)}
                 aria-current={selectedPlace === place.id ? "true" : undefined}
                 onClick={() => onShowPlace(place.id)}
-                className="min-h-[44px] shrink-0 font-kai text-caption text-accent-strong hover:underline"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 font-kai text-caption text-accent-strong hover:underline"
               >
+                <svg
+                  aria-hidden="true"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                >
+                  <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                  <circle cx="12" cy="10" r="2.8" />
+                </svg>
                 {t.visitShowPlace}
               </button>
             )}

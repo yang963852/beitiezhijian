@@ -147,7 +147,9 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
       const index = nodes.findIndex((node) => node.id === selected);
       const center = points[index] ?? { x: 50, y: 50 };
       box.scrollLeft = (box.scrollWidth * center.x) / 100 - box.clientWidth / 2;
-      box.scrollTop = (box.scrollHeight * center.y) / 100 - box.clientHeight / 2;
+      // 原倍率的多行星图从第一排开始，避免窄屏居中时切掉最早的朝代。
+      box.scrollTop =
+        index < 0 && zoom === 1 ? 0 : (box.scrollHeight * center.y) / 100 - box.clientHeight / 2;
       drawSky(sky);
     };
     if (typeof ResizeObserver === "undefined") {
@@ -158,7 +160,7 @@ function StarField({ nodes, title, overview, edges, selected, onSelect, onBack }
     const observer = new ResizeObserver(render);
     observer.observe(sky);
     return () => observer.disconnect();
-  }, [points, overview, nodes, narrow, selected]);
+  }, [points, overview, nodes, narrow, selected, zoom]);
 
   return (
     <div className="star-field font-zh" lang={locale}>

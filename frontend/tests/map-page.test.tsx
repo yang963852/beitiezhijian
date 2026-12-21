@@ -241,6 +241,18 @@ describe("MapPage layout", () => {
     expect(screen.getByTestId("atlas-map")).toBeInTheDocument();
   });
 
+  it("keeps area controls clear of the offline map and usable with the list collapsed", async () => {
+    vi.stubGlobal("fetch", mockMapApi());
+    renderPage(["/?bounds=100,30,110,40"], { mapConfigured: false });
+    const map = within(screen.getByRole("region", { name: "天地图" }));
+    const panel = within(screen.getByRole("region", { name: "碑帖实物" }));
+    await userEvent.click(panel.getByRole("button", { name: "收起碑帖列表" }));
+    expect(map.getByRole("status")).toHaveTextContent("未配置地图密钥");
+    expect(panel.getByText("当前显示区域搜索结果")).toBeInTheDocument();
+    await userEvent.click(panel.getByRole("button", { name: "退出区域搜索" }));
+    expect(locationSearch()).not.toContain("bounds");
+  });
+
   it("reframes on province, country and history changes, discarding old area bounds", async () => {
     const adapter = {
       mount: vi.fn().mockResolvedValue(undefined),

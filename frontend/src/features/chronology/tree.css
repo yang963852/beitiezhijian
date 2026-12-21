@@ -2,8 +2,15 @@
    .tree-stage 内的 <canvas> 铺满容器；题签按钮绝对定位于枝梢投影处，
    位置与 --reach / --leader 由 scene.ts 在每帧投影后写入，CSS 只负责
    击中区域、引线与中英文截断。近景 .twig-link 的 left 由 branchLayout 计算。 */
-.dynasty-tree {
+.dynasty-tree.atlas-sheet {
   padding-bottom: 12px;
+  background-image:
+    radial-gradient(
+      ellipse at 70% 0,
+      color-mix(in srgb, var(--sunlight) 55%, transparent),
+      transparent 44%
+    ),
+    linear-gradient(165deg, var(--color-reading-paper), var(--color-canvas-blue));
 }
 .dynasty-tree .atlas-heading p {
   text-align: right;

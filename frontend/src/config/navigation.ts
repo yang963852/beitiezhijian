@@ -25,6 +25,7 @@ export interface NavItem {
   match: readonly string[];
   /** Strings 接口中的字符串字段名，如 "navMap" → t.navMap */
   labelKey: StringKey;
+  icon: "map" | "time" | "brush" | "book";
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -33,10 +34,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     end: true,
     match: ["/", "/works", "/objects", "/places"],
     labelKey: "navMap",
+    icon: "map",
   },
-  { to: "/chronology", match: ["/chronology"], labelKey: "navChronology" },
-  { to: "/persons", match: ["/persons"], labelKey: "navPersons" },
-  { to: "/notes", match: ["/notes"], labelKey: "navNotes" },
+  { to: "/chronology", match: ["/chronology"], labelKey: "navChronology", icon: "time" },
+  { to: "/persons", match: ["/persons"], labelKey: "navPersons", icon: "brush" },
+  { to: "/notes", match: ["/notes"], labelKey: "navNotes", icon: "book" },
 ] as const;
 
 /**

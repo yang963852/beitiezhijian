@@ -250,14 +250,14 @@ export function LibraryPage() {
       {!stars && groups.length > 0 && (
         <nav className="grid gap-6" aria-label={t.personsTitle}>
           {groups.map((group) => (
-            <section key={group.key} className="lanes">
-              <h2 className="lane-label self-start font-zh text-lg font-semibold tracking-[0.1em] text-accent mb-2 pb-1.5 border-b-2 border-line">
+            <section key={group.key} className="person-group paper-card lanes">
+              <h2 className="lane-label self-start font-zh font-semibold text-accent">
                 {group.key === "__undated__"
                   ? t.periodUnknownLabel
                   : (group.dynastyName ??
                     (dynastiesQuery.isLoading ? t.loading : t.dynastyNameUnavailable))}
               </h2>
-              <ul className="list-none p-0 m-0">
+              <ul className="divide-y divide-line-soft">
                 {group.people.map((person) => (
                   <li key={person.id}>
                     <PersonCard person={person} locale={locale} showDynasty={false} />

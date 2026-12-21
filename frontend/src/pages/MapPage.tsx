@@ -211,7 +211,7 @@ export function MapPage({
         <div
           role="region"
           aria-label={t.mapAttribution}
-          className="relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-2 lg:h-[calc(100dvh-var(--header-h)-24px)]"
+          className="map-stage relative order-1 h-[360px] sm:h-[420px] lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-2 lg:h-[calc(100dvh-var(--header-h)-44px)]"
         >
           <AtlasMap
             places={places}
@@ -243,7 +243,7 @@ export function MapPage({
             type="button"
             onClick={() => requestLocation()}
             disabled={geoState === "locating"}
-            className="absolute right-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong disabled:opacity-60"
+            className="absolute right-3 top-3 z-10 min-h-[44px] glass rounded-full px-4 font-kai text-note text-ink-2 hover:text-accent-strong disabled:opacity-60"
           >
             {geoState === "locating" ? t.locating : t.locateMe}
           </button>
@@ -256,38 +256,26 @@ export function MapPage({
             <button
               type="button"
               onClick={applyAreaSearch}
-              className="absolute left-3 top-3 z-10 min-h-[44px] rounded-full border border-line bg-surface px-3 font-kai text-note text-ink-2 shadow-sm hover:text-accent-strong"
+              className="absolute left-3 top-3 z-10 min-h-[44px] glass rounded-full px-4 font-kai text-note text-ink-2 hover:text-accent-strong"
             >
               {t.searchThisArea}
             </button>
-          )}
-          {values.bounds && (
-            <div className="absolute left-3 bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1 shadow-sm">
-              <span className="font-kai text-caption text-ink-3">{t.areaSearchActive}</span>
-              <button
-                type="button"
-                onClick={clearAreaSearch}
-                className="min-h-[36px] font-kai text-caption text-accent-strong hover:underline"
-              >
-                {t.clearAreaSearch}
-              </button>
-            </div>
           )}
         </div>
 
         {/* ── 碑帖实物列表：桌面左栏，窄屏可折叠 ─────────────── */}
         <section
           aria-labelledby="places-heading"
-          className="order-2 flex min-w-0 flex-col rounded-xl border border-line-soft bg-surface shadow-sm lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-24px)] lg:overflow-hidden"
+          className="visit-panel paper-card order-2 flex min-w-0 flex-col lg:sticky lg:top-[calc(var(--header-h)+10px)] lg:order-1 lg:h-[calc(100dvh-var(--header-h)-44px)] lg:overflow-y-auto"
         >
-          <header className="px-3.5 pt-3">
+          <header className="px-5 pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 id="places-heading" className="m-0 font-zh text-title font-semibold text-ink">
+              <h2 id="places-heading" className="m-0 font-zh text-xl font-semibold text-ink">
                 {t.visitObjectsTitle}
               </h2>
               <LocalLink
                 to="/works"
-                className="inline-flex min-h-[44px] items-center gap-1 font-kai text-note text-accent-strong hover:underline"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 font-kai text-note text-accent-strong hover:underline"
               >
                 {t.findWorks} <span aria-hidden="true">→</span>
               </LocalLink>
@@ -303,8 +291,8 @@ export function MapPage({
             </button>
           </header>
 
-          <div className="mt-2 space-y-2 px-3.5 pb-3">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="mt-2 space-y-2 px-4 pb-4">
+            <div className="visit-filters grid grid-cols-2 gap-2">
               <Select
                 ref={regionSelectRef}
                 value={country ? `country:${country}` : (province ?? "")}
@@ -353,6 +341,20 @@ export function MapPage({
               </Select>
             </div>
 
+            {/* 区域条件跟随筛选栏，避免覆盖地图提示，也能在列表收起时清除。 */}
+            {values.bounds && (
+              <div className="flex items-center justify-between gap-2 rounded-md bg-surface-sunken px-3 font-kai text-caption text-ink-3">
+                <span>{t.areaSearchActive}</span>
+                <button
+                  type="button"
+                  onClick={clearAreaSearch}
+                  className="min-h-[44px] shrink-0 text-accent-strong hover:underline"
+                >
+                  {t.clearAreaSearch}
+                </button>
+              </div>
+            )}
+
             {regionsQuery.isError && (
               <ErrorNotice
                 message={String(regionsQuery.error)}
@@ -365,7 +367,7 @@ export function MapPage({
 
           <div
             id="place-list"
-            className={`min-h-0 flex-1 px-3 pb-4 lg:overflow-y-auto ${
+            className={`flex-1 px-3 pb-4 lg:min-h-36 lg:overflow-y-auto ${
               listOpen ? "block" : "hidden lg:block"
             }`}
           >

@@ -240,7 +240,7 @@ export function WorksPage() {
             aria-label={t.searchWorks}
           />
         </div>
-        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 border-b border-line font-kai text-note">
+        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 mb-1 px-2 font-kai text-note">
           <span role="status" aria-atomic="true" className="text-ink-2 tabular-nums">
             {data?.paged &&
               (totalPages > 1 && items.length > 0
@@ -315,7 +315,7 @@ export function WorksPage() {
 
         {/* ── 作品目录：共享 WorkCard ──────────────────────── */}
         {items.length > 0 && (
-          <ol className="works-list list-none p-0 m-0">
+          <ol className="works-list paper-card">
             {items.map((work, index) => (
               <li key={work.id}>
                 <WorkCard

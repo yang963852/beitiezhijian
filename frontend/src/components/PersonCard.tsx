@@ -57,12 +57,12 @@ export function PersonCard({
   }
 
   return (
-    <article className="py-[10px] px-1 border-b border-line-soft last:border-b-0">
+    <article className="py-4 px-1 wrap-anywhere">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <LocalLink
           to={`/persons/${person.id}`}
           state={starSearch ? { starSearch } : undefined}
-          className="font-zh font-medium text-title text-ink no-underline hover:text-accent hover:underline"
+          className="font-zh font-semibold text-title text-ink no-underline hover:text-accent hover:underline"
         >
           <span lang={entityLang(locale)}>{entityName(person, locale)}</span>
         </LocalLink>
@@ -71,17 +71,17 @@ export function PersonCard({
       </div>
 
       {aliases.length > 0 && (
-        <p lang={entityLang(locale)} className="mt-0.5 mb-0 font-kai text-caption text-ink-3">
+        <p lang={entityLang(locale)} className="mt-0.5 mb-0 font-kai text-note text-ink-3">
           {aliases.join(" · ")}
         </p>
       )}
 
       {meta.length > 0 && (
-        <p className="mt-0.5 mb-0 font-kai text-caption text-ink-3">{meta.join(" · ")}</p>
+        <p className="mt-0.5 mb-0 font-kai text-note text-ink-3">{meta.join(" · ")}</p>
       )}
 
       {worksPreview.length > 0 && (
-        <div className="mt-1 font-kai text-caption text-ink-3">
+        <div className="mt-1 font-kai text-note text-ink-3">
           <span className="text-ink-4">
             {t.personWorksPreviewLabel}
             {t.labelSeparator}
@@ -114,7 +114,7 @@ export function PersonCard({
       )}
 
       {worksPreview.length === 0 && objectCount > 0 && (
-        <p className="mt-1 mb-0 font-kai text-caption text-ink-3">
+        <p className="mt-1 mb-0 font-kai text-note text-ink-3">
           {t.personObjectCount(objectCount)}
         </p>
       )}

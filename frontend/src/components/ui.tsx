@@ -97,7 +97,7 @@ export function Select({
   return (
     <span className="relative inline-flex min-w-0">
       <select
-        className={`focus-accent min-h-[44px] lg:min-h-[40px] w-full min-w-0 appearance-none rounded-md border border-line bg-surface pl-2.5 pr-8 font-zh text-body text-ink transition-colors disabled:opacity-50 ${className}`}
+        className={`focus-accent w-full min-w-0 appearance-none pr-8 font-zh text-body text-ink transition-colors disabled:opacity-50 ${className}`}
         {...props}
       >
         {children}
@@ -116,11 +116,10 @@ export function TextInput({
   className = "",
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { variant?: "default" | "sunken" }) {
-  const surface =
-    variant === "sunken" ? "border-transparent bg-surface-sunken" : "border-line bg-surface";
+  const surface = variant === "sunken" ? "bg-surface-sunken" : "bg-surface";
   return (
     <input
-      className={`focus-accent min-h-[44px] lg:min-h-[34px] min-w-0 rounded-md border px-3 font-zh text-body text-ink transition-colors ${surface} ${className}`}
+      className={`focus-accent min-w-0 px-3 font-zh text-body text-ink transition-colors ${surface} ${className}`}
       {...props}
     />
   );
@@ -145,10 +144,7 @@ export function SearchInput({
         <circle cx="10" cy="10" r="7" />
         <path d="m15 15 6 6" />
       </svg>
-      <TextInput
-        {...props}
-        className={`w-full pl-10 lg:min-h-[40px] placeholder:text-ink-4 ${className}`}
-      />
+      <TextInput {...props} className={`w-full pl-10 placeholder:text-ink-4 ${className}`} />
     </span>
   );
 }
@@ -366,8 +362,8 @@ export function ArticleSkeleton() {
 export function Empty({ label, detail }: { label?: string; detail?: string }) {
   const { t } = useLocale();
   return (
-    <div role="status">
-      <p className="mt-2 text-ink-4 text-note leading-[1.6] font-kai">{label ?? t.empty}</p>
+    <div role="status" className="empty-state">
+      <p className="text-ink-3 text-note leading-[1.6] font-kai">{label ?? t.empty}</p>
       {detail && <p className="mt-1 text-ink-4 text-caption leading-[1.6] font-kai">{detail}</p>}
     </div>
   );

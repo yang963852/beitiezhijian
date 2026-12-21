@@ -48,6 +48,8 @@ it("keeps the brush colours in the merged mesh and spreads sparse branches acros
   const mesh = model.tree.children.filter((obj) => obj instanceof Mesh);
   expect(mesh).toHaveLength(1);
   const colors = mesh[0].geometry.getAttribute("color");
+  expect(colors.count).toBe(mesh[0].geometry.getAttribute("position").count);
+  expect(colors.array.every(Number.isFinite)).toBe(true);
   const tints = new Set(
     Array.from({ length: colors.count }, (_, i) =>
       new Color().fromBufferAttribute(colors, i).getHexString()
@@ -55,5 +57,7 @@ it("keeps the brush colours in the merged mesh and spreads sparse branches acros
   );
   expect(tints).toContain(theme.accent.slice(1));
   expect(tints).toContain(theme.ink3.slice(1));
+  // 除枝、叶、花的四种基色，还应保留粗枝上的墨色浓淡。
+  expect(tints.size).toBeGreaterThan(4);
   model.dispose();
 });

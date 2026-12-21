@@ -79,7 +79,7 @@ export function starStyle(id: string, population: number) {
 }
 
 /**
- * 在画布上绘制星空底纹与砚盘同心刻度。只作视觉衬底，不承载数据；跨节点
+ * 在画布上绘制星空底纹与星盘同心刻度。只作视觉衬底，不承载数据；跨节点
  * 连线由 SVG 根据有出处的关系单独绘制。DPR 封顶 2 且按画布长边限制尺寸，
  * 避免大屏下像素缓冲超出浏览器限制。
  */
@@ -101,7 +101,7 @@ export function drawSky(canvas: HTMLCanvasElement) {
     const x = random() * w,
       y = random() * h;
     const r = 0.45 + random() ** 5 * 1.25;
-    c.globalAlpha = 0.12 + random() * 0.45;
+    c.globalAlpha = 0.12 + random() * 0.34;
     c.beginPath();
     if (i % 31 === 0) {
       c.moveTo(x, y - 5);
@@ -115,7 +115,7 @@ export function drawSky(canvas: HTMLCanvasElement) {
     c.fill();
   }
 
-  // 以画布中心为圆心的砚盘刻度：七个同心圆中主圈最实，外圈只作氛围。
+  // 以画布中心为圆心的星盘刻度：七个同心圆中主圈最实，外圈只作氛围。
   const radius = Math.min(w, h) * 0.47;
   c.translate(w / 2, h * 0.48);
   c.lineWidth = 0.8;
@@ -125,15 +125,28 @@ export function drawSky(canvas: HTMLCanvasElement) {
     c.arc(0, 0, radius * scale, 0, TAU);
     c.stroke();
   }
-  c.globalAlpha = 0.38;
+  // 外圈借二十八宿的数目划分装饰性刻度，不对应实际星宿位置或朝代时长。
+  const divisions = 28;
+  const ticks = divisions * 6;
+  c.globalAlpha = 0.45;
   c.beginPath();
-  for (let i = 0; i < 180; i++) {
-    const angle = (TAU * i) / 180;
+  for (let i = 0; i < ticks; i++) {
+    const angle = (TAU * i) / ticks;
     const x = Math.cos(angle),
       y = Math.sin(angle);
-    const inner = radius * (i % 5 ? 0.98 : 0.95);
+    const inner = radius * (i % 6 ? 0.98 : 0.95);
     c.moveTo(inner * x, inner * y);
     c.lineTo(radius * x, radius * y);
+  }
+  c.stroke();
+  c.globalAlpha = 0.18;
+  c.beginPath();
+  for (let i = 0; i < divisions; i++) {
+    const angle = (TAU * i) / divisions;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    c.moveTo(x * 0.22, y * 0.22);
+    c.lineTo(x * 0.95, y * 0.95);
   }
   c.stroke();
 }
