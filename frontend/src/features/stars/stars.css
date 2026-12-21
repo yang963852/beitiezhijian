@@ -17,13 +17,17 @@
 }
 
 [data-theme="dark"] .star-atlas {
-  --star-center: #ffe4a1;
-  --star-rim: #8ecabe;
-  --star-paper: #142933;
+  --star-center: #ffe4aa;
+  --star-rim: #9ecada;
+  --star-paper: #101f32;
 }
 
 .star-atlas.atlas-sheet::before {
   opacity: 0.21;
+}
+
+[data-theme="dark"] .star-atlas.atlas-sheet::before {
+  opacity: 0.55;
 }
 
 .star-field {
@@ -164,6 +168,15 @@
     0 0 12px var(--color-line);
   rotate: var(--turn);
   filter: hue-rotate(var(--hue));
+}
+
+/* 夜空的星心沿用渔灯的暖色，星盘与题签都留在光晕之外。 */
+[data-theme="dark"] .star-node::before {
+  background: radial-gradient(circle, #fff9de 8%, var(--star-center) 18%, #716052 30%, #203852 64%);
+  filter: none;
+  box-shadow:
+    0 0 0 1px var(--star-rim),
+    0 0 14px #c7e2ff33;
 }
 
 .star-node::after {

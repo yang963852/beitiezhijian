@@ -85,7 +85,7 @@ function spine(y: number) {
 /** 把所有枝干烘焙成一个网格：材质相同，合批后每帧只需一次绘制调用。 */
 function mergeLimbs(
   meshes: Mesh<BufferGeometry, MeshStandardMaterial>[],
-  paper: Color
+  highlight: Color
 ): BufferGeometry {
   let vertexCount = 0;
   let indexCount = 0;
@@ -125,7 +125,7 @@ function mergeLimbs(
       normals[offset + 1] = normal.y;
       normals[offset + 2] = normal.z;
       tint.copy(mesh.material.color);
-      if (wash) tint.lerp(paper, wash.getX(i));
+      if (wash) tint.lerp(highlight, wash.getX(i));
       tint.toArray(colors, offset);
     }
     if (index) {
@@ -157,14 +157,17 @@ function mergeLimbs(
 export function createTree(branches: Branch[], width: number, theme: TimelineTheme) {
   const tree = new Group();
   const height = treeHeight(branches.length);
-  // 四类笔触颜色：墨色枝干、青墨叶、朱砂花苞与浅色花苞。
+  // 白天枯笔露出纸色，夜晚用亮色勾出树皮与花瓣，主干避开题签的亮白。
+  const highlight = new Color(theme.night ? theme.ink : theme.surface);
   const ink = new MeshStandardMaterial({
-    color: new Color(theme.ink).lerp(new Color(theme.ink3), 0.16),
+    color: theme.night
+      ? new Color(theme.line).lerp(new Color(theme.ink3), 0.28)
+      : new Color(theme.ink).lerp(new Color(theme.ink3), 0.16),
   });
   const leaf = new MeshStandardMaterial({ color: theme.ink3 });
   const cinnabar = new MeshStandardMaterial({ color: theme.accent });
   const pale = new MeshStandardMaterial({
-    color: new Color(theme.accent).lerp(new Color(theme.surface), 0.36),
+    color: new Color(theme.accent).lerp(highlight, 0.36),
   });
   function limb(parent: Group, points: Vector3[], base: number, tip: number, steps = 18) {
     parent.add(new Mesh(wood(points, base, tip, steps), ink));
@@ -289,7 +292,7 @@ export function createTree(branches: Branch[], width: number, theme: TimelineThe
   tree.traverse((obj) => {
     if (obj instanceof Mesh && obj.material instanceof MeshStandardMaterial) limbs.push(obj);
   });
-  const geometry = mergeLimbs(limbs, new Color(theme.surface));
+  const geometry = mergeLimbs(limbs, highlight);
   for (const mesh of limbs) {
     mesh.removeFromParent();
     // 共享的叶/苞球面 dab 只释放一次，各枝干独立几何在这里释放。
@@ -332,9 +335,12 @@ export function mountTree(
   // 画布对读屏隐藏，真正的交互入口是 host 内的按钮列表。
   canvas.setAttribute("aria-hidden", "true");
   host.prepend(canvas);
-  const light = new DirectionalLight(0xfff3db, 1.2);
-  light.position.set(-4, 6, 5);
-  scene.add(light, new AmbientLight(0xffffff, 2.55));
+  // 月光从题头右上方落下，减弱环境光，保留枝干的背光面。
+  const light = theme.night
+    ? new DirectionalLight(0xd5e8ff, 2.8)
+    : new DirectionalLight(0xfff3db, 1.2);
+  light.position.set(theme.night ? 7 : -4, 6, 5);
+  scene.add(light, new AmbientLight(0xffffff, theme.night ? 1.45 : 2.55));
   const buttons = Array.from(host.querySelectorAll("button"));
   let model: ReturnType<typeof createTree> | undefined;
   let angle = initialAngle,

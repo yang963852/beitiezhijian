@@ -86,56 +86,56 @@
   --header-h: 82px;
 }
 
-/* ── 深色主题：深墨纸面与浅色前景 ───────────────────────── */
+/* ── 夜景：靛青底与月白前景，保留朱色作为印记和交互提示 ───────── */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --mist: #214843;
-  --sunlight: #433933;
-  --paper-edge: #c9ffec19;
+  --mist: #1d3647;
+  --sunlight: #374353;
+  --paper-edge: #d0e5ff21;
   --paper-shadow: 0 2px 6px #0001, 0 14px 36px -12px #0006;
-  --edge-shadow: #00151266;
+  --edge-shadow: #040b1566;
   --glass-shadow: 0 8px 22px -6px #0005, inset 0 1px 2px #ffffff14;
-  --glass-edge: #e6fffa30;
-  --glass-tint: #152d2b9e;
+  --glass-edge: #d3e8ff38;
+  --glass-tint: #122234b8;
   --glass-light: #ffffff14;
   --glass-glow: #ffffff09;
-  --well: #0003;
-  --jade: #9edace;
-  --jade-light: #d0f8ed;
-  --on-jade: #133936;
+  --well: #c1e3ff18;
+  --jade: #a2c9cf;
+  --jade-light: #eff4e5;
+  --on-jade: #102a36;
 
-  --color-canvas: #152120;
-  --color-canvas-blue: #1a2827;
-  --color-surface: #1e302e;
-  --color-surface-sunken: #1a2827;
-  --color-surface-hover: #253a37;
-  --color-surface-active: #304944;
+  --color-canvas: #0e1924;
+  --color-canvas-blue: #111f2d;
+  --color-surface: #203345;
+  --color-surface-sunken: #11202e;
+  --color-surface-hover: #263b4c;
+  --color-surface-active: #30485d;
 
-  --color-ink: #e8eae4;
-  --color-ink-2: #c4ccc2;
-  --color-ink-3: #a8b5aa;
-  --color-ink-4: #a3b9b2;
+  --color-ink: #ebece9;
+  --color-ink-2: #cfd9df;
+  --color-ink-3: #aebeca;
+  --color-ink-4: #a0b3c2;
 
-  --color-line: #3a524d;
-  --color-line-soft: #2c423f;
-  --color-line-accent: rgba(241, 148, 127, 0.24);
+  --color-line: #3c5265;
+  --color-line-soft: #2b4053;
+  --color-line-accent: rgba(255, 167, 141, 0.25);
 
-  --color-reading-paper: #1e302e;
-  --color-reading-paper-lift: #253a37;
+  --color-reading-paper: #192a3a;
+  --color-reading-paper-lift: #203345;
 
   --color-accent: #f1947f;
-  --color-accent-strong: #ffaf98;
+  --color-accent-strong: #ffb799;
   --color-accent-deep: #fda890;
-  --color-accent-wash: #3d302c;
-  --color-accent-soft: #553e37;
-  --color-on-accent: #152120;
+  --color-accent-wash: #3b3032;
+  --color-accent-soft: #563c39;
+  --color-on-accent: #101e2c;
 
-  --color-draft: #c9a85f;
+  --color-draft: #e1bd79;
   --color-draft-wash: #32301f;
   --color-draft-line: #4a4530;
 
-  --color-ok: #72a685;
+  --color-ok: #8fc5a9;
   --color-ok-wash: #22352b;
   --color-ok-line: #2e463b;
 }
@@ -191,9 +191,9 @@ body:has(.collection-heading)::before {
 }
 
 [data-theme="dark"] body:has(.collection-heading)::before {
-  mix-blend-mode: screen;
-  filter: invert(1) hue-rotate(180deg);
-  opacity: 0.44;
+  background-image: url("../assets/spring-river-night.webp");
+  mix-blend-mode: normal;
+  opacity: 1;
 }
 
 @media (max-width: 899px) {
@@ -202,6 +202,13 @@ body:has(.collection-heading)::before {
     background-position: 59% 51px;
     mask-image: linear-gradient(transparent 12%, black 55%, transparent 90%);
     opacity: 0.5;
+  }
+  [data-theme="dark"] body:has(.collection-heading)::before {
+    background-size: max(100%, 780px) auto;
+    mask-image: linear-gradient(transparent 51px, black 52%, transparent 90%);
+  }
+  [data-theme="dark"] body:lang(en):has(.collection-heading)::before {
+    background-position-x: 49%;
   }
 }
 
@@ -655,14 +662,18 @@ article.page .lane-label,
 }
 
 [data-theme="dark"] .atlas-sheet {
-  --atlas-gold: #daba80;
-  --atlas-jade: #93c4b6;
+  --atlas-gold: #e1c089;
+  --atlas-jade: #9acbd6;
 }
 
 [data-theme="dark"] .atlas-sheet::before {
-  filter: invert(1) hue-rotate(180deg);
-  mix-blend-mode: screen;
-  opacity: 0.29;
+  /* 只在江岸图本身的高度内渐隐，长朝代树底部也不会露出横向接缝。 */
+  inset-block-start: auto;
+  aspect-ratio: 2100 / 749;
+  background-image: url("../assets/ink-river-night.webp");
+  mix-blend-mode: normal;
+  mask-image: linear-gradient(transparent, black 48%);
+  opacity: 0.85;
 }
 
 .atlas-heading {
@@ -809,7 +820,8 @@ article.page .lane-label,
 }
 
 [data-theme="dark"] .map-offline::before {
-  opacity: 0.55;
+  background-image: url("../assets/stele-visit-night.webp");
+  opacity: 1;
 }
 
 .map-offline span {
@@ -855,6 +867,25 @@ article.page .lane-label,
   .map-offline {
     padding-bottom: 20px;
     font-size: 0.85rem;
+  }
+}
+
+/* 月亮在画幅上四分之一处，过宽时为月亮和提灯人同时留出空间。 */
+[data-theme="dark"] .map-stage:has(.map-offline) {
+  min-height: 46vw;
+}
+
+@media (min-width: 1024px) {
+  [data-theme="dark"] .map-stage:has(.map-offline),
+  [data-theme="dark"] .map-stage:has(.map-offline) + .visit-panel {
+    min-height: clamp(320px, 47vw - 180px, 620px);
+  }
+}
+
+@media (max-width: 480px) {
+  [data-theme="dark"] .map-offline span {
+    padding: 7px 0.8em;
+    line-height: 1.5;
   }
 }
 

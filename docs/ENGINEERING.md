@@ -29,6 +29,8 @@
 
 [全局样式](../frontend/src/styles/index.css)中，`.glass` 用于浮动控件，在浏览器不支持背景模糊或用户要求降低透明度时回退到实色。`.paper-card` 为成组内容提供圆角与投影。[松下访碑](../frontend/src/assets/stele-visit.webp)仅在缺少地图密钥时出现，[江景](../frontend/src/assets/spring-river.webp)用于图录题头。两幅画均为 AI 生成的界面装饰，不对应具体史迹或馆藏。
 
+夜间主题有三幅独立的配画，分别用于[访碑](../frontend/src/assets/stele-visit-night.webp)、[图录题头](../frontend/src/assets/spring-river-night.webp)和[图谱下缘](../frontend/src/assets/ink-river-night.webp)。它们由对应的日景图生成。调整裁切时应同时检查两套图，尤其在窄屏上给月亮、提灯人和标题留足空间。朝代树根据根元素的 `color-scheme` 调整材质和光照，切换主题不改变枝梢位置。
+
 编年和书家的交互图共用纸面与题头 `.atlas-sheet` 和 `.atlas-heading`。宋体标题配楷体题注，青墨连线，朱色提示选中，淡金刻度只作衬底。[江岸](../frontend/src/assets/ink-river.webp)和[墨星](../frontend/src/assets/ink-star.webp)是为界面生成的装饰图，均随站点分发。调整图谱时要分清两类标记。
 
 - [朝代树](../frontend/src/features/chronology/scene.ts)的花叶仅示意疏密，件数以题签为准，逐件纪年见[枝干近景](../frontend/src/features/chronology/BranchReader.tsx)。

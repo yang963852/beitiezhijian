@@ -4,6 +4,7 @@
  */
 
 export interface TimelineTheme {
+  night: boolean;
   canvas: string;
   surface: string;
   ink: string;
@@ -16,6 +17,7 @@ export interface TimelineTheme {
 
 /** T12 浅色令牌的回退值；深色环境下 CSS 变量会覆盖。 */
 export const FALLBACK_TIMELINE_THEME: TimelineTheme = {
+  night: false,
   canvas: "#edf4f2",
   surface: "#fff",
   ink: "#193735",
@@ -37,6 +39,7 @@ export function themeFromStyle(
   const read = (name: string, value: string): string =>
     style.getPropertyValue(name).trim() || value;
   return {
+    night: read("color-scheme", fallback.night ? "dark" : "light") === "dark",
     canvas: read("--color-canvas", fallback.canvas),
     surface: read("--color-surface", fallback.surface),
     ink: read("--color-ink", fallback.ink),
