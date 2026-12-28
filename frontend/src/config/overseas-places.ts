@@ -5,6 +5,7 @@ export type OverseasCountry = (typeof overseasCountries)[number];
 
 export const overseasCountryByPlace = new Map<string, OverseasCountry>([
   ["place-tokyo-national-museum", "JP"], // https://www.tnm.jp/modules/r_free_page/index.php?id=113-1&lang=en
+  ["place-sanzonomaru", "JP"], // https://shozokan.nich.go.jp/visit/access
   ["place-kyoto-national-museum", "JP"], // https://www.kyohaku.go.jp/eng/visit/access/
   ["place-taito-calligraphy-museum", "JP"], // https://www.taitogeibun.net/english/shodou/index.html
   ["place-eisei-bunko", "JP"], // https://www.eiseibunko.com/english/

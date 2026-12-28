@@ -8,7 +8,8 @@
       "insert": {                          # 只含需要新增的行
         "places": [...], "sources": [...], "people": [...], "works": [...],
         "objects": [...], "attributions": [...], "provenance_events": [...],
-        "object_relationships": [...], "person_relations": [...], "source_refs": [...]
+        "object_relationships": [...], "person_relations": [...],
+        "notes": [...], "source_refs": [...]
       },
       "changes": [                         # 可选，对既有行做字段级修订
         {"table": "attributions", "where": {...}, "before": {...}, "after": {...}}
@@ -33,6 +34,7 @@
   再写入 ``after``，避免覆盖人工校订；
 - ``source_refs`` 按三元组去重，已存在或包内重复的关联跳过并统计；
 - ``reused_existing_sources`` 必须已在库中存在，不重复插入来源。
+- ``notes`` 仅新增，默认私有。公开需明确指定 public、reviewed 和发布日期。
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ DATE_KINDS = {"single", "era", "range", "approximate", "unknown"}
 CERTAINTIES = {"documented", "approximate", "disputed", "unknown"}
 WORK_CATEGORIES = {"bei", "tie"}
 REVIEW_STATES = {"draft", "reviewed"}
+NOTE_CATEGORIES = {"topic", "path", "close-reading", "books", "shulun"}
 OBJECT_TYPES = {
     "ink-manuscript", "manuscript-copy", "original-stele", "cliff-inscription",
     "bronze-vessel", "recarving", "fragment", "rubbing",
@@ -70,7 +73,7 @@ SOURCE_REF_TYPES = {
 }
 TABLE_ORDER = (
     "sources", "places", "people", "works", "objects", "attributions",
-    "provenance_events", "object_relationships", "person_relations", "source_refs",
+    "provenance_events", "object_relationships", "person_relations", "notes", "source_refs",
 )
 TABLE_FIELDS: dict[str, set[str]] = {
     "sources": {
@@ -109,6 +112,11 @@ TABLE_FIELDS: dict[str, set[str]] = {
     "object_relationships": {"from_object_id", "to_object_id", "type", "note_en"},
     "person_relations": {
         "from_id", "to_id", "type", "label_zh", "label_en", "state",
+    },
+    "notes": {
+        "id", "title_zh", "title_en", "category", "period", "order", "state",
+        "visibility", "published_at", "summary_zh", "summary_en", "zh", "en",
+        "people_ids", "works_ids", "objects_ids",
     },
     "source_refs": {"entity_type", "entity_id", "source_id"},
 }
@@ -243,6 +251,7 @@ class Baseline:
     source_refs: set[tuple[str, str, str]] = field(default_factory=set)
     object_relationships: set[tuple[str, str, str]] = field(default_factory=set)
     person_relations: set[tuple[str, str, str]] = field(default_factory=set)
+    notes: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -310,7 +319,7 @@ def validate_package(payload: Any, existing: Baseline) -> ValidatedPackage:
 
     # 各文本主键表：包内不重复，且不与目标库冲突
     id_sets: dict[str, set[str]] = {}
-    for section in ("sources", "places", "people", "works", "objects", "provenance_events"):
+    for section in ("sources", "places", "people", "works", "objects", "provenance_events", "notes"):
         ids: set[str] = set()
         for index, row in enumerate(rows_in[section]):
             where = f"{section}[{index}]"
@@ -324,6 +333,7 @@ def validate_package(payload: Any, existing: Baseline) -> ValidatedPackage:
             "works": existing.works,
             "objects": existing.objects,
             "provenance_events": existing.events,
+            "notes": existing.notes,
         }[section]
         collisions = ids & existing_ids
         _need(not collisions, f"{section}: 与目标库已有 ID 冲突：{sorted(collisions)[:5]}")
@@ -342,6 +352,7 @@ def validate_package(payload: Any, existing: Baseline) -> ValidatedPackage:
     known_works = existing.works | id_sets["works"]
     known_objects = existing.objects | id_sets["objects"]
     known_events = existing.events | id_sets["provenance_events"]
+    known_notes = existing.notes | id_sets["notes"]
     # 新包 attributions 的合成键由所有者在包内的插入顺序生成，供引用校验（与旧导入器约定一致）
     new_attribution_counts: dict[str, int] = {}
     for row in rows_in["attributions"]:
@@ -552,6 +563,34 @@ def validate_package(payload: Any, existing: Baseline) -> ValidatedPackage:
         new_relation_triples.add(triple)
         normalized["person_relations"].append(out)
 
+    # ---- notes：数组列没有数据库外键，需同时核对已有记录与同包新增记录。
+    for index, row in enumerate(rows_in["notes"]):
+        where = f"notes[{index}]"
+        out = dict(row)
+        _require_text(out, "title_zh", where)
+        for key in ("title_en", "period", "summary_zh", "summary_en", "zh", "en"):
+            _optional_text(out, key, where)
+        _need(_require_text(out, "category", where) in NOTE_CATEGORIES, f"{where}: 未知笔记类别")
+        _need(_is_int(out.get("order")), f"{where}: order 必须是整数")
+        _need(_require_text(out, "state", where) in REVIEW_STATES, f"{where}: 未知校对状态")
+        visibility = out.setdefault("visibility", "private")
+        _need(visibility in ("private", "public"), f"{where}: 未知公开状态")
+        if out.get("published_at") is not None:
+            out["published_at"] = _iso_date(out["published_at"], f"{where}.published_at")
+        if visibility == "public":
+            _need(
+                out["state"] == "reviewed" and out.get("published_at") is not None,
+                f"{where}: 公开笔记须已校对并有发布日期",
+            )
+        for key, pool in (
+            ("people_ids", known_people), ("works_ids", known_works), ("objects_ids", known_objects),
+        ):
+            ids = out.get(key, [])
+            _check_str_list(ids, f"{where}.{key}")
+            missing = set(ids) - pool
+            _need(not missing, f"{where}.{key}: 未知关联 {sorted(missing)}")
+        normalized["notes"].append(out)
+
     # ---- source_refs：校验实体/来源存在，按三元组去重（与旧库已有关联重合时跳过）
     seen_refs = set(existing.source_refs)
     skipped: list[tuple[str, str, str]] = []
@@ -567,7 +606,7 @@ def validate_package(payload: Any, existing: Baseline) -> ValidatedPackage:
             entity_type, entity_id, where,
             known_dynasties=known_dynasties, known_works=known_works,
             known_objects=known_objects, known_people=known_people,
-            known_places=known_places, known_events=known_events,
+            known_places=known_places, known_events=known_events, known_notes=known_notes,
             new_attribution_counts=new_attribution_counts,
         )
         triple = (entity_type, entity_id, source_id)
@@ -616,10 +655,13 @@ def _validate_ref_target(
     known_people: set[str],
     known_places: set[str],
     known_events: set[str],
+    known_notes: set[str],
     new_attribution_counts: dict[str, int],
 ) -> None:
     """校验 source_refs 指向的实体存在；复合键类型做格式与成员校验。"""
-    if entity_type in {"person"}:
+    if entity_type == "note":
+        _need(entity_id in known_notes, f"{where}: 未知笔记 {entity_id}")
+    elif entity_type == "person":
         _need(entity_id in known_people, f"{where}: 未知人物 {entity_id}")
     elif entity_type in {"work", "work-guide"}:
         _need(entity_id in known_works, f"{where}: 未知作品 {entity_id}")
@@ -659,7 +701,7 @@ def load_baseline(session: Any) -> Baseline:
     from sqlalchemy import select
 
     from app.models import (
-        Dynasty, Object as DbObject, ObjectRelationship, Person, PersonRelation,
+        Dynasty, Note, Object as DbObject, ObjectRelationship, Person, PersonRelation,
         Place, ProvenanceEvent, Source, SourceRef, Work,
     )
 
@@ -674,6 +716,7 @@ def load_baseline(session: Any) -> Baseline:
         works=ids(Work),
         objects=ids(DbObject),
         events=ids(ProvenanceEvent),
+        notes=ids(Note),
         source_refs={
             (row[0], row[1], row[2])
             for row in session.execute(
@@ -734,7 +777,7 @@ def _apply_change(session: Any, change: dict[str, Any]) -> None:
 def apply_package(session: Any, package: ValidatedPackage) -> None:
     """在当前事务内执行全部插入与修订并 flush；提交/回滚由调用方决定。"""
     from app.models import (
-        Attribution, Object as DbObject, ObjectRelationship, Person,
+        Attribution, Note, Object as DbObject, ObjectRelationship, Person,
         PersonRelation, Place, ProvenanceEvent, Source, SourceRef, Work,
     )
 
@@ -743,7 +786,7 @@ def apply_package(session: Any, package: ValidatedPackage) -> None:
         "objects": DbObject, "attributions": Attribution,
         "provenance_events": ProvenanceEvent,
         "object_relationships": ObjectRelationship,
-        "person_relations": PersonRelation, "source_refs": SourceRef,
+        "person_relations": PersonRelation, "notes": Note, "source_refs": SourceRef,
     }
     for section in TABLE_ORDER:
         rows = package.rows.get(section, [])
@@ -763,7 +806,7 @@ def print_summary(package: ValidatedPackage) -> None:
         "sources": "来源", "places": "地点", "people": "人物", "works": "作品",
         "objects": "实物", "attributions": "署名", "provenance_events": "流传事件",
         "object_relationships": "实物关系", "person_relations": "人物关系",
-        "source_refs": "来源引用",
+        "notes": "笔记", "source_refs": "来源引用",
     }
     for section in TABLE_ORDER:
         count = len(package.rows.get(section, []))

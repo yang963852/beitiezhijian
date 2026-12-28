@@ -107,6 +107,13 @@ const places = [
     province: "overseas",
     object_count: 1,
   },
+  {
+    ...detailNoCoords,
+    id: "place-sanzonomaru",
+    name_zh: "日本测试馆",
+    province: "overseas",
+    object_count: 1,
+  },
 ];
 
 const objects = [
@@ -119,6 +126,13 @@ const objects = [
     title_zh: "美国所藏摹本",
     object_type: "manuscript-copy",
     collection_place: places[3],
+  },
+  {
+    ...detailNoCoords.objects[0],
+    id: "o6",
+    title_zh: "日本所藏摹本",
+    object_type: "manuscript-copy",
+    collection_place: places[4],
   },
 ];
 
@@ -340,7 +354,12 @@ describe("MapPage layout", () => {
     renderPage();
     await screen.findByRole("option", { name: "日本" });
     await userEvent.selectOptions(screen.getByLabelText("省份或国家"), "country:JP");
+    expect(await screen.findByRole("link", { name: /日本所藏摹本/ })).toHaveAttribute(
+      "href",
+      "/objects/o6"
+    );
     await userEvent.selectOptions(screen.getByLabelText("碑帖类型"), "rubbing");
+    expect(screen.queryByRole("link", { name: /日本所藏摹本/ })).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /日本所藏拓本/ })).toHaveAttribute(
       "href",
       "/objects/o4"
