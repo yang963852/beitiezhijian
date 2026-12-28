@@ -331,6 +331,80 @@ article.page {
 
 article.note-page {
   max-width: 52rem;
+  --note-tools-height: 3rem;
+  padding-top: 0.6rem;
+}
+
+.note-tools {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--note-tools-height);
+  margin-bottom: 1.25rem;
+  background: var(--color-reading-paper);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.note-tools a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  color: var(--jade);
+  font-weight: 600;
+}
+
+/* 目录、标题和正文链接均须避开两层悬停导航。 */
+.note-page :where(#note-contents, [id^="note-section-"], a) {
+  scroll-margin-top: calc(var(--header-h) + var(--note-tools-height) + 1rem);
+}
+
+#note-contents {
+  padding: 0.75rem 1rem;
+  margin-bottom: var(--stack-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+#note-contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  font-size: 0.94rem;
+  color: var(--color-ink-2);
+}
+
+#note-contents .note-group {
+  flex-basis: 100%;
+  color: var(--jade);
+  font-weight: 600;
+}
+
+#note-contents .note-group:not(:first-child) {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-line);
+}
+
+#note-contents a {
+  display: block;
+  padding-block: 0.35rem;
+}
+
+.note-tools a:hover,
+#note-contents a:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.note-page [id^="note-section-"]:focus {
+  outline: 0;
+  border-inline-start: 3px solid var(--jade);
+  padding-inline-start: 0.65rem;
 }
 
 article.page .lane-label,

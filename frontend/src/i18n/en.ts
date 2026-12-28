@@ -188,6 +188,8 @@ export const enStrings: Strings = {
   chronologyEmptyBranch: "No matching works in this dynasty.",
 
   notesTitle: "Notes",
+  backToNotes: "Back to notes",
+  noteContents: "Contents",
   notesHint: "Read the author's articles by publication date.",
   searchNotes: "Search notes",
   notesTotal: (total) => `${total} ${total === 1 ? "note" : "notes"}`,

@@ -181,6 +181,8 @@ export interface Strings {
   chronologyEmptyBranch: string;
 
   notesTitle: string;
+  backToNotes: string;
+  noteContents: string;
   notesHint: string;
   searchNotes: string;
   notesTotal: (total: number) => string;
@@ -417,6 +419,8 @@ export const zhStrings: Strings = {
   chronologyEmptyBranch: "这一朝暂无符合条件的作品。",
 
   notesTitle: "笔记",
+  backToNotes: "返回笔记",
+  noteContents: "目录",
   notesHint: "按发布时间阅读作者文章。",
   searchNotes: "搜索笔记",
   notesTotal: (total) => `共 ${total} 篇`,

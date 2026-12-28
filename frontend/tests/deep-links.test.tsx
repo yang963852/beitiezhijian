@@ -347,16 +347,15 @@ describe("T67 deep links", () => {
 
   it("opens a note directly and from the public catalogue", async () => {
     vi.stubGlobal("fetch", mockApi());
-    const { router } = renderAt(["/notes"]);
+    const { router } = renderAt(["/notes?q=example&page=2"]);
 
     await userEvent.click(await screen.findByRole("link", { name: /示例笔记/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/notes/n1"));
 
     expect(await screen.findByRole("heading", { name: "示例笔记" })).toBeInTheDocument();
     expect(screen.getByText("正文内容。")).toBeInTheDocument();
-    const back = screen
-      .getAllByRole("link", { name: "笔记" })
-      .find((link) => link.getAttribute("href") === "/notes");
-    expect(back).toBeTruthy();
+    await userEvent.click(screen.getByRole("link", { name: "返回笔记" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/notes"));
+    expect(router.state.location.search).toBe("?q=example&page=2");
   });
 });
