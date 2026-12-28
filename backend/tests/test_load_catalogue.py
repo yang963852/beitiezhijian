@@ -173,6 +173,59 @@ def test_validate_package_normalizes_dates_and_accepts_new_places():
     assert package.skipped_source_refs == []
 
 
+def _with_note(**fields):
+    payload = _payload()
+    payload["insert"]["notes"] = [{
+        "id": "note-test", "title_zh": "合成笔记", "category": "close-reading",
+        "order": 1, "state": "reviewed", "people_ids": ["person-test", "li-bai"],
+        "works_ids": ["work-test", "old-work"], "objects_ids": ["object-test", "old-object"],
+        **fields,
+    }]
+    payload["insert"]["source_refs"].append(
+        {"entity_type": "note", "entity_id": "note-test", "source_id": "src-test"}
+    )
+    return payload
+
+
+def test_notes_default_private_and_resolve_new_and_existing_links():
+    payload = _with_note()
+    payload["insert"]["source_refs"].append(
+        {"entity_type": "note", "entity_id": "earlier", "source_id": "src-test"}
+    )
+    package = validate_package(payload, _baseline(notes={"earlier"}))
+    assert package.rows["notes"][0]["visibility"] == "private"
+    assert len(package.rows["source_refs"]) == 4
+    public = _with_note(visibility="public", published_at="2026-12-17")
+    note = validate_package(public, _baseline()).rows["notes"][0]
+    assert note["published_at"] == date(2026, 12, 17)
+    assert note["visibility"] == "public"
+
+
+@pytest.mark.parametrize("fields, error", [
+    ({"visibility": "public"}, "公开笔记"),
+    ({"visibility": "public", "state": "draft", "published_at": "2026-12-17"}, "公开笔记"),
+    ({"published_at": "2026-02-30"}, "published_at"),
+    ({"visibility": "all"}, "公开状态"),
+    ({"order": True}, "order"),
+    ({"category": "other"}, "笔记类别"),
+    ({"people_ids": ["missing"]}, "people_ids"),
+    ({"objects_ids": ["missing"]}, "objects_ids"),
+    ({"works_ids": ["missing"]}, "works_ids"),
+])
+def test_reject_invalid_notes(fields, error):
+    with pytest.raises(CatalogueError, match=error):
+        validate_package(_with_note(**fields), _baseline())
+
+
+def test_note_collision_and_orphaned_citation():
+    payload = _with_note()
+    with pytest.raises(CatalogueError, match="与目标库已有 ID 冲突"):
+        validate_package(payload, _baseline(notes={"note-test"}))
+    del payload["insert"]["notes"]
+    with pytest.raises(CatalogueError, match="未知笔记"):
+        validate_package(payload, _baseline())
+
+
 def test_validate_package_rejects_unknown_field_and_id_collision():
     payload = _payload()
     payload["insert"]["people"][0]["unknown_field"] = "x"

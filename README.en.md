@@ -50,6 +50,8 @@ Open [the site](http://127.0.0.1:5173/). Vite proxies `/api` to port 8000. To en
 
 **Incremental corpus import (maintainers)** — Keep real packages outside the repository; see the [load_catalogue.py](backend/scripts/load_catalogue.py) docstring for the schema. The target database must already contain the migrations, legacy corpus and earlier increments. The script dry-runs inside a transaction and rolls back by default; `--database` must match the name in `DATABASE_URL`. Review the output before adding `--apply`. Back up production first under the [deployment guide](docs/DEPLOY.md) and obtain separate authorization.
 
+Add new notes under `insert.notes` using the [Note model](backend/app/models.py). The `people_ids`, `works_ids` and `objects_ids` arrays may reference existing records or new ones in the same package. Use `entity_type: "note"` in `insert.source_refs` for citations. Notes default to private. See the [content guide](docs/CONTENT-RENDERING.md) for visibility and links.
+
 ```sh
 cd backend
 .venv/bin/python scripts/load_catalogue.py --catalogue /path/outside/repo/catalogue.json --database beitiezhijian

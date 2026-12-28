@@ -58,6 +58,8 @@ npm run dev -- --host 127.0.0.1
 
 **增量语料导入（维护者）**　真实增量包留在仓库外，结构见 [load_catalogue.py](backend/scripts/load_catalogue.py) 文档字符串。目标库需已有迁移、旧版语料和此前增量包。脚本默认试写并回滚；`--database` 必须与 `DATABASE_URL` 的库名一致，确认输出后再加 `--apply` 提交。生产库写入前须按[部署手册](docs/DEPLOY.md)备份并另行授权。
 
+可在 `insert.notes` 新增笔记，字段见 [Note 模型](backend/app/models.py)。`people_ids`、`works_ids`、`objects_ids` 可关联库中或同包实体。引用放入 `insert.source_refs`，`entity_type` 填 `note`。笔记默认私有，公开条件及链接写法见[内容写作](docs/CONTENT-RENDERING.md)。
+
 ```sh
 cd backend
 .venv/bin/python scripts/load_catalogue.py --catalogue /path/outside/repo/catalogue.json --database beitiezhijian
