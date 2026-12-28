@@ -7,6 +7,7 @@
  */
 
 import { useMemo, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { LocalLink } from "../components/LocalLink";
 import { useNotes } from "../api/queries";
 import { useLocale } from "../i18n/use-locale";
@@ -27,6 +28,7 @@ const PAGE_LIMIT = 20;
 
 export function NotesPage() {
   const { t, locale } = useLocale();
+  const { search } = useLocation();
   const { values, set } = useListParams<NotesParams>(NOTES_PARAM_SPEC);
 
   const q = values.q ?? "";
@@ -112,6 +114,7 @@ export function NotesPage() {
                   <li key={note.id}>
                     <LocalLink
                       to={`/notes/${note.id}`}
+                      state={{ notesSearch: search }}
                       className="paper-card block p-5 wrap-anywhere hover:text-accent focus-visible:text-accent"
                     >
                       <span

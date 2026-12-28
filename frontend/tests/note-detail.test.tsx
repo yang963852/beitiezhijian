@@ -3,7 +3,8 @@
  * 以及 T17 §5.7 的 XSS / 危险链接向量。
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +116,44 @@ describe("safeMarkdownUrl", () => {
 });
 
 describe("NoteDetailPage", () => {
+  it("links each rendered heading, including repeated and linked titles, without copying markup", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockApi({
+        ...noteDetail,
+        zh: "# 作者\n\n## [甲帖](/works/a)\n\n> ## 引文\n\n~~~\n## 代码\n~~~\n\n## **甲帖**",
+      })
+    );
+    renderPage("zh", "/notes/note-example#note-section-3");
+    const nav = await screen.findByRole("navigation", { name: "目录" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(["作者", "甲帖", "甲帖"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/notes/note-example#note-section-1",
+      "/notes/note-example#note-section-2",
+      "/notes/note-example#note-section-3",
+    ]);
+    const titles = screen.getAllByRole("heading", { name: "甲帖" });
+    expect(titles[1]).toHaveFocus();
+    expect(within(titles[0]).getByRole("link")).toHaveAttribute("href", "/works/a");
+    links[1].focus();
+    await userEvent.keyboard("{Enter}");
+    expect(titles[0]).toHaveFocus();
+    await userEvent.click(screen.getByRole("link", { name: "目录" }));
+    expect(nav).toHaveFocus();
+    expect(screen.getByRole("link", { name: "返回笔记" })).toHaveAttribute("href", "/notes");
+  });
+
+  it("keeps the English return link on direct entry and omits a redundant contents list", async () => {
+    vi.stubGlobal("fetch", mockApi({ ...noteDetail, en: "# Only section" }));
+    renderPage("en");
+    expect(await screen.findByRole("link", { name: "Back to notes" })).toHaveAttribute(
+      "href",
+      "/en/notes"
+    );
+    expect(screen.queryByRole("navigation", { name: "Contents" })).not.toBeInTheDocument();
+  });
+
   it("renders Markdown elements, date and safe links", async () => {
     vi.stubGlobal("fetch", mockApi());
     renderPage();
