@@ -109,7 +109,7 @@ const places = [
   },
   {
     ...detailNoCoords,
-    id: "place-sannomaru-shozokan",
+    id: "place-sanzonomaru",
     name_zh: "日本测试馆",
     province: "overseas",
     object_count: 1,
